@@ -268,6 +268,16 @@
       <label>通报事由（如：未交作业 / 迟到，可留空）</label>
       <input id="bulletinReason" placeholder="未交作业" />
 
+      <label>显示时长（到点后教室端自动清除，默认 12 小时）</label>
+      <select id="bulletinDur">
+        <option value="1">1 小时</option>
+        <option value="4">4 小时</option>
+        <option value="8">8 小时</option>
+        <option value="12" selected>12 小时（默认）</option>
+        <option value="24">24 小时</option>
+        <option value="0">永久</option>
+      </select>
+
       <button onclick="sendBulletin()">一键发送通报</button>
       <div id="bulletinStatus" class="hint"></div>
       <div id="reimportBtn" class="row" style="margin-top:8px; display:none">
@@ -281,6 +291,10 @@
     // ====== 固定配置 ======
     const OWNER = 'gzzxgch', REPO = 'kejian', BRANCH = 'master', PREFIX = 'tongzhi/';
     const ONLINE_TIMEOUT = 240; // 与云端一致（秒）
+    // 通知显示时长选项：[小时数, 文案]，0 = 永久（默认 12 小时）
+    const DURATION_OPTIONS = [[1, '1 小时'], [4, '4 小时'], [8, '8 小时'], [12, '12 小时（默认）'], [24, '24 小时'], [0, '永久']];
+    // 布置作业的学科下拉（小学科：语数英）
+    const HOMEWORK_SUBJECTS = ['语文', '数学', '英语'];
 
     // ====== 云函数代理（网页零密钥）======
     // Gitee 令牌 / GoEasy 发布 key 只存微信云开发云数据库，网页不接触任何真实密钥。
@@ -625,6 +639,43 @@
       try {
         await giteePut(PREFIX + fileName, text, (message || 'notify save') + ' (legacy txt)');
       } catch (e) { /* 旧 txt 双写失败不阻塞主流程 */ }
+    }
+
+    // 写通知显示时长元数据：{base}_notice_meta.json = {"published_at": ISO时间, "duration_hours": 小时}
+    // 教室端读取后按发布时间+时长判断是否过期；无 meta 或 duration=0 视为永久（向后兼容）
+    async function saveNoticeMeta(fileName, hours) {
+      const base = String(fileName || '').replace(/\.txt$/, '');
+      const meta = { published_at: new Date().toISOString(), duration_hours: Number(hours) || 0 };
+      await giteePut(PREFIX + base + '_notice_meta.json', JSON.stringify(meta), 'notice duration meta');
+    }
+
+    // 布置作业：写 {base}_homework.json（JSON 数组，按学科覆盖，保留其它学科）
+    // 教室端拉取后合并进「今日作业」栏；随后 ping 唤醒教室端立即拉取。
+    async function submitHomework(code) {
+      const c = loaded.find(x => x.code === code); if (!c) return;
+      const hint = document.querySelector('#hwSubmit-' + code);
+      const subject = document.querySelector('#hwSub-' + code).value;
+      const content = (document.querySelector('#hwContent-' + code).value || '').trim();
+      if (!content) { hint.textContent = '请先输入作业内容'; return; }
+      hint.textContent = '发送中…';
+      const base = String(c.fileName || '').replace(/\.txt$/, '');
+      const path = PREFIX + base + '_homework.json';
+      try {
+        let items = [];
+        try {
+          const raw = await giteeReadText(path);
+          if (raw) { const v = JSON.parse(raw); if (Array.isArray(v)) items = v; }
+        } catch (e) { /* 文件不存在：从零创建 */ }
+        const rec = { subject: subject, content: content, updated_at: new Date().toISOString() };
+        const idx = items.findIndex(x => x && x.subject === subject);
+        if (idx >= 0) items[idx] = rec; else items.push(rec);
+        await giteePut(path, JSON.stringify(items), 'homework update');
+        document.querySelector('#hwContent-' + code).value = '';
+        hint.textContent = '✅ 已发送「' + subject + '」作业到教室作业栏';
+        publishNotice(c.fileName, '', 'ping');   // 唤醒教室端立即拉取
+      } catch (e) {
+        hint.textContent = '❌ 发送失败：' + e.message;
+      }
     }
 
     // 删除 Gitee 文件（需先取 sha）；文件本就不存在(404)时静默忽略
@@ -1100,10 +1151,13 @@
       const reason = (document.getElementById('bulletinReason').value || '').trim();
       const names = cbs.join('、');
       const text = `以下 ${names} 同学${reason ? ' ' + reason : ''}`;
+      const durSel = document.getElementById('bulletinDur');
+      const hours = durSel ? durSel.value : 12;
       setBulletinStatus('发送中…');
       saveNoticeFiles(fileName, text, 'bulletin send')
+        .then(() => saveNoticeMeta(fileName, hours))
         .then(() => {
-          setBulletinStatus('✅ 已发送通报：' + text);
+          setBulletinStatus('✅ 已发送通报：' + text + '（显示 ' + hours + ' 小时）');
           publishNotice(fileName, text, 'bulletin');
         })
         .catch(e => setBulletinStatus('❌ 发送失败：' + e.message));
@@ -1132,8 +1186,18 @@
 
         <label>编辑通知（保存即覆盖原内容）</label>
         <textarea id="msg-${c.code}" placeholder="输入通知内容；清空后保存即可删除原通知"></textarea>
+        <label>显示时长（到点后教室端自动清除，默认 12 小时）</label>
+        <select id="dur-${c.code}">${DURATION_OPTIONS.map(o => `<option value="${o[0]}" ${o[0] === 12 ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
         <button onclick="submitNotice('${c.code}')">保存通知</button>
         <div class="hint" id="submit-${c.code}"></div>
+
+        <div style="border-top:1px dashed #ddd;margin-top:14px;padding-top:12px">
+          <label>布置作业到教室 APP 作业栏</label>
+          <select id="hwSub-${c.code}">${HOMEWORK_SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('')}</select>
+          <textarea id="hwContent-${c.code}" placeholder="输入作业内容（按学科覆盖该科作业）" style="min-height:64px"></textarea>
+          <button onclick="submitHomework('${c.code}')">发送作业</button>
+          <div class="hint" id="hwSubmit-${c.code}"></div>
+        </div>
       </div>`;
     }
 
@@ -1207,11 +1271,15 @@
       const hint = document.querySelector('#submit-' + code);
       hint.textContent = '保存中…';
       const text = document.querySelector('#msg-' + code).value;
-      saveNoticeFiles(c.fileName, text, 'notify update').then(() => {
-        hint.textContent = '已保存（覆盖原内容）';
-        publishNotice(c.fileName, text, 'update');
-        refreshOne(c);
-      }).catch(e => { hint.textContent = '保存失败：' + e.message; });
+      const durSel = document.querySelector('#dur-' + code);
+      const hours = durSel ? durSel.value : 12;
+      saveNoticeFiles(c.fileName, text, 'notify update')
+        .then(() => saveNoticeMeta(c.fileName, hours))
+        .then(() => {
+          hint.textContent = '已保存（覆盖原内容，显示 ' + hours + ' 小时）';
+          publishNotice(c.fileName, text, 'update');
+          refreshOne(c);
+        }).catch(e => { hint.textContent = '保存失败：' + e.message; });
     }
 
     // ====== 二级页面（作业通报）显隐 ======
