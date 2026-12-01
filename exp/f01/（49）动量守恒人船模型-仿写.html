@@ -303,8 +303,6 @@ function makeState(model){
 
 function resetSim(){
   P.ringLocked=false;
-  const lb=$('#lockRing');
-  if(lb){ lb.textContent='固定套环'; lb.classList.remove('pri'); }
   st = makeState(P.model);
   trail = [];
   initBall = ballPos(st);
@@ -395,6 +393,10 @@ function step(h){
     }
   }else{
     st = rk4(st,h);                        // 摆动模型自然往复
+    if(P.model==='ring' && P.ringLocked && st.th<=0 && st.w<0){
+      P.ringLocked=false;                  // 第一次下摆抵达最低点 → 自动解除固定
+      syncLockUI();
+    }
   }
   const bp = ballPos(st);
   trail.push({x:bp.x, y:bp.y});
@@ -670,7 +672,7 @@ function drawRing(){
     ctx.save();
     ctx.fillStyle='#ff9c42';ctx.font='bold 13px "Microsoft YaHei",sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('已固定',lp.x,lp.y);
+    ctx.fillText('固定中',lp.x,lp.y);
     ctx.restore();
   }
   // 摆杆：从套环下方的铰接点连到小球
@@ -843,6 +845,7 @@ function updateData(){
   const mx=Math.max(P.m*3,1);
   $('#bpm').style.width=clamp(Math.abs(pm)/(P.m*4)*100,0,100)+'%';
   $('#bpM').style.width=clamp(Math.abs(pM)/(P.M*4)*100,0,100)+'%';
+  syncLockUI();
 }
 
 function buildTabs(){
@@ -859,8 +862,18 @@ function updateHudForLock(){
   const h=$('#hudBR'); if(!h) return;
   if(P.model==='boat') h.innerHTML='人船反向运动 · 质心水平位置不变<br>S人 + S船 = 船长 L';
   else if(P.model==='ring' && P.ringLocked)
-    h.innerHTML='套环已固定：悬点不动，球走圆弧<br>导杆施加外力，系统动量不再守恒';
+    h.innerHTML='套环已固定：悬点不动，球走圆弧<br>小球到达最低点时自动解除固定';
   else h.innerHTML='圆心/悬点随载体水平移动<br>系统水平质心始终静止';
+}
+function syncLockUI(){
+  const lb=$('#lockRing');
+  if(lb){
+    lb.textContent=P.ringLocked?'固定中…':'固定套环';
+    lb.classList.toggle('pri',P.ringLocked);
+    lb.disabled=P.ringLocked || P.model!=='ring' || !st || st.th<=0;
+    lb.title=P.ringLocked?'小球到达最低点时自动解除':'小球下摆过程中按下可固定套环，到最低点自动解除';
+  }
+  updateHudForLock();
 }
 
 function selectModel(key){
@@ -894,7 +907,7 @@ function selectModel(key){
   if(lg) lg.style.display=(key==='ring')?'':'none';
   if(ls) ls.style.display=(key==='ring')?'':'none';
   resetSim();
-  updateHudForLock();
+  syncLockUI();
 }
 function bindSlider(id,vid,key,fmtFn,onChange){
   const el=$(id);
@@ -914,12 +927,10 @@ $('#play').onclick=()=>{
   $('#play').textContent=P.playing?'⏸ 暂停':'▶ 播放';
 };
  $('#reset').onclick=resetSim;
-$('#lockRing').onclick=()=>{
-  P.ringLocked=!P.ringLocked;
-  const b=$('#lockRing');
-  b.textContent=P.ringLocked?'释放套环':'固定套环';
-  b.classList.toggle('pri',P.ringLocked);
-  updateHudForLock();
+ $('#lockRing').onclick=()=>{
+  if(P.ringLocked || P.model!=='ring' || !st || st.th<=0) return;
+  P.ringLocked=true;                       // 固定后小球继续下摆，到最低点自动解除
+  syncLockUI();
   updateData();
 };
 bindSlider('#speed','#speedV','speed',v=>v.toFixed(1)+'×');
