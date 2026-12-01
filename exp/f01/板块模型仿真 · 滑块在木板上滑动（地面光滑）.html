@@ -122,6 +122,11 @@ h1{font-size:19px;}
  <input type="range" id="mug" min="0" max="1.0" step="0.05" value="0">
  <span class="num" id="mugval">0.00</span>
 </div>
+<div class="ctrl">
+ <label for="speed">仿真速度</label>
+ <input type="range" id="speed" min="0.1" max="2.0" step="0.1" value="0.5">
+ <span class="num" id="speedval">0.5</span><span class="unit">X</span>
+</div>
   </div>
 
   <div class="card inkbar">
@@ -178,7 +183,6 @@ h1{font-size:19px;}
   const M1      = 1.0;    // 滑块质量 kg
   const M2      = 2.0;    // 木板质量 kg
   const BLOCK_W = 0.25;   // 滑块宽度 m（质点模型，长度减半）
-  const SLOW    = 0.5;    // 慢放系数：0.5 表示动画时间为真实时间的 2 倍
   const DT_SIM  = 0.004;  // 物理仿真步长 s
   const TMAX    = 8;      // 时间轴上限 8 秒（仿真与动画都跑满整轴）
 
@@ -240,6 +244,7 @@ m1: 1.0,          // 滑块质量
 m2: 2.0,          // 木板质量
 mu: 0.30,         // 板块间动摩擦因数
 mug: 0.0,         // 地面动摩擦因数
+speed: 0.5,       // 仿真速度倍率（0.1X ~ 2X）
 L: 2.0,           // 木板长度 m（0–3 可调）
 showForce: true,   // 是否显示两个摩擦力线段
 t: 0,             // 当前物理时刻
@@ -824,7 +829,7 @@ lastTs = ts;
 if (dt > 0.08) dt = 0.08;
 if (dt < 0)    dt = 0;
 
-P.t += dt * SLOW;
+P.t += dt * P.speed;
 
 if (P.t >= P.tEnd) {
  P.t = P.tEnd;
@@ -934,6 +939,11 @@ $('mugval').textContent = P.mug.toFixed(2);
 fullReset();
   });
 
+  $('speed').addEventListener('input', function () {
+P.speed = parseFloat(this.value);
+$('speedval').textContent = P.speed.toFixed(1);
+  });
+
   function updateSubtitle() {
 $('subtitle').textContent =
  '滑块 m₁ = ' + P.m1.toFixed(1) + ' kg ｜ 木板 m₂ = ' + P.m2.toFixed(1) +
@@ -1007,6 +1017,7 @@ Array.prototype.forEach.call(ranges, function (inp) {
   P.L  = parseFloat($('L').value);
   P.mu = parseFloat($('mu').value);
   P.mug = parseFloat($('mug').value);
+  P.speed = parseFloat($('speed').value);
   updateSubtitle();
   fullReset();
 
