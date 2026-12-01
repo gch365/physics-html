@@ -82,6 +82,9 @@
   .sgn:hover { background:#dbe4f2; }
   .fbtn { font-size:11px; width:19px; height:19px; padding:0; border:1px solid #b6c1d2;
           background:#eef2f8; color:#20368f; border-radius:3px; }
+  button.del { font-size:12px; width:26px; height:26px; padding:0; border:1px solid #dca9a9;
+               background:#fdf1f1; color:#c0392b; border-radius:3px; }
+  button.del:hover { background:#f8d9d9; border-color:#c0392b; }
   .addrow { margin-top:8px; }
   /* 参数行 */
   .paramrow { display:flex; flex-wrap:wrap; align-items:center; gap:26px; padding:8px 14px;
@@ -161,14 +164,15 @@
           <thead>
             <tr>
               <th style="width:5%">次数</th>
-              <th style="width:9%">m₁ / kg</th>
-              <th style="width:9%">m₂ / kg</th>
-              <th style="width:10%">v₁₀ / m·s⁻¹</th>
-              <th style="width:10%">v₂₀ / m·s⁻¹</th>
-              <th style="width:10%">v₁ / m·s⁻¹</th>
-              <th style="width:10%">v₂ / m·s⁻¹</th>
-              <th style="width:18%">m₁v₁₀+m₂v₂₀<br>/ kg·m·s⁻¹</th>
-              <th style="width:19%">m₁v₁+m₂v₂<br>/ kg·m·s⁻¹</th>
+              <th style="width:8%">m₁ / kg</th>
+              <th style="width:8%">m₂ / kg</th>
+              <th style="width:9%">v₁₀ / m·s⁻¹</th>
+              <th style="width:9%">v₂₀ / m·s⁻¹</th>
+              <th style="width:9%">v₁ / m·s⁻¹</th>
+              <th style="width:9%">v₂ / m·s⁻¹</th>
+              <th style="width:17%">m₁v₁₀+m₂v₂₀<br>/ kg·m·s⁻¹</th>
+              <th style="width:18%">m₁v₁+m₂v₂<br>/ kg·m·s⁻¹</th>
+              <th style="width:8%">删除</th>
             </tr>
           </thead>
           <tbody id="dataBody"></tbody>
@@ -280,6 +284,7 @@
       <b>实验一（一动一静）3 次挡光顺序：</b>① 入射车 m₁ 单独过门 → v₁₀（碰前）；② 碰后 m₁ 过门 → v₁；③ 碰后 m₂ 过门 → v₂。v₂₀ 自动为 0。两车各贴一片挡光片，碰后先后过同一光电门，也可用两个光电门各测一车。<br>
       <b>手填示例：</b>d=0.010 m、m₁=m₂=0.300 kg，碰前 Δt=0.020 s → v₁₀=0.500；碰后粘连两车各挡光 Δt=0.040 s → v₁=v₂=0.250；碰前动量 0.150、碰后 0.150，误差 0%。<br>
       ④ 点「停止记录」收尾；检查/修改速度与质量（黄色格为质量，白色格为速度，「±」取反号）。<br>
+      ⑥ 若某组数据有问题，点该行末尾的「✕」删除本组，再点「＋ 添加一组」重新采集。<br>
       ⑤ 点「数据计算」得到碰前、碰后总动量及相对误差；点「数据导出」保存 CSV；点 📷 保存表格图片。<br>
       <b>无传感器时：</b>可手动在表格里输入 v₁₀、v₂₀、v₁、v₂，同样可以计算与导出。<br>
       <b>注意：</b>Web Serial 需本地文件用 Edge/Chrome 打开并允许串口权限；气垫导轨需调水平，碰撞尽量正碰。
@@ -372,6 +377,7 @@ function rowHTML(r,i){
     cells+
     '<td class="pcell" id="pb'+i+'">—</td>'+
     '<td class="pcell" id="pa'+i+'">—</td>'+
+    '<td><button class="del" data-i="'+i+'" title="删除本组数据">✕</button></td>'+
   '</tr>';
 }
 function renderTable(){
@@ -388,6 +394,19 @@ function renderTable(){
       const v=parseFloat(r[k]);
       r[k] = Number.isFinite(v) && v!==0 ? String(-v) : (r[k]===""?"":(-parseFloat(r[k]||0)).toString());
       renderTable(); computeAll(false);
+    };
+  });
+  $("dataBody").querySelectorAll("button.del").forEach(b=>{
+    b.onclick=()=>{
+      const i=+b.dataset.i, r=rows[i];
+      const hasData=[r.v10,r.v20,r.v1,r.v2].some(x=>String(x).trim()!=="");
+      if(hasData && !confirm("确定删除第 "+(i+1)+" 组数据吗？删除后不可恢复。")) return;
+      rows.splice(i,1);
+      if(i<currentRowIdx) currentRowIdx--;
+      if(currentRowIdx>=rows.length) currentRowIdx=rows.length-1;
+      if(!rows.length) rows.push(blankRow());
+      renderTable(); computeAll(false);
+      setResult("已删除第 "+(i+1)+" 组数据。当前共 "+rows.length+" 组。");
     };
   });
 }
