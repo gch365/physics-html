@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html data-page-node-id="DmOJ4OPzfxpH109N6oSxbd" lang="zh-CN">
+<head data-page-node-id="ZQNppB1OY0hbhTIFcwFWmy">
+<script data-page-node-id="nOENKulm7vH9v5FoGbZwoU" src="/page/page_comm/inject.js"></script>
+<meta data-page-node-id="t2Jha44FaExI3th5NkepkD" charset="utf-8">
+<meta data-page-node-id="i8RwQ67nJKF2wwvJMvVqj5" content="width=device-width,initial-scale=1" name="viewport">
+<title data-page-node-id="O4Qonk78NFJYSRIVvNsAO6" data-pnid-children="vTUtazjwVzJJHVZxGbb9op">拖把自锁的三种理解方式</title>
+<style data-page-node-id="d8TqyDGfaKCxd5wRX1Csn4" data-pnid-children="WYTKVfTGXjin3L3LIbomZD">
+:root{
+  --bg:#eef2f7; --card:#fff; --ink:#1e293b; --sub:#64748b; --line:#e2e8f0;
+  --brand:#4f46e5; --brand2:#7c3aed;
+  --cF:#e11d48; --cG:#7c3aed; --cN:#2563eb; --cf:#059669;
+  --cDrive:#ea580c; --cFriction:#2563eb; --cCone:#0891b2;
+}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(135deg,#eef2f7,#e2e8f0);color:var(--ink);
+  font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;font-size:15px;line-height:1.55}
+.app{max-width:1360px;margin:0 auto;padding:14px 16px 18px}
+header{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border-radius:14px;
+  padding:13px 20px;box-shadow:0 6px 18px rgba(79,70,229,.22)}
+header h1{margin:0;font-size:20px;font-weight:700;letter-spacing:.5px}
+header p{margin:4px 0 0;font-size:13px;opacity:.9}
+.tabs{display:flex;gap:8px;margin:12px 0 10px}
+.tabs button{flex:1;padding:10px 6px;border:1px solid var(--line);background:#fff;color:var(--sub);
+  border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;transition:.18s;font-family:inherit}
+.tabs button:hover{border-color:var(--brand);color:var(--brand)}
+.tabs button.active{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border-color:transparent;
+  box-shadow:0 4px 12px rgba(79,70,229,.3)}
+.main{display:flex;gap:14px;align-items:stretch}
+.panel{width:318px;flex:0 0 318px;background:var(--card);border-radius:14px;padding:15px 16px;
+  box-shadow:0 3px 14px rgba(30,41,59,.08);border:1px solid var(--line)}
+.stage{flex:1;min-width:0;background:var(--card);border-radius:14px;padding:12px 14px;
+  box-shadow:0 3px 14px rgba(30,41,59,.08);border:1px solid var(--line);display:flex;flex-direction:column}
+.ctl{margin-bottom:13px}
+.ctl-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.ctl-h span{font-size:14px;font-weight:600}
+.ctl-h b{font-size:15px;color:var(--brand);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--brand);cursor:pointer;height:20px}
+.hint{font-size:11.5px;color:var(--sub);margin-top:2px}
+.divider{height:1px;background:var(--line);margin:14px 0}
+.readouts{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.rd{display:flex;justify-content:space-between;padding:3px 0;font-size:13.5px}
+.rd b{font-variant-numeric:tabular-nums;font-weight:700}
+.verdict{margin-top:12px;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5}
+.verdict.lock{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+.verdict.free{background:#ecfdf5;border:1px solid #a7f3d0;color:#047857}
+.verdict b{font-size:15px}
+canvas{width:100%;height:auto;display:block;border-radius:10px;background:#fbfdff;border:1px solid var(--line)}
+.caption{margin-top:8px;font-size:13px;color:var(--sub);min-height:38px;padding:0 4px}
+.caption b{color:var(--brand)}
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:600;margin:0 2px}
+.tag.f{background:#ffe4e6;color:#be123c}
+.tag.g{background:#ede9fe;color:#6d28d9}
+.tag.n{background:#dbeafe;color:#1d4ed8}
+.tag.fr{background:#d1fae5;color:#047857}
+.fixed{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--sub);margin-bottom:13px;line-height:1.65}
+.fixed b{color:var(--brand)}
+.btn{width:100%;padding:9px;border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit;transition:.18s}
+.btn:hover{background:var(--brand);color:#fff}
+</style>
+</head>
+<body data-page-node-id="5iuWDgSDrRkDS5UymsRKA3">
+<div data-page-node-id="4e63EhGjft4bJUwLiU3tdy" class="app">
+  <header data-page-node-id="VIfDPP4ziOjyGAHWvyl75h">
+    <h1 data-page-node-id="lBenOpZ36HU3tzU3wGfLdp"><!--pnid:fXAdfNBkTcYdrQVriH3BZC-->推拖把 · 自锁</h1>
+    <p data-page-node-id="mPuJrO0KuMc3e14X8yIeAQ"><!--pnid:C5auVliRinqjwSHh7geb8b-->沿杆推拖把，夹角大到一定程度就推不动。m = 5 kg，μ = 0.60，g = 10 N/kg，拖动 α 和 F 看看。</p>
+  </header>
+  <nav data-page-node-id="HV1sbAfW26sqgPLupE388b" class="tabs">
+    <button data-page-node-id="54iOMlHSAPs5EphP1hMKkd" class="active" data-tab="0"><!--pnid:8KjBbsPEOynw5rBzJhNunt-->① 力的分解</button>
+    <button data-page-node-id="Do3pZrh2uoPUv33dYQqFIB" data-tab="1"><!--pnid:K2YKlQ41BRjLkR7PVedHZQ-->② 图像 · 两直线</button>
+    <button data-page-node-id="PLbprUrMFCrrsW8oF25kTq" data-tab="2"><!--pnid:WE5Z5OTrRGnEoJ33lDdJqs-->③ 全反力与摩擦角</button>
+  </nav>
+  <div data-page-node-id="DhZDarIE5rzCCwY4AfdsOJ" class="main">
+    <aside data-page-node-id="CsbHf7RseW7DNBZzLgvFQL" class="panel">
+      <div data-page-node-id="oRfL3GhbBzSu12jUKgUnir" class="ctl">
+        <div data-page-node-id="rQr01YKDr8tOdnrKokFyF5" class="ctl-h"><span data-page-node-id="Fy3m6SkouTUxaYRRS8osfb"><!--pnid:BVqYp2H9FE2ZBbjS7kYKOY-->杆与水平夹角 α</span><b data-page-node-id="AcFzKIZ9GGs1h53KqYxTcr" id="vAlpha"><!--pnid:R0ShyTMrwNNsrOYybc6yQD-->25°</b></div>
+        <input data-page-node-id="OnanOs2PHH6BBUHkyGPaMK" id="alpha" max="85" min="0" step="1" type="range" value="25">
+        <div data-page-node-id="avybW65jYFi9V1WijAJUuC" class="hint"><!--pnid:cPhCgRGHR3X9d7WBby6P7L-->临界角 α<sub data-page-node-id="mGYRpgyuwCnQ1tHzyLt5IY"><!--pnid:VIub0oJtvFeJ3xkBjQEmTb-->c</sub><!--pnid:egJ8tpT7gZGpLxhZrscyTf--> = arctan（1/μ） = 59°，α 再大就自锁</div>
+      </div>
+      <div data-page-node-id="lWtLVdxpPU8E8VBhKTSZAv" class="ctl">
+        <div data-page-node-id="XvO8aIx8DWHURVGOiTiOOj" class="ctl-h"><span data-page-node-id="0jUYPrmZZ8M89oufJBrkSF"><!--pnid:XMJwaWlbUHh6K97Tkct8B6-->沿杆推力 F</span><b data-page-node-id="N0qyTYt2ADksNdreuHnQMn" id="vF"><!--pnid:DQdB8NRFAG3O3V0i9UvijG-->60 N</b></div>
+        <input data-page-node-id="Vw76baP2L5vyh76nkr0Jks" id="F" max="200" min="0" step="1" type="range" value="60">
+        <div data-page-node-id="XAx9P9iKsIdPlH6UeV9DBj" class="hint"><!--pnid:v8F8GHGRSpE10FTyprIUHE-->斜向下推：水平分量 F cosα 是动力</div>
+      </div>
+      <div data-page-node-id="WYYaKFzV7tj9SxwIUeuUuw" class="fixed">
+        <b data-page-node-id="neNoCCekrOw8n25BEc2hGB"><!--pnid:1AynkahT3lLlc04TZqO6z7-->固定条件</b><!--pnid:2Edey0dtXBV2XBH3gh4eFs-->：m = 5 kg，g = 10 N/kg<br data-page-node-id="lGt3ypUXwOarHdfsQRFFti"><!--pnid:n6bc6GgBf8oTr4eAaePMcy-->μ = 0.60（动摩擦因数）→ mg = 50 N<br data-page-node-id="JjRMXqeXFnCUEsZK999OEv"><!--pnid:mSqJb08t7KgEU1I2aAiowb-->摩擦角 φ = arctan 0.6 ≈ 31.0°
+      </div>
+      <div data-page-node-id="S70lP4WN90XCyRND1Ayr56" class="ctl">
+        <button data-page-node-id="Utxaqfhb3e9F57NgYZ0jD3" class="btn" id="reset"><!--pnid:h6qtpSCk49myC85j5abwAx-->复位</button>
+      </div>
+      <div data-page-node-id="AZrmW8rcySFKHoDzwz9juk" class="divider"></div>
+      <div data-page-node-id="a5ePbfvJA3AVF93PacWTW5" class="readouts" id="readouts"></div>
+      <div data-page-node-id="c07noChaWYJfVzOWQ6hmYm" class="verdict" id="verdict"></div>
+    </aside>
+    <section data-page-node-id="FBHfGJDH7ZomlAlv15lkeT" class="stage">
+      <canvas data-page-node-id="nhkBO2On5SwNuJVMrUPcWB" height="1160" id="cv" width="1840"></canvas>
+      <div data-page-node-id="NJqWOR5M7xznIr2ClGB4Nx" class="caption" id="caption"></div>
+    </section>
+  </div>
+</div>
+<script data-page-node-id="hLrziwcUnBqaSagpPMkaYc" data-pnid-children="OEYdVd2GnxWGvaR2veGJ8S">
+'use strict';
+/* ========== 状态与物理模型（与 EXE 课件一致：m=5kg, μ=0.60, g=10 → mg=50N） ========== */
+const MU = 0.60, MG = 50;          // 固定：动摩擦因数、重力(G=mg=50N)
+const M  = 5;                      // 质量 5 kg（mg=50, g=10）
+const PX_PER_M = 6;                // 运动显示比例：1 m → 6 px
+const S = { alpha:25, F:60, tab:0, v:0, s:0 };  // v 速度(m/s)、s 位移(m)
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 920, H = 580;              // 逻辑坐标；canvas 像素为 2 倍
+ctx.setTransform(2,0,0,2,0,0);
+
+const C = {
+  F:'#e11d48', G:'#7c3aed', N:'#2563eb', f:'#059669',
+  drive:'#ea580c', friction:'#2563eb', cone:'#0891b2',
+  grid:'#e8eef5', axis:'#94a3b8', txt:'#334155', ghost:'#cbd5e1'
+};
+const D2R = Math.PI/180;
+
+function phys(){
+  const a = S.alpha*D2R;
+  const phi = Math.atan(MU);                // 摩擦角(rad) = atan0.6 ≈ 31°
+  const ac = Math.atan(1/MU)/D2R;           // 临界角(deg) = arctan（1/0.6） ≈ 59°
+  const N  = MG + S.F*Math.sin(a);          // fnor = 50 + F sinα
+  const fmax = MU*N;                        // fmax = 0.60·fnor
+  const drive = S.F*Math.cos(a);            // fdr = F cosα（动力）
+  const exc = drive - fmax;                 // 超出量：>0 在滑
+  const den = Math.cos(a) - MU*Math.sin(a); // den
+  const hasX = den > 0.002;                 // 两直线有交点
+  const Fneed = hasX ? MU*MG/den : Infinity;// F* = 30/den；自锁时无解
+  const locked = !hasX;                     // lock：cosα ≤ 0.6 sinα + 0.002
+  const stt = locked ? 2 : (exc > 0 ? 1 : 0); // 2自锁 1在滑 0推不动
+  const theta = Math.atan2(drive, N)/D2R;   // 全反力偏离法线角(deg) θ
+  const thetaMax = 90 - S.alpha;            // F→∞ 时 θ 的极限
+  const Rmag = Math.hypot(Math.min(drive,fmax), N); // 全反力大小 R
+  const acc = stt===1 ? exc/M : 0;   // 加速度：滑动时净力/m；静止(静摩擦平衡)或自锁时为0
+  return {a,phi,ac,N,fmax,drive,exc,den,hasX,Fneed,locked,stt,theta,thetaMax,Rmag,acc};
+}
+
+/* ========== 绘图工具 ========== */
+function clear(){ ctx.clearRect(0,0,W,H); }
+function line(x1,y1,x2,y2,color,w,dash){
+  ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=w||2;
+  if(dash) ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.restore();
+}
+function arrow(x1,y1,x2,y2,color,w){
+  const ang=Math.atan2(y2-y1,x2-x1), head=(w||3)*3.6;
+  ctx.save(); ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=w||3;
+  ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-head*Math.cos(ang-0.42), y2-head*Math.sin(ang-0.42));
+  ctx.lineTo(x2-head*Math.cos(ang+0.42), y2-head*Math.sin(ang+0.42));
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function text(t,x,y,color,size,align,weight){
+  ctx.save(); ctx.fillStyle=color||C.txt;
+  ctx.font=(weight||'')+' '+(size||16)+'px "Microsoft YaHei",sans-serif';
+  ctx.textAlign=align||'left'; ctx.textBaseline='middle'; ctx.fillText(t,x,y); ctx.restore();
+}
+function dot(x,y,color,r){ ctx.save(); ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y,r||4.5,0,7); ctx.fill(); ctx.restore(); }
+function labelChip(t,x,y,color){
+  ctx.save(); ctx.font='600 14px "Microsoft YaHei",sans-serif';
+  const w=ctx.measureText(t).width+14;
+  ctx.fillStyle='#ffffff'; ctx.strokeStyle=color; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.roundRect(x-w/2,y-13,w,26,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=color; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(t,x,y); ctx.restore();
+}
+function title(t){ text(t,24,30,'#0f172a',19,'left','700'); line(24,46,W-24,46,'#e2e8f0',1.5); }
+/* ========== 视角① 力的分解 ========== */
+function ground(y,shift){
+  shift = shift||0;
+  line(50,y,880,y,'#94a3b8',3);
+  ctx.save(); ctx.strokeStyle='#cbd5e1'; ctx.lineWidth=1.2;
+  const off = ((shift%18)+18)%18;
+  for(let x=56-off;x<880;x+=18){ ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-12,y+13); ctx.stroke(); }
+  ctx.restore();
+}
+function speedLines(x,y,v){
+  if(v<=0.4) return;
+  ctx.save(); ctx.strokeStyle='rgba(234,88,12,'+Math.min(0.12+v*0.05,0.65)+')'; ctx.lineWidth=2; ctx.lineCap='round';
+  const n=Math.min(4+Math.floor(v),9), len=Math.min(18+v*4,52);
+  for(let i=0;i<n;i++){
+    const yy=y-6-i*11, xx=x-70-((i*37+S.s*PX_PER_M*1.6)%90);
+    ctx.beginPath(); ctx.moveTo(xx,yy); ctx.lineTo(xx-len,yy); ctx.stroke();
+  }
+  ctx.restore();
+}
+function infoCard(x,y,w,h){
+  ctx.save(); ctx.fillStyle='#f8fafc'; ctx.strokeStyle='#e2e8f0'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.roundRect(x,y,w,h,12); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function drawFenjie(p){
+  clear(); title('① 力的分解：推力增大，摩擦也增大');
+  const gy=386, move=(S.s*PX_PER_M)%190, O={x:278+move,y:gy}, k=2.0, L=168;
+  ground(gy, S.s*PX_PER_M);
+  speedLines(O.x-70, gy-2, S.v);
+  const Hx=O.x-L*Math.cos(p.a), Hy=O.y-L*Math.sin(p.a);
+  line(O.x,O.y,Hx,Hy,'#b45309',9); line(O.x,O.y,Hx,Hy,'#e09a2b',4);
+  ctx.save(); ctx.fillStyle='#92400e'; ctx.beginPath(); ctx.roundRect(O.x-56,gy-15,112,19,4); ctx.fill(); ctx.restore();
+  dot(O.x,O.y,'#0f172a',5);
+  ctx.save(); ctx.strokeStyle=C.F; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.arc(O.x,O.y,54,Math.PI,Math.PI+p.a); ctx.stroke(); ctx.restore();
+  text('α',O.x-56,O.y-50,C.F,18,'center','700');
+  const fx=p.drive*k, fy=S.F*Math.sin(p.a)*k, fs=Math.min(p.drive,p.fmax);
+  arrow(O.x,O.y,O.x+fx,O.y+fy,C.F,3.4);
+  arrow(O.x,O.y,O.x,O.y+MG*k,C.G,3.4);
+  arrow(O.x,O.y,O.x,O.y-p.N*k,C.N,3.4);
+  arrow(O.x,O.y,O.x-fs*k,O.y,C.f,3.4);
+  line(O.x+fx,O.y+fy,O.x+fx,O.y,C.F,1.4,[5,4]);
+  line(O.x+fx,O.y+fy,O.x,O.y+fy,C.F,1.4,[5,4]);
+  labelChip('F = '+S.F+' N',O.x+fx+24,O.y+fy+34,C.F);
+  labelChip('G = '+MG+' N',O.x-52,O.y+MG*k+12,C.G);
+  labelChip('N = '+p.N.toFixed(1)+' N',O.x+52,O.y-p.N*k-10,C.N);
+  labelChip('f = '+fs.toFixed(1)+' N',O.x-fs*k-48,O.y+12,C.f);
+  text('Fcosα='+p.drive.toFixed(1),O.x+Math.max(fx*0.5,34),O.y-34,C.drive,13,'center','700');
+  text('Fsinα='+(S.F*Math.sin(p.a)).toFixed(1),O.x+fx+14,O.y+fy*0.5+18,C.drive,13,'left','700');
+  infoCard(600,92,292,330);
+  text('受力平衡（临界）',618,120,'#0f172a',17,'left','700');
+  text('竖直：N = mg + F sinα',618,158,C.N,15);
+  text('水平：F cosα = μN',618,190,C.f,15);
+  line(618,212,872,212,'#e2e8f0',1.2);
+  text('代入求临界推力',618,236,'#475569',14);
+  text('F = 0.6mg / (cosα − 0.6 sinα)',618,266,C.drive,15.5,'left','700');
+  line(618,290,872,290,'#e2e8f0',1.2);
+  text('分母 cosα − 0.6 sinα',618,314,'#475569',14);
+  if(p.hasX){
+    text('大于 0，有解',618,342,'#047857',15,'left','700');
+    text('F ≥ '+p.Fneed.toFixed(1)+' N 时能推动',618,372,'#047857',14.5);
+  } else {
+    text('小于等于 0，无解',618,342,'#b91c1c',15,'left','700');
+    text('再大的 F 也推不动',618,372,'#b91c1c',14.5);
+  }
+  text('临界角：αc = arctan（1/0.6） = '+p.ac.toFixed(1)+'°',618,404,'#475569',14);
+  // 运动状态徽标（净力驱动的真实运动）
+  const mc = p.stt===1 ? '#ea580c' : (p.stt===2 ? '#b91c1c' : '#475569');
+  const mt = p.stt===1 ? '加速滑动' : (p.stt===2 ? '自锁，静止' : '静止');
+  infoCard(24,60,360,58);
+  text(mt,40,80,mc,15,'left','700');
+  text('a = '+p.acc.toFixed(2)+' m/s²   v = '+S.v.toFixed(1)+' m/s   s = '+S.s.toFixed(1)+' m',40,103,'#475569',13.5);
+}
+/* ========== 视角② 图像法 ========== */
+function drawTuxiang(p){
+  clear(); title('② 图像法：两条直线');
+  const L=92,R=636,T=72,B=482, FMAX=200;
+  const top=Math.max(120, MU*MG+MU*FMAX*Math.sin(p.a))*1.1;
+  const X=f=>L+f/FMAX*(R-L), Y=v=>B-v/top*(B-T);
+  for(let i=0;i<=4;i++){
+    const gv=top*i/4; line(L,Y(gv),R,Y(gv),C.grid,1);
+    text(gv.toFixed(0),L-10,Y(gv),C.axis,12,'right');
+  }
+  for(let f=0;f<=FMAX;f+=50){ line(X(f),B,X(f),T,C.grid,1); text(f,X(f),B+20,C.axis,12,'center'); }
+  line(L,B,R,B,C.axis,2.2); line(L,B,L,T,C.axis,2.2);
+  text('F / N',(L+R)/2,B+42,'#475569',14,'center','700');
+  ctx.save(); ctx.translate(26,(T+B)/2); ctx.rotate(-Math.PI/2);
+  text('力 / N',0,0,'#475569',14,'center','700'); ctx.restore();
+  const y1=f=>f*Math.cos(p.a), y2=f=>MU*(MG+f*Math.sin(p.a));
+  line(X(0),Y(y1(0)),X(FMAX),Y(y1(FMAX)),C.drive,3.2);
+  line(X(0),Y(y2(0)),X(FMAX),Y(y2(FMAX)),C.friction,3.2);
+  labelChip('y = F cosα',X(150),Y(y1(150))-20,C.drive);
+  labelChip('y = μN',X(52),Y(y2(52))+22,C.friction);
+  const cx=X(Math.min(S.F,FMAX));
+  line(cx,B,cx,T,'#94a3b8',1.4,[5,4]);
+  dot(cx,Y(y1(S.F)),C.drive,5.5); dot(cx,Y(y2(S.F)),C.friction,5.5);
+  text('当前 F',cx,T-16,'#64748b',12.5,'center');
+  if(p.hasX && p.Fneed<=FMAX){
+    const ix=X(p.Fneed),iy=Y(y1(p.Fneed));
+    dot(ix,iy,'#dc2626',7);
+    line(ix,iy,ix,B,'#dc2626',1.3,[3,3]);
+    labelChip('F*='+p.Fneed.toFixed(0)+' N',ix,iy-22,'#dc2626');
+  } else if(!p.hasX){
+    labelChip('无交点',X(100),Y(y2(100))-24,'#dc2626');
+  }
+  infoCard(672,92,214,330);
+  text('两条直线',690,120,'#0f172a',17,'left','700');
+  text('动力 y = F cosα',690,158,C.drive,14);
+  text('斜率 cosα，过原点',690,186,'#475569',12.5);
+  text('阻力 y = μN',690,222,C.friction,14);
+  text('斜率 μsinα，截距 μmg=30',690,250,'#475569',12.5);
+  line(690,274,868,274,'#e2e8f0',1.2);
+  if(!p.hasX){
+    text('cosα ≤ μ sinα',690,302,'#b91c1c',14.5,'left','700');
+    text('两线平行，永不相交',690,332,'#b91c1c',14);
+    text('所以自锁',690,366,'#b91c1c',17,'left','700');
+  } else {
+    text('cosα > μ sinα',690,302,'#047857',14.5,'left','700');
+    text('交点 F* = '+p.Fneed.toFixed(0)+' N',690,332,'#475569',14);
+    text(p.stt===1?'F 已越过交点，在滑动':'F < F*，推不动',690,366,p.stt===1?'#ea580c':'#047857',14.5,'left','700');
+  }
+  text('平行条件 tanα = 1/μ',690,394,'#475569',12.5);
+  text('即 αc = arctan（1/0.6） = '+p.ac.toFixed(1)+'°',690,414,'#475569',12.5);
+}
+/* ========== 视角③ 全反力与摩擦角 ========== */
+function drawCon(p){
+  clear(); title('③ 全反力与摩擦角');
+  const gy=430, O={x:300,y:gy}, Rr=210;
+  ground(gy, S.s*PX_PER_M);
+  line(O.x,O.y,O.x,O.y-258,'#94a3b8',1.6,[6,5]);
+  text('法线',O.x+12,O.y-250,'#64748b',13);
+  ctx.save(); ctx.fillStyle='rgba(8,145,178,0.15)';
+  ctx.beginPath(); ctx.moveTo(O.x,O.y);
+  ctx.arc(O.x,O.y,Rr,-Math.PI/2-p.phi,-Math.PI/2+p.phi); ctx.closePath(); ctx.fill(); ctx.restore();
+  const bl={x:O.x-Rr*Math.sin(p.phi),y:O.y-Rr*Math.cos(p.phi)};
+  const br={x:O.x+Rr*Math.sin(p.phi),y:O.y-Rr*Math.cos(p.phi)};
+  line(O.x,O.y,bl.x,bl.y,C.cone,2.2,[7,4]); line(O.x,O.y,br.x,br.y,C.cone,2.2,[7,4]);
+  text('摩擦锥（半顶角 φ）',O.x+175,O.y-Rr+6,C.cone,13.5,'right','700');
+  ctx.save(); ctx.strokeStyle=C.cone; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(O.x,O.y,86,-Math.PI/2-p.phi,-Math.PI/2); ctx.stroke(); ctx.restore();
+  text('φ = '+(p.phi/D2R).toFixed(1)+'°',O.x-70*Math.sin(p.phi/2)-6,O.y-70*Math.cos(p.phi/2),C.cone,13,'center','700');
+  const rx=-p.drive, ry=-(S.F*Math.sin(p.a)+MG), rl=Math.hypot(rx,ry), Lr=205;
+  const inCone = p.theta<=p.phi/D2R+1e-9;
+  const rc = inCone ? C.N : '#dc2626';
+  arrow(O.x,O.y,O.x+rx/rl*Lr,O.y+ry/rl*Lr,rc,3.8);
+  labelChip('平衡所需全反力 R',O.x+rx/rl*Lr-92,O.y+ry/rl*Lr+18,rc);
+  const sx=p.drive, sy=(S.F*Math.sin(p.a)+MG), sl=Math.hypot(sx,sy);
+  arrow(O.x,O.y,O.x+sx/sl*112,O.y+sy/sl*112,C.G,2.4);
+  labelChip('推力+重力 合力',O.x+sx/sl*112+14,O.y+sy/sl*112-4,'#6d28d9');
+  const th=p.theta*D2R;
+  ctx.save(); ctx.strokeStyle=rc; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(O.x,O.y,120,-Math.PI/2-th,-Math.PI/2); ctx.stroke(); ctx.restore();
+  text('θ = '+p.theta.toFixed(1)+'°',O.x-142*Math.sin(th/2)-8,O.y-142*Math.cos(th/2),rc,13,'center','700');
+  ctx.save(); ctx.strokeStyle=C.ghost; ctx.lineWidth=1.6; ctx.setLineDash([5,4]);
+  const ex=O.x-Rr*Math.sin(Math.min(th,Math.PI/2)), ey=O.y-Rr*Math.cos(Math.min(th,Math.PI/2));
+  ctx.beginPath(); ctx.moveTo(O.x,O.y); ctx.lineTo(O.x-230,O.y); ctx.stroke(); ctx.restore();
+  infoCard(600,92,292,330);
+  text('全反力 R',618,120,'#0f172a',17,'left','700');
+  text('R = 支持力 + 摩擦力（合力）',618,154,'#475569',13.5);
+  text('方向只能在摩擦锥内',618,182,C.cone,14,'left','700');
+  line(618,204,872,204,'#e2e8f0',1.2);
+  text('三力平衡要求：',618,228,'#475569',13.5);
+  text('R 与 (F+G) 等大反向',618,256,'#6d28d9',14,'left','700');
+  text('它的反方向必须落在锥内',618,284,'#475569',13.5);
+  line(618,306,872,306,'#e2e8f0',1.2);
+  text('F→∞ 时 θ→90°−α',618,330,'#475569',13.5);
+  if(p.locked){
+    text('θ 最大 = '+(90-S.alpha)+'° ≤ φ',618,360,'#b91c1c',14,'left','700');
+    text('始终在锥内，自锁',618,392,'#b91c1c',16,'left','700');
+  } else {
+    text('θ 最大 = '+(90-S.alpha)+'° > φ',618,360,'#047857',14,'left','700');
+    text('增大 F 会跑出锥，滑动',618,392,'#047857',15,'left','700');
+  }
+}
+/* ========== 读数 / 判定 / 交互 ========== */
+const el = id=>document.getElementById(id);
+function fmt(v,d){ return isFinite(v)?v.toFixed(d):'∞'; }
+function updateUI(p){
+  el('vAlpha').textContent=S.alpha+'°';
+  el('vF').textContent=S.F+' N';
+  const rows=[
+    ['摩擦角 φ = arctan μ',(p.phi/D2R).toFixed(1)+'°',C.cone],
+    ['临界角 αc = arctan（1/μ）',p.ac.toFixed(1)+'°','#b91c1c'],
+    ['支持力 N = 50 + F sinα',p.N.toFixed(1)+' N',C.N],
+    ['最大静摩擦 fmax = 0.6N',p.fmax.toFixed(1)+' N',C.f],
+    ['动力 F cosα',p.drive.toFixed(1)+' N',C.drive],
+    ['超出量 F cosα − fmax',p.exc.toFixed(1)+' N',p.exc>0?'#ea580c':'#475569'],
+    ['临界推力 F*',isFinite(p.Fneed)?p.Fneed.toFixed(1)+' N':'无解','#dc2626'],
+    ['全反力 R',p.Rmag.toFixed(1)+' N',C.cone],
+    ['加速度 a = ΣF/m',p.acc.toFixed(2)+' m/s²',p.acc>0?'#ea580c':'#475569'],
+    ['速度 v · 位移 s',S.v.toFixed(1)+' m/s · '+S.s.toFixed(1)+' m',S.v>0.05?'#ea580c':'#475569']
+  ];
+  el('readouts').innerHTML=rows.map(r=>'<div class="rd"><span>'+r[0]+'</span><b style="color:'+r[2]+'">'+r[1]+'</b></div>').join('');
+  const v=el('verdict');
+  if(p.stt===2){
+    v.className='verdict lock';
+    v.innerHTML='<b>自锁</b>：α='+S.alpha+'° ≥ αc='+p.ac.toFixed(1)+'°，此时 cosα ≤ 0.6 sinα。F cosα 总小于 0.6N，推不动。';
+  } else if(p.stt===1){
+    v.className='verdict free';
+    v.innerHTML='<b>在滑</b>：F cosα = '+p.drive.toFixed(1)+' N > fmax = '+p.fmax.toFixed(1)+' N，合力 '+p.exc.toFixed(1)+' N，加速度 a = '+p.acc.toFixed(2)+' m/s²，拖把加速。';
+  } else {
+    v.className='verdict free';
+    v.innerHTML='<b>推不动</b>：F cosα = '+p.drive.toFixed(1)+' N ≤ fmax = '+p.fmax.toFixed(1)+' N，静摩擦力能平衡它。要推动，需 F ≥ '+fmt(p.Fneed,1)+' N。';
+  }
+}
+const caps=[
+  '<b>竖直分力</b> F sinα 把拖把压得更紧，N 变大，最大摩擦 μN 也跟着变大。当 <b>cosα − 0.6 sinα ≤ 0</b>，推力增加带来的水平分力抵不过摩擦的增长，方程无解，推不动。',
+  '<b>动力线</b> y=F cosα 过原点，<b>阻力线</b> y=μN 截距是 μmg=30。夹角 α 增大到两线斜率相等（tanα=1/μ）时，两线平行，永远没有交点，也就没有能推动的 F。',
+  '<b>全反力</b> R 是支持力与摩擦力的合力，方向只能在<b>摩擦锥</b>（半顶角 φ）内。三力平衡要求 R 与 F+G 等大反向：未自锁时加大 F，所需的 R 会跑出锥外，拖把就滑动；自锁时 R 始终留在锥内，推不动。'
+];
+function render(){
+  const p=phys(); updateUI(p);
+  el('caption').innerHTML=caps[S.tab];
+  if(S.tab===0) drawFenjie(p); else if(S.tab===1) drawTuxiang(p); else drawCon(p);
+}
+['alpha','F'].forEach(id=>{
+  el(id).addEventListener('input',e=>{ S[id]=parseFloat(e.target.value); render(); });
+});
+el('reset').addEventListener('click',()=>{
+  S.alpha=25; S.F=60; S.v=0; S.s=0; el('alpha').value=25; el('F').value=60; render();
+});
+document.querySelectorAll('.tabs button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); S.tab=parseInt(b.dataset.tab); render();
+  });
+});
+
+/* ========== 运动积分：净力驱动的真实加速/减速动画 ========== */
+let lastT = 0, animDirty = false;
+function step(t){
+  const dt = lastT ? Math.min((t-lastT)/1000, 0.05) : 0;   // 限步长，防切后台跳变
+  lastT = t;
+  const p = phys();
+  let changed = false;
+  if(p.stt===1){                       // 在滑：净力加速
+    S.v += p.acc*dt; S.s += S.v*dt; changed = true;
+  } else if(S.v>0){                    // 停止施力/自锁：动摩擦减速直到停下
+    const dec = sttDecel(p)*dt;        // 减速度
+    S.v = Math.max(0, S.v-dec); S.s += S.v*dt; changed = true;
+  }
+  if(S.s>1e6) S.s = S.s%190/PX_PER_M;  // 防止位移无限增长
+  if(changed || animDirty){ updateUI(p); el('caption').innerHTML=caps[S.tab];
+    if(S.tab===0) drawFenjie(p); else if(S.tab===1) drawTuxiang(p); else drawCon(p);
+    animDirty=false;
+  }
+  requestAnimationFrame(step);
+}
+function sttDecel(p){                  // 撤去动力后：动摩擦 μN 使拖把减速，a=μg≈6 m/s²
+  return MU*10;
+}
+render();
+requestAnimationFrame(step);
+</script>
+</body>
+</html>
