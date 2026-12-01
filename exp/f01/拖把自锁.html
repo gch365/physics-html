@@ -79,14 +79,17 @@ canvas{width:100%;height:auto;display:block;border-radius:10px;background:#fbfdf
       </div>
       <div data-page-node-id="lWtLVdxpPU8E8VBhKTSZAv" class="ctl">
         <div data-page-node-id="XvO8aIx8DWHURVGOiTiOOj" class="ctl-h"><span data-page-node-id="0jUYPrmZZ8M89oufJBrkSF"><!--pnid:XMJwaWlbUHh6K97Tkct8B6-->沿杆推力 F</span><b data-page-node-id="N0qyTYt2ADksNdreuHnQMn" id="vF"><!--pnid:DQdB8NRFAG3O3V0i9UvijG-->60 N</b></div>
-        <input data-page-node-id="Vw76baP2L5vyh76nkr0Jks" id="F" max="200" min="0" step="1" type="range" value="60">
+        <input data-page-node-id="Vw76baP2L5vyh76nkr0Jks" id="F" max="500" min="0" step="1" type="range" value="60">
         <div data-page-node-id="XAx9P9iKsIdPlH6UeV9DBj" class="hint"><!--pnid:v8F8GHGRSpE10FTyprIUHE-->斜向下推：水平分量 F cosα 是动力</div>
       </div>
       <div data-page-node-id="WYYaKFzV7tj9SxwIUeuUuw" class="fixed">
         <b data-page-node-id="neNoCCekrOw8n25BEc2hGB"><!--pnid:1AynkahT3lLlc04TZqO6z7-->固定条件</b><!--pnid:2Edey0dtXBV2XBH3gh4eFs-->：m = 5 kg，g = 10 N/kg<br data-page-node-id="lGt3ypUXwOarHdfsQRFFti"><!--pnid:n6bc6GgBf8oTr4eAaePMcy-->μ = 0.60（动摩擦因数）→ mg = 50 N<br data-page-node-id="JjRMXqeXFnCUEsZK999OEv"><!--pnid:mSqJb08t7KgEU1I2aAiowb-->摩擦角 φ = arctan 0.6 ≈ 31.0°
       </div>
       <div data-page-node-id="S70lP4WN90XCyRND1Ayr56" class="ctl">
-        <button data-page-node-id="Utxaqfhb3e9F57NgYZ0jD3" class="btn" id="reset"><!--pnid:h6qtpSCk49myC85j5abwAx-->复位</button>
+        <div data-page-node-id="BtT7xwKq2mVs9nRdPcYh4a" style="display:flex; gap:8px">
+          <button data-page-node-id="Utxaqfhb3e9F57NgYZ0jD3" class="btn" id="reset"><!--pnid:h6qtpSCk49myC85j5abwAx-->复位</button>
+          <button data-page-node-id="QkR4vNz8mWs2pLxTbE5cFh" class="btn" id="toggleVals"><!--pnid:GMfwCS1c60DpG2yXrIRGCL-->隐藏数值</button>
+        </div>
       </div>
       <div data-page-node-id="AZrmW8rcySFKHoDzwz9juk" class="divider"></div>
       <div data-page-node-id="a5ePbfvJA3AVF93PacWTW5" class="readouts" id="readouts"></div>
@@ -104,7 +107,7 @@ canvas{width:100%;height:auto;display:block;border-radius:10px;background:#fbfdf
 const MU = 0.60, MG = 50;          // 固定：动摩擦因数、重力(G=mg=50N)
 const M  = 5;                      // 质量 5 kg（mg=50, g=10）
 const PX_PER_M = 6;                // 运动显示比例：1 m → 6 px
-const S = { alpha:25, F:60, tab:0, v:0, s:0 };  // v 速度(m/s)、s 位移(m)
+const S = { alpha:25, F:60, tab:0, v:0, s:0, showVals:true };  // v 速度(m/s)、s 位移(m)
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const W = 920, H = 580;              // 逻辑坐标；canvas 像素为 2 倍
@@ -192,7 +195,7 @@ function infoCard(x,y,w,h){
 }
 function drawFenjie(p){
   clear(); title('① 力的分解：推力增大，摩擦也增大');
-  const gy=386, move=(S.s*PX_PER_M)%190, O={x:278+move,y:gy}, k=2.0, L=168;
+  const gy=386, move=(S.s*PX_PER_M)%190, O={x:278+move,y:gy}, k=Math.min(2.0,420/(S.F*Math.cos(p.a)+1)), L=168;
   ground(gy, S.s*PX_PER_M);
   speedLines(O.x-70, gy-2, S.v);
   const Hx=O.x-L*Math.cos(p.a), Hy=O.y-L*Math.sin(p.a);
@@ -209,12 +212,14 @@ function drawFenjie(p){
   arrow(O.x,O.y,O.x-fs*k,O.y,C.f,3.4);
   line(O.x+fx,O.y+fy,O.x+fx,O.y,C.F,1.4,[5,4]);
   line(O.x+fx,O.y+fy,O.x,O.y+fy,C.F,1.4,[5,4]);
-  labelChip('F = '+S.F+' N',O.x+fx+24,O.y+fy+34,C.F);
-  labelChip('G = '+MG+' N',O.x-52,O.y+MG*k+12,C.G);
-  labelChip('N = '+p.N.toFixed(1)+' N',O.x+52,O.y-p.N*k-10,C.N);
-  labelChip('f = '+fs.toFixed(1)+' N',O.x-fs*k-48,O.y+12,C.f);
-  text('Fcosα='+p.drive.toFixed(1),O.x+Math.max(fx*0.5,34),O.y-34,C.drive,13,'center','700');
-  text('Fsinα='+(S.F*Math.sin(p.a)).toFixed(1),O.x+fx+14,O.y+fy*0.5+18,C.drive,13,'left','700');
+  if(S.showVals){
+    labelChip('F = '+S.F+' N',O.x+fx+24,O.y+fy+34,C.F);
+    labelChip('G = '+MG+' N',O.x-52,O.y+MG*k+12,C.G);
+    labelChip('N = '+p.N.toFixed(1)+' N',O.x+52,O.y-p.N*k-10,C.N);
+    labelChip('f = '+fs.toFixed(1)+' N',O.x-fs*k-48,O.y+12,C.f);
+    text('Fcosα='+p.drive.toFixed(1),O.x+Math.max(fx*0.5,34),O.y-34,C.drive,13,'center','700');
+    text('Fsinα='+(S.F*Math.sin(p.a)).toFixed(1),O.x+fx+14,O.y+fy*0.5+18,C.drive,13,'left','700');
+  }
   infoCard(600,92,292,330);
   text('受力平衡（临界）',618,120,'#0f172a',17,'left','700');
   text('竖直：N = mg + F sinα',618,158,C.N,15);
@@ -237,19 +242,19 @@ function drawFenjie(p){
   const mt = p.stt===1 ? '加速滑动' : (p.stt===2 ? '自锁，静止' : '静止');
   infoCard(24,60,360,58);
   text(mt,40,80,mc,15,'left','700');
-  text('a = '+p.acc.toFixed(2)+' m/s²   v = '+S.v.toFixed(1)+' m/s   s = '+S.s.toFixed(1)+' m',40,103,'#475569',13.5);
+  if(S.showVals) text('a = '+p.acc.toFixed(2)+' m/s²   v = '+S.v.toFixed(1)+' m/s   s = '+S.s.toFixed(1)+' m',40,103,'#475569',13.5);
 }
 /* ========== 视角② 图像法 ========== */
 function drawTuxiang(p){
   clear(); title('② 图像法：两条直线');
-  const L=92,R=636,T=72,B=482, FMAX=200;
-  const top=Math.max(120, MU*MG+MU*FMAX*Math.sin(p.a))*1.1;
+  const L=92,R=636,T=72,B=482, FMAX=500;
+  const top=Math.max(120, FMAX*Math.cos(p.a), MU*(MG+FMAX*Math.sin(p.a)))*1.1;
   const X=f=>L+f/FMAX*(R-L), Y=v=>B-v/top*(B-T);
   for(let i=0;i<=4;i++){
     const gv=top*i/4; line(L,Y(gv),R,Y(gv),C.grid,1);
     text(gv.toFixed(0),L-10,Y(gv),C.axis,12,'right');
   }
-  for(let f=0;f<=FMAX;f+=50){ line(X(f),B,X(f),T,C.grid,1); text(f,X(f),B+20,C.axis,12,'center'); }
+  for(let f=0;f<=FMAX;f+=100){ line(X(f),B,X(f),T,C.grid,1); text(f,X(f),B+20,C.axis,12,'center'); }
   line(L,B,R,B,C.axis,2.2); line(L,B,L,T,C.axis,2.2);
   text('F / N',(L+R)/2,B+42,'#475569',14,'center','700');
   ctx.save(); ctx.translate(26,(T+B)/2); ctx.rotate(-Math.PI/2);
@@ -267,7 +272,7 @@ function drawTuxiang(p){
     const ix=X(p.Fneed),iy=Y(y1(p.Fneed));
     dot(ix,iy,'#dc2626',7);
     line(ix,iy,ix,B,'#dc2626',1.3,[3,3]);
-    labelChip('F*='+p.Fneed.toFixed(0)+' N',ix,iy-22,'#dc2626');
+    if(S.showVals) labelChip('F*='+p.Fneed.toFixed(0)+' N',ix,iy-22,'#dc2626');
   } else if(!p.hasX){
     labelChip('无交点',X(100),Y(y2(100))-24,'#dc2626');
   }
@@ -306,7 +311,7 @@ function drawCon(p){
   text('摩擦锥（半顶角 φ）',O.x+175,O.y-Rr+6,C.cone,13.5,'right','700');
   ctx.save(); ctx.strokeStyle=C.cone; ctx.lineWidth=2;
   ctx.beginPath(); ctx.arc(O.x,O.y,86,-Math.PI/2-p.phi,-Math.PI/2); ctx.stroke(); ctx.restore();
-  text('φ = '+(p.phi/D2R).toFixed(1)+'°',O.x-70*Math.sin(p.phi/2)-6,O.y-70*Math.cos(p.phi/2),C.cone,13,'center','700');
+  if(S.showVals) text('φ = '+(p.phi/D2R).toFixed(1)+'°',O.x-70*Math.sin(p.phi/2)-6,O.y-70*Math.cos(p.phi/2),C.cone,13,'center','700');
   const rx=-p.drive, ry=-(S.F*Math.sin(p.a)+MG), rl=Math.hypot(rx,ry), Lr=205;
   const inCone = p.theta<=p.phi/D2R+1e-9;
   const rc = inCone ? C.N : '#dc2626';
@@ -318,7 +323,7 @@ function drawCon(p){
   const th=p.theta*D2R;
   ctx.save(); ctx.strokeStyle=rc; ctx.lineWidth=2;
   ctx.beginPath(); ctx.arc(O.x,O.y,120,-Math.PI/2-th,-Math.PI/2); ctx.stroke(); ctx.restore();
-  text('θ = '+p.theta.toFixed(1)+'°',O.x-142*Math.sin(th/2)-8,O.y-142*Math.cos(th/2),rc,13,'center','700');
+  if(S.showVals) text('θ = '+p.theta.toFixed(1)+'°',O.x-142*Math.sin(th/2)-8,O.y-142*Math.cos(th/2),rc,13,'center','700');
   ctx.save(); ctx.strokeStyle=C.ghost; ctx.lineWidth=1.6; ctx.setLineDash([5,4]);
   const ex=O.x-Rr*Math.sin(Math.min(th,Math.PI/2)), ey=O.y-Rr*Math.cos(Math.min(th,Math.PI/2));
   ctx.beginPath(); ctx.moveTo(O.x,O.y); ctx.lineTo(O.x-230,O.y); ctx.stroke(); ctx.restore();
@@ -386,6 +391,9 @@ function render(){
 });
 el('reset').addEventListener('click',()=>{
   S.alpha=25; S.F=60; S.v=0; S.s=0; el('alpha').value=25; el('F').value=60; render();
+});
+el('toggleVals').addEventListener('click',()=>{
+  S.showVals=!S.showVals; el('toggleVals').textContent=S.showVals?'隐藏数值':'显示数值'; render();
 });
 document.querySelectorAll('.tabs button').forEach(b=>{
   b.addEventListener('click',()=>{
