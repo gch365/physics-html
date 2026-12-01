@@ -14,8 +14,11 @@ background:#eef2f7;color:#1e293b;padding:18px 14px 40px;
   h1{font-size:21px;margin-bottom:6px;letter-spacing:.5px;}
   .sub{font-size:14px;color:#64748b;margin-bottom:14px;line-height:1.7;}
   .stage{background:#fff;border-radius:14px;overflow:hidden;
-box-shadow:0 2px 12px rgba(15,23,42,.09);margin-bottom:14px;}
+box-shadow:0 2px 12px rgba(15,23,42,.09);margin-bottom:14px;position:relative;}
   canvas{display:block;width:100%;height:auto;}
+  #ink{position:absolute;left:0;top:0;width:100%;height:100%;
+touch-action:none;pointer-events:none;cursor:crosshair;}
+  #ink.on{pointer-events:auto;}
   .card{background:#fff;border-radius:14px;padding:14px 18px;margin-bottom:14px;
 box-shadow:0 2px 12px rgba(15,23,42,.07);}
   .controls{display:flex;flex-wrap:wrap;gap:20px;align-items:center;}
@@ -35,6 +38,16 @@ color:#334155;cursor:pointer;transition:.15s;}
   button.primary:hover{background:#1d4ed8;}
   button.primary.playing{background:#f59e0b;border-color:#f59e0b;}
   button.primary.playing:hover{background:#d97706;}
+  .step-btns{display:flex;gap:4px;flex:0 0 auto;}
+  .step-btn{width:34px;height:34px;padding:0;font-size:19px;line-height:1;
+border-radius:8px;color:#2563eb;border-color:#93c5fd;background:#eff6ff;
+font-variant-numeric:tabular-nums;}
+  .step-btn:hover{background:#dbeafe;}
+  .inkbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+  .inkbar .swatch{width:28px;height:28px;border-radius:50%;border:3px solid #fff;
+box-shadow:0 0 0 1.5px #cbd5e1;padding:0;}
+  .inkbar .swatch.on{box-shadow:0 0 0 3px #2563eb;}
+  .inkbar #inkSize{flex:0 0 110px;min-width:90px;}
   .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;}
   .stat{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;
 padding:10px 6px;text-align:center;}
@@ -66,13 +79,23 @@ h1{font-size:19px;}
 滑块 m₁ = 1.0 kg ｜ 木板 m₂ = 2.0 kg ｜ 木板长 L = 2 m（已缩短一半）｜ 板块间动摩擦因数 μ ｜ 地面动摩擦因数 μ′（0 表示光滑，系统动量守恒）
   </div>
 
-  <div class="stage"><canvas id="cv"></canvas></div>
+  <div class="stage"><canvas id="cv"></canvas><canvas id="ink"></canvas></div>
 
   <div class="card controls">
 <div class="ctrl">
  <label for="v0">滑块初速度 v₀</label>
  <input type="range" id="v0" min="1.0" max="10.0" step="0.1" value="2.5">
  <span class="num" id="v0val">2.5</span><span class="unit">m/s</span>
+</div>
+<div class="ctrl">
+ <label for="v20">木板初速度 v₂₀</label>
+ <input type="range" id="v20" min="-5.0" max="5.0" step="0.1" value="0">
+ <span class="num" id="v20val">0.0</span><span class="unit">m/s</span>
+</div>
+<div class="ctrl">
+ <label for="x10">滑块初始位置 x₀</label>
+ <input type="range" id="x10" min="0" max="1.75" step="0.05" value="0">
+ <span class="num" id="x10val">0.00</span><span class="unit">m</span>
 </div>
 <div class="ctrl">
  <label for="m1">滑块质量 m₁</label>
@@ -99,6 +122,19 @@ h1{font-size:19px;}
  <input type="range" id="mug" min="0" max="1.0" step="0.05" value="0">
  <span class="num" id="mugval">0.00</span>
 </div>
+  </div>
+
+  <div class="card inkbar">
+<button type="button" id="inkToggle">✍ 开启批注</button>
+<button type="button" class="swatch on" data-c="#ef4444" style="background:#ef4444" title="红色"></button>
+<button type="button" class="swatch" data-c="#2563eb" style="background:#2563eb" title="蓝色"></button>
+<button type="button" class="swatch" data-c="#111827" style="background:#111827" title="黑色"></button>
+<button type="button" class="swatch" data-c="#f59e0b" style="background:#f59e0b" title="荧光黄"></button>
+<span class="unit">粗细</span>
+<input type="range" id="inkSize" min="2" max="16" step="1" value="4">
+<button type="button" id="inkUndo">↶ 撤销</button>
+<button type="button" id="inkClear">✕ 清除</button>
+<span class="unit">开启后可在画面上直接手写圈画；关闭后恢复点击画布按钮</span>
   </div>
 
   <div class="card">
@@ -196,6 +232,10 @@ h1{font-size:19px;}
 ========================================================== */
   const P = {
 v0: 2.5,          // 滑块初速度
+v20: 0.0,         // 木板初速度（可正可负）
+x10: 0.0,         // 滑块初始位置（距木板左端，m）
+leftSide: false,  // 滑块是否从左端滑离
+tOff: Infinity,   // 首次滑离木板的时刻
 m1: 1.0,          // 滑块质量
 m2: 2.0,          // 木板质量
 mu: 0.30,         // 板块间动摩擦因数
@@ -225,7 +265,7 @@ const g = G, m1 = P.m1, m2 = P.m2;
 const mu = P.mu, mug = P.mug;
 const Ng = (m1 + m2) * g;          // 地面对木板的支持力（含滑块）
 
-let t = 0, x1 = X1_INIT, v1 = P.v0, x2 = X2_INIT, v2 = 0;
+let t = 0, x1 = P.x10, v1 = P.v0, x2 = X2_INIT, v2 = P.v20;
 T = []; V1 = []; V2 = []; X1 = []; X2 = [];
 
 const push = () => { T.push(t); V1.push(v1); V2.push(v2); X1.push(x1); X2.push(x2); };
@@ -299,7 +339,8 @@ while (t < TMAX) {
   if (Math.abs(v1) < 1e-3 && Math.abs(v2) < 1e-3 && t > 1e-3) break;
 
   /* 滑块滑离木板右端：不再终止仿真，转入各自独立运动 */
-  if (!off && x1 + BLOCK_W >= x2 + P.L) { P.leftBoard = true; off = true; }
+  if (!off && x1 + BLOCK_W >= x2 + P.L) { P.leftBoard = true; P.leftSide = false; P.tOff = t; off = true; }
+  else if (!off && x1 + BLOCK_W <= x2) { P.leftBoard = true; P.leftSide = true; P.tOff = t; off = true; }
 
   /* 不再因“匀速长尾”提前截断：让仿真一直跑到 tMax=8 s，
      动画与播放头才能扫满整条时间轴（μ′=0 时本就匀速到底） */
@@ -313,7 +354,7 @@ if (!P.leftBoard && T.length) {
 
   /* 在时刻 t 处的状态（线性插值） */
   function getState(t) {
-if (!T.length) return { x1: X1_INIT, v1: 0, x2: X2_INIT, v2: 0 };
+if (!T.length) return { x1: P.x10, v1: P.v0, x2: X2_INIT, v2: P.v20 };
 const lastT = T[T.length - 1];
 if (t <= 0)    return { x1: X1[0], v1: V1[0], x2: X2[0], v2: V2[0] };
 if (t >= lastT) { const n = T.length - 1; return { x1: X1[n], v1: V1[n], x2: X2[n], v2: V2[n] }; }
@@ -433,9 +474,9 @@ ctx.fillText('m₁', x + w / 2, y + h / 2);
 
   /* ---------- 速度矢量箭头 ---------- */
   function drawArrow(x, y, v, color, label) {
-const len = v * ARROW_SCALE;
+const aLen = Math.abs(v) * ARROW_SCALE;
 
-if (len < 6) {
+if (aLen < 6) {
  ctx.beginPath();
  ctx.arc(x, y, 3.5, 0, Math.PI * 2);
  ctx.fillStyle = color;
@@ -448,21 +489,23 @@ if (len < 6) {
  return;
 }
 
-const head = Math.min(16, Math.max(8, len * 0.4), len * 0.9);
+const dir = v >= 0 ? 1 : -1;
+const len = dir * aLen;
+const head = Math.min(16, Math.max(8, aLen * 0.4), aLen * 0.9);
 
 ctx.strokeStyle = color;
 ctx.lineWidth = 4;
 ctx.lineCap = 'round';
 ctx.beginPath();
 ctx.moveTo(x, y);
-ctx.lineTo(x + len - head, y);
+ctx.lineTo(x + len - dir * head, y);
 ctx.stroke();
 
 ctx.fillStyle = color;
 ctx.beginPath();
 ctx.moveTo(x + len, y);
-ctx.lineTo(x + len - head, y - head * 0.55);
-ctx.lineTo(x + len - head, y + head * 0.55);
+ctx.lineTo(x + len - dir * head, y - head * 0.55);
+ctx.lineTo(x + len - dir * head, y + head * 0.55);
 ctx.closePath();
 ctx.fill();
 
@@ -516,7 +559,7 @@ const cxBoard = toPx(P.x2) + (P.L * SCALE) / 2;
 const rel = P.v1 - P.v2;
 
 /* 相对滑动阶段：板块间动摩擦力（牛顿第三定律一对） */
-if (!P.leftBoard && Math.abs(rel) > 1e-3) {
+if (P.t < P.tOff && Math.abs(rel) > 1e-3) {
   const fMag = P.mu * P.m1 * G;
   /* 木块 m1：受到向后的摩擦力（画在 m1 几何中心） */
   drawForceArrow(cxBlock, BLOCK_MID_Y, -Math.sign(rel) * fMag, '#f97316', 'f=');
@@ -554,7 +597,11 @@ ctx.textBaseline = 'top';
 ctx.fillText('v – t 图像（速度随时间变化）', GX + padL, GY + 6);
 
 const tAxis = TMAX;                             // 横轴固定 0–8 s：时间单位长度恒定，不随实际时长缩放
-const vAxis = Math.max(P.v0 * 1.05, 0.2);       // 纵轴范围回到原值，使曲线填满半高面板
+/* 纵轴同时容纳正/负初速度（木板可设反向初速度） */
+const vMinRaw = Math.min(P.v0, P.v20, 0);
+const vHi = Math.max(P.v0, P.v20, 0) * 1.05 + 0.10;
+const vLo = vMinRaw < 0 ? vMinRaw * 1.05 - 0.10 : 0;
+const vAxis = vHi - vLo;
 
 /* 坐标轴 */
 ctx.strokeStyle = '#94a3b8';
@@ -570,7 +617,7 @@ ctx.textAlign = 'right';
 ctx.textBaseline = 'middle';
 const yDiv = 4;
 for (let i = 0; i <= yDiv; i++) {
- const v = vAxis * i / yDiv;
+ const v = vLo + vAxis * i / yDiv;
  const py = plotY + plotH - (i / yDiv) * plotH;
  ctx.strokeStyle = '#eef2f7';
  ctx.lineWidth = 1;
@@ -610,7 +657,15 @@ ctx.fillText('速度 v / (m·s⁻¹)', 0, 0);
 ctx.restore();
 
 const mapX = t => plotX + (t / tAxis) * plotW;
-const mapY = v => plotY + plotH - (v / vAxis) * plotH;
+const mapY = v => plotY + plotH - ((v - vLo) / vAxis) * plotH;
+
+/* v = 0 基准线 */
+ctx.strokeStyle = '#cbd5e1';
+ctx.lineWidth = 1.5;
+ctx.beginPath();
+ctx.moveTo(plotX, mapY(0));
+ctx.lineTo(plotX + plotW, mapY(0));
+ctx.stroke();
 
 /* 速度曲线 */
 function plotLine(arr, color) {
@@ -739,8 +794,9 @@ $('rtt').textContent = P.t.toFixed(2);
 
 const st = $('status');
 const cur = getState(P.t);
-if (P.leftBoard) {
- st.textContent = '滑块已滑离木板右端：此后两者分离，各自在地面摩擦下运动' + (P.mug > 1e-6 ? '' : '（μ′=0，各自匀速）');
+if (P.t >= P.tOff) {
+ st.textContent = (P.leftSide ? '滑块已从木板左端滑离' : '滑块已滑离木板右端')
+   + '：此后两者分离，各自在地面摩擦下运动' + (P.mug > 1e-6 ? '' : '（μ′=0，各自匀速）');
  st.className = 'status warn';
 } else if (Math.abs(cur.v1 - cur.v2) > 1e-3) {
  st.textContent = '阶段①　相对滑动：滑块受板向左摩擦力而减速，木板受向右摩擦力而加速'
@@ -801,13 +857,15 @@ P.v1 = r.v1;
 P.v2 = r.v2;
 P.x1 = r.x1;
 P.x2 = r.x2;
-P.s1 = r.x1 - X1_INIT;
+P.s1 = r.x1 - P.x10;
 P.s2 = r.x2 - X2_INIT;
   }
 
   function fullReset() {
 P.playing = false;
 cancelAnimationFrame(rafId);
+P.leftSide = false;
+P.tOff = Infinity;
 simulate();
 P.t = 0;
 syncFromPhysics();
@@ -850,6 +908,20 @@ $('v0val').textContent = P.v0.toFixed(1);
 fullReset();
   });
 
+  $('v20').addEventListener('input', function () {
+P.v20 = parseFloat(this.value);
+$('v20val').textContent = P.v20.toFixed(1);
+updateSubtitle();
+fullReset();
+  });
+
+  $('x10').addEventListener('input', function () {
+P.x10 = parseFloat(this.value);
+$('x10val').textContent = P.x10.toFixed(2);
+updateSubtitle();
+fullReset();
+  });
+
   $('mu').addEventListener('input', function () {
 P.mu = parseFloat(this.value);
 $('muval').textContent = P.mu.toFixed(2);
@@ -865,7 +937,9 @@ fullReset();
   function updateSubtitle() {
 $('subtitle').textContent =
  '滑块 m₁ = ' + P.m1.toFixed(1) + ' kg ｜ 木板 m₂ = ' + P.m2.toFixed(1) +
- ' kg ｜ 木板长 L = ' + P.L.toFixed(1) + ' m ｜ 板块间动摩擦因数 μ ｜ 地面动摩擦因数 μ′（0 表示光滑，系统动量守恒）';
+ ' kg ｜ 木板长 L = ' + P.L.toFixed(1) + ' m ｜ 滑块初速度 v₀ = ' + P.v0.toFixed(1) +
+ ' m/s ｜ 木板初速度 v₂₀ = ' + P.v20.toFixed(1) + ' m/s（可正可负）' +
+ ' ｜ 滑块初始位置 x₀ = ' + P.x10.toFixed(2) + ' m ｜ 板块间动摩擦因数 μ ｜ 地面动摩擦因数 μ′（0 表示光滑，系统动量守恒）';
   }
 
   $('m1').addEventListener('input', function () {
@@ -885,14 +959,49 @@ fullReset();
   $('L').addEventListener('input', function () {
 P.L = parseFloat(this.value);
 $('Lval').textContent = P.L.toFixed(1);
+const xe = $('x10');
+xe.max = (P.L - BLOCK_W).toFixed(2);
+if (P.x10 > P.L - BLOCK_W) {
+  P.x10 = Math.max(0, P.L - BLOCK_W);
+  xe.value = P.x10;
+  $('x10val').textContent = P.x10.toFixed(2);
+}
 updateSubtitle();
 fullReset();
   });
+
+  /* 为每个滑块注入 −/+ 微调按钮，便于触摸屏精确调节 */
+  (function addStepButtons() {
+const ranges = document.querySelectorAll('.ctrl input[type=range]');
+Array.prototype.forEach.call(ranges, function (inp) {
+  const box = document.createElement('span');
+  box.className = 'step-btns';
+  const minus = document.createElement('button');
+  minus.type = 'button'; minus.className = 'step-btn'; minus.textContent = '\u2212';
+  const plus = document.createElement('button');
+  plus.type = 'button'; plus.className = 'step-btn'; plus.textContent = '+';
+  box.appendChild(minus); box.appendChild(plus);
+  inp.parentNode.insertBefore(box, inp.nextSibling);
+  function step(dir) {
+    const st = parseFloat(inp.step) || 1;
+    let v = parseFloat(inp.value) + dir * st;
+    const mn = parseFloat(inp.min), mx = parseFloat(inp.max);
+    v = Math.max(mn, Math.min(mx, v));
+    inp.value = v;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  minus.addEventListener('click', function () { step(-1); });
+  plus.addEventListener('click', function () { step(1); });
+});
+  })();
 
   /* ==========================================================
 九、启动
 ========================================================== */
   P.v0 = parseFloat($('v0').value);
+  P.v20 = parseFloat($('v20').value);
+  P.x10 = parseFloat($('x10').value);
+  $('x10').max = (P.L - BLOCK_W).toFixed(2);
   P.m1 = parseFloat($('m1').value);
   P.m2 = parseFloat($('m2').value);
   P.L  = parseFloat($('L').value);
@@ -954,5 +1063,86 @@ fullReset();
 })();
 </script>
 
+
+<script>
+/* 画面手写批注层：在仿真画面上直接圈画、标注讲解 */
+(function () {
+  'use strict';
+  const ink = document.getElementById('ink');
+  const toggle = document.getElementById('inkToggle');
+  if (!ink || !toggle) return;
+  const W = 1200, H = 360;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  ink.width = W * dpr; ink.height = H * dpr;
+  const g = ink.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+
+  let strokes = [], cur = null, color = '#ef4444', size = 4, enabled = false;
+
+  function redraw() {
+    g.clearRect(0, 0, W, H);
+    strokes.forEach(function (s) {
+      if (!s.pts.length) return;
+      g.strokeStyle = s.color; g.fillStyle = s.color; g.lineWidth = s.w;
+      if (s.pts.length === 1) {
+        g.beginPath(); g.arc(s.pts[0].x, s.pts[0].y, s.w / 2, 0, Math.PI * 2); g.fill();
+        return;
+      }
+      g.beginPath(); g.moveTo(s.pts[0].x, s.pts[0].y);
+      for (let i = 1; i < s.pts.length - 1; i++) {
+        const m = { x: (s.pts[i].x + s.pts[i + 1].x) / 2, y: (s.pts[i].y + s.pts[i + 1].y) / 2 };
+        g.quadraticCurveTo(s.pts[i].x, s.pts[i].y, m.x, m.y);
+      }
+      const last = s.pts[s.pts.length - 1];
+      g.lineTo(last.x, last.y); g.stroke();
+    });
+  }
+
+  function pos(e) {
+    const r = ink.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+  }
+
+  ink.addEventListener('pointerdown', function (e) {
+    if (!enabled) return;
+    e.preventDefault();
+    try { ink.setPointerCapture(e.pointerId); } catch (err) {}
+    cur = { color: color, w: size, pts: [pos(e)] };
+    strokes.push(cur); redraw();
+  });
+  ink.addEventListener('pointermove', function (e) {
+    if (!enabled || !cur) return;
+    e.preventDefault();
+    const p = pos(e), lp = cur.pts[cur.pts.length - 1];
+    if (Math.abs(p.x - lp.x) + Math.abs(p.y - lp.y) < 1) return;
+    cur.pts.push(p); redraw();
+  });
+  function end() { cur = null; }
+  ink.addEventListener('pointerup', end);
+  ink.addEventListener('pointercancel', end);
+
+  toggle.addEventListener('click', function () {
+    enabled = !enabled;
+    ink.classList.toggle('on', enabled);
+    toggle.classList.toggle('primary', enabled);
+    toggle.textContent = enabled ? '✍ 批注中（点此关闭）' : '✍ 开启批注';
+  });
+
+  const swatches = document.querySelectorAll('.inkbar .swatch');
+  Array.prototype.forEach.call(swatches, function (b) {
+    b.addEventListener('click', function () {
+      color = b.getAttribute('data-c');
+      Array.prototype.forEach.call(swatches, function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+    });
+  });
+  document.getElementById('inkSize').addEventListener('input', function () {
+    size = parseInt(this.value, 10) || 4;
+  });
+  document.getElementById('inkUndo').addEventListener('click', function () { strokes.pop(); redraw(); });
+  document.getElementById('inkClear').addEventListener('click', function () { strokes = []; redraw(); });
+})();
+</script>
 
 </html>
