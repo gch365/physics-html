@@ -43,6 +43,11 @@
   .stage{position:relative;flex:1 1 auto;min-width:0;border:1px solid var(--line);
     border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#0c1726,#080e18)}
   canvas{display:block;width:100%;height:100%}
+  #ink{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
+    touch-action:none;cursor:crosshair;z-index:4}
+  #ink.on{pointer-events:auto}
+  .stage-tools{position:absolute;right:18px;top:50%;transform:translateY(-50%);
+    display:flex;gap:8px;z-index:6}
   .stage .hud{position:absolute;pointer-events:none}
   .hud.tl{top:20px;left:24px}
   .hud.tl .kk{font-size:12px;letter-spacing:2px;color:var(--sub)}
@@ -101,6 +106,13 @@
   .val{font-family:var(--mono);font-size:12px;color:var(--orange2);min-width:40px;text-align:right}
   .sep{width:1px;height:26px;background:var(--line)}
   .hint{font-size:10.5px;color:var(--dim);margin-left:auto;max-width:300px;line-height:1.5}
+  .inkbar{flex:0 0 auto;border-top:1px solid var(--line);background:rgba(8,14,23,.8);
+    padding:7px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .inkbar .lb{font-size:11px;color:var(--sub);letter-spacing:1px}
+  .inkbar .sw{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.25);
+    cursor:pointer;padding:0;transition:.15s}
+  .inkbar .sw.on{border-color:var(--orange2);box-shadow:0 0 10px rgba(255,156,66,.45)}
+  .inkbar #inkSize{width:72px}
   @media(max-width:1500px){.hint{display:none}}
   @media(max-width:1100px){.side{flex-basis:220px}}
   @media(max-width:860px){.side{display:none}.tabs{width:100%;margin-left:0}.topbar{flex-wrap:wrap}}
@@ -120,6 +132,11 @@
   <div class="main">
     <div class="stage">
       <canvas id="cv"></canvas>
+      <canvas id="ink"></canvas>
+      <div class="stage-tools">
+        <button class="btn pri" id="play">⏸ 暂停</button>
+        <button class="btn" id="reset">↻ 重置</button>
+      </div>
       <div class="hud tl">
         <div class="kk">— 水平动量守恒</div>
         <div class="name" id="modelName">圆弧滑车</div>
@@ -166,11 +183,12 @@
   </div>
 
   <div class="controls">
-    <div class="grp">
-      <button class="btn pri" id="play">⏸ 暂停</button>
-      <button class="btn" id="reset">↻ 重置</button>
+    <div class="grp" id="lockGrp" style="display:none">
+      <button class="btn" id="lockRing">固定套环</button>
+      <span class="lb" style="min-width:0;max-width:240px;white-space:normal;line-height:1.35">
+        小球第一次下摆时按下可固定套环</span>
     </div>
-    <div class="sep"></div>
+    <div class="sep" id="lockSep" style="display:none"></div>
     <div class="grp">
       <span class="lb">速度</span>
       <button class="step" data-t="speed" data-d="-1" aria-label="减小速度">−</button>
@@ -209,6 +227,20 @@
       <span class="val" id="angV">55°</span>
     </div>
     <div class="hint" id="hint">提示：增大 m 或减小 M，椭圆弧会更扁（横向压缩更明显）；圆弧滑车滑到末端后转为水平直线。</div>
+  </div>
+
+  <div class="inkbar">
+    <span class="lb">手写批注</span>
+    <button class="btn" id="inkToggle">开启批注</button>
+    <button class="sw on" data-c="#ff6b6b" style="background:#ff6b6b" title="红色"></button>
+    <button class="sw" data-c="#63a8e0" style="background:#63a8e0" title="蓝色"></button>
+    <button class="sw" data-c="#ffffff" style="background:#ffffff" title="白色"></button>
+    <button class="sw" data-c="#ffd166" style="background:#ffd166" title="黄色"></button>
+    <span class="lb">粗细</span>
+    <input type="range" id="inkSize" min="2" max="16" step="1" value="4">
+    <button class="btn" id="inkUndo">撤销</button>
+    <button class="btn" id="inkClear">清除</button>
+    <span class="lb" style="margin-left:auto">开启后可在主画布上圈画；关闭后恢复人船拖动</span>
   </div>
 
 </div>
@@ -250,7 +282,7 @@ const BOAT_VR = 1.2;     // 人相对船行走速度（m/s）
 function boatStateByS(s){ return { X:-mu()*s, dx:(1-mu())*s }; }
 
 /* ---------- 全局参数与状态 ---------- */
-const P = { g:9.8, m:1, M:2, R:1.25, ang:55, speed:0.2, model:'boat', playing:true };
+const P = { g:9.8, m:1, M:2, R:1.25, ang:55, speed:0.2, model:'boat', playing:true, ringLocked:false };
 let st=null, trail=[], initBall=null, tSim=0;
 
 /* 导杆左端屏幕偏移（px）：负值 = 杆端向右缩进、插入左板。定稿 -9px。 */
@@ -270,6 +302,9 @@ function makeState(model){
 }
 
 function resetSim(){
+  P.ringLocked=false;
+  const lb=$('#lockRing');
+  if(lb){ lb.textContent='固定套环'; lb.classList.remove('pri'); }
   st = makeState(P.model);
   trail = [];
   initBall = ballPos(st);
@@ -287,7 +322,8 @@ function cartVelFrom(s){ return -s.sx*mu()*P.R*Math.cos(s.th)*s.w; }
 function cartPosFrom(s){ return -s.sx*mu()*P.R*(Math.sin(s.th)-Math.sin(s.th0)); }
 
 function deriv(s){
-  const th=s.th, w=s.w, R=P.R, g=P.g, k=mu();
+  const th=s.th, w=s.w, R=P.R, g=P.g;
+  const k=(P.model==='ring' && P.ringLocked) ? 0 : mu();   // 套环固定 → 悬点不动（单摆）
   const c=Math.cos(th), si=Math.sin(th);
   return {th:w, w:(-k*c*si*w*w - (g/R)*si)/(1 - k*c*c)};  // θ̈
 }
@@ -301,7 +337,7 @@ function rk4(s,h){
   const ns={...s,
     th: s.th + h/6*(k1.th+2*k2.th+2*k3.th+k4.th),
     w:  s.w  + h/6*(k1.w +2*k2.w +2*k3.w +k4.w)};
-  ns.X = cartPosFrom(ns);          // 质心守恒 → 位置解析，不积分
+  ns.X = (P.model==='ring' && P.ringLocked) ? s.X : cartPosFrom(ns);  // 套环固定 → 悬点位置不变
   return ns;
 }
 
@@ -315,11 +351,13 @@ function ballPos(s){
 function ballVel(s){
   if(P.model==='boat') return {vx:(1-mu())*BOAT_VR, vy:0};   // 人对地速度
   if(s.phase==='flat') return {vx:s.Vc+s.vr, vy:0};
-  const R=P.R, sx=s.sx, c=Math.cos(s.th), si=Math.sin(s.th), k=mu();
+  const R=P.R, sx=s.sx, c=Math.cos(s.th), si=Math.sin(s.th);
+  const k=(P.model==='ring' && P.ringLocked) ? 0 : mu();
   return {vx:sx*R*c*s.w*(1-k), vy:R*si*s.w};   // V + sx·R·cosθ·θ̇
 }
 function carrierVel(s){
   if(P.model==='boat') return -mu()*BOAT_VR;                 // 船对地速度（反向）
+  if(P.model==='ring' && P.ringLocked) return 0;             // 套环被固定
   return s.phase==='flat' ? s.Vc : cartVelFrom(s);
 }
 
@@ -627,6 +665,14 @@ function drawRing(){
   }
   ctx.restore();
 
+  if(P.ringLocked){
+    const lp=proj(X,top+0.20,0);
+    ctx.save();
+    ctx.fillStyle='#ff9c42';ctx.font='bold 13px "Microsoft YaHei",sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('已固定',lp.x,lp.y);
+    ctx.restore();
+  }
   // 摆杆：从套环下方的铰接点连到小球
   const bp=ballPos(st);
   const pivot=proj(X,top-0.16,0);
@@ -809,6 +855,14 @@ function buildTabs(){
     box.appendChild(b);
   }
 }
+function updateHudForLock(){
+  const h=$('#hudBR'); if(!h) return;
+  if(P.model==='boat') h.innerHTML='人船反向运动 · 质心水平位置不变<br>S人 + S船 = 船长 L';
+  else if(P.model==='ring' && P.ringLocked)
+    h.innerHTML='套环已固定：悬点不动，球走圆弧<br>导杆施加外力，系统动量不再守恒';
+  else h.innerHTML='圆心/悬点随载体水平移动<br>系统水平质心始终静止';
+}
+
 function selectModel(key){
   P.model=key;
   buildTabs();
@@ -836,11 +890,11 @@ function selectModel(key){
   $('#hint').textContent = isBoat
     ? 'S人 = m船/(m人+m船)·已走距离，S船 = m人/(m人+m船)·已走距离；改变质量比看位移如何重新分配。'
     : '提示：增大 m 或减小 M，椭圆弧会更扁（横向压缩更明显）；圆弧滑车滑到末端后转为水平直线。';
-  const hudBR = $('#hudBR');
-  if(hudBR) hudBR.innerHTML = isBoat
-    ? '人船反向运动 · 质心水平位置不变<br>S人 + S船 = 船长 L'
-    : '圆心/悬点随载体水平移动<br>系统水平质心始终静止';
+  const lg=$('#lockGrp'), ls=$('#lockSep');
+  if(lg) lg.style.display=(key==='ring')?'':'none';
+  if(ls) ls.style.display=(key==='ring')?'':'none';
   resetSim();
+  updateHudForLock();
 }
 function bindSlider(id,vid,key,fmtFn,onChange){
   const el=$(id);
@@ -859,7 +913,15 @@ $('#play').onclick=()=>{
   P.playing=!P.playing;
   $('#play').textContent=P.playing?'⏸ 暂停':'▶ 播放';
 };
-$('#reset').onclick=resetSim;
+ $('#reset').onclick=resetSim;
+$('#lockRing').onclick=()=>{
+  P.ringLocked=!P.ringLocked;
+  const b=$('#lockRing');
+  b.textContent=P.ringLocked?'释放套环':'固定套环';
+  b.classList.toggle('pri',P.ringLocked);
+  updateHudForLock();
+  updateData();
+};
 bindSlider('#speed','#speedV','speed',v=>v.toFixed(1)+'×');
 bindSlider('#m','#mV','m',v=>v.toFixed(1),resetSim);
 bindSlider('#M','#MV','M',v=>v.toFixed(1),resetSim);
@@ -949,6 +1011,84 @@ selectModel(MODELS[urlModel] ? urlModel : 'boat');
 const fast = parseFloat(qs.get('t'));
 if(fast>0){ for(let i=0;i<fast*120;i++) step(1/120); updateData(); }
 requestAnimationFrame(loop);
+</script>
+<script>
+/* 画面手写批注层：在主画布上直接圈画、标注讲解 */
+(function () {
+  'use strict';
+  const cv=document.getElementById('cv'), ink=document.getElementById('ink');
+  const toggle=document.getElementById('inkToggle');
+  if(!cv||!ink||!toggle) return;
+  const g=ink.getContext('2d');
+  let W=0,H=0,DPR=1;
+  let strokes=[], cur=null, color='#ff6b6b', size=4, enabled=false;
+
+  function redraw(){
+    g.clearRect(0,0,W,H);
+    strokes.forEach(function(s){
+      if(!s.pts.length) return;
+      g.strokeStyle=s.color; g.fillStyle=s.color; g.lineWidth=s.w;
+      if(s.pts.length===1){
+        g.beginPath(); g.arc(s.pts[0].x,s.pts[0].y,s.w/2,0,Math.PI*2); g.fill(); return;
+      }
+      g.beginPath(); g.moveTo(s.pts[0].x,s.pts[0].y);
+      for(let i=1;i<s.pts.length-1;i++){
+        const m={x:(s.pts[i].x+s.pts[i+1].x)/2, y:(s.pts[i].y+s.pts[i+1].y)/2};
+        g.quadraticCurveTo(s.pts[i].x,s.pts[i].y,m.x,m.y);
+      }
+      const last=s.pts[s.pts.length-1];
+      g.lineTo(last.x,last.y); g.stroke();
+    });
+  }
+  function sync(){
+    DPR=Math.min(window.devicePixelRatio||1,2);
+    const r=cv.getBoundingClientRect(); W=r.width; H=r.height;
+    ink.width=Math.round(W*DPR); ink.height=Math.round(H*DPR);
+    g.setTransform(DPR,0,0,DPR,0,0);
+    g.lineCap='round'; g.lineJoin='round';
+    redraw();
+  }
+  function pos(e){
+    const r=ink.getBoundingClientRect();
+    return {x:e.clientX-r.left, y:e.clientY-r.top};
+  }
+  ink.addEventListener('pointerdown',function(e){
+    if(!enabled) return;
+    e.preventDefault();
+    try{ink.setPointerCapture(e.pointerId);}catch(err){}
+    cur={color:color,w:size,pts:[pos(e)]}; strokes.push(cur); redraw();
+  });
+  ink.addEventListener('pointermove',function(e){
+    if(!enabled||!cur) return;
+    e.preventDefault();
+    const p=pos(e), lp=cur.pts[cur.pts.length-1];
+    if(Math.abs(p.x-lp.x)+Math.abs(p.y-lp.y)<1) return;
+    cur.pts.push(p); redraw();
+  });
+  function end(){ cur=null; }
+  ink.addEventListener('pointerup',end);
+  ink.addEventListener('pointercancel',end);
+
+  toggle.addEventListener('click',function(){
+    enabled=!enabled;
+    ink.classList.toggle('on',enabled);
+    toggle.classList.toggle('pri',enabled);
+    toggle.textContent=enabled?'关闭批注':'开启批注';
+  });
+  const swatches=document.querySelectorAll('.inkbar .sw');
+  Array.prototype.forEach.call(swatches,function(b){
+    b.addEventListener('click',function(){
+      color=b.getAttribute('data-c');
+      Array.prototype.forEach.call(swatches,function(x){x.classList.remove('on');});
+      b.classList.add('on');
+    });
+  });
+  document.getElementById('inkSize').addEventListener('input',function(){ size=parseInt(this.value,10)||4; });
+  document.getElementById('inkUndo').addEventListener('click',function(){ strokes.pop(); redraw(); });
+  document.getElementById('inkClear').addEventListener('click',function(){ strokes=[]; redraw(); });
+  if(window.ResizeObserver) new ResizeObserver(sync).observe(cv);
+  sync();
+})();
 </script>
 </body>
 </html>
