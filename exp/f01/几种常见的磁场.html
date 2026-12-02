@@ -83,13 +83,14 @@ function resize(){
   W=cv.clientWidth; H=cv.clientHeight;
   cv.width=W*DPR; cv.height=H*DPR;
   ctx.setTransform(DPR,0,0,DPR,0,0);
+  VCX=W/2; VCY=H/2-11; // 上 46px 工具条、下约 62px 字幕条之外的可视区中心
 }
-window.addEventListener("resize",resize);
+window.addEventListener("resize",()=>{ resize(); fitScene(); });
 
 // ================= 3D 投影（y 向上） =================
 let yaw=-0.62, pitch=0.34, zoomK=1;
-const CX=()=>W/2, CY=()=>H/2-14;
-let SC=125;
+let VCX=0, VCY=0; // 投影中心（屏幕坐标）
+let SC=125, POX=0, POY=0; // POX/POY：fitScene 计算的屏幕空间补偿（使内容包围盒居中）
 function proj(p){
   const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
   const x=p[0]*cy - p[2]*sy;
@@ -97,7 +98,7 @@ function proj(p){
   const y=p[1]*cp - zr*sp;
   const z=p[1]*sp + zr*cp;
   const f=3.4/(3.4+z*0.32);
-  return [CX()+x*SC*zoomK*f, CY()-y*SC*zoomK*f, z];
+  return [VCX+POX+x*SC*zoomK*f, VCY+POY-y*SC*zoomK*f, z];
 }
 function arrowHead(x1,y1,x2,y2,size,col,alpha){
   const a=Math.atan2(y2-y1,x2-x1);
@@ -197,9 +198,9 @@ function buildCoil(){
   // 支架
   out.push(line([[0,-R,0],[0,-1.75,0]],{col:"rgba(150,165,200,0.5)",w:3}));
   out.push(line(arcPts(0,-1.75,0.5,0.13,0,360,0,36),{col:"rgba(150,165,200,0.5)",w:2.5}));
-  // 磁感线：轴向为 z 的偶极线
+  // 磁感线：轴向为 z 的偶极线（L 取环半径的 1.25 / 2.1 倍，比例接近课本图）
   const as=s;
-  for(const L of [2.0,3.0]) for(const psi of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+  for(const L of [1.4,2.4]) for(const psi of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
     out.push(line(dipoleLine(L,psi,"z"),{arrN:arrShow?5:0,arrS:6*as,w:2}));
   }
   out.push(line([[0,0,-1.5],[0,0,1.5]],{arrN:arrShow?3:0,arrS:6*as,col:COL_LINE+"0.5)",w:1.4}));
@@ -300,7 +301,7 @@ function buildPair(){
   if(I1!==0) out.push(arrow3([0,0,0],[B1[0]*3,B1[1]*3,B1[2]*3],{col:"#57e08f",w:3,head:12}));
   if(I2!==0) out.push(arrow3([0,0,0],[B2[0]*3,B2[1]*3,B2[2]*3],{col:"#c98bff",w:3,head:12}));
   const Bz=I2-I1;
-  if(Bz!==0) out.push(arrow3([0,0,0],[0,0,Bz*k*4.2],{col:"#ffffff",w:3.5,head:13}));
+  if(Bz!==0) out.push(arrow3([0,0,0],[0,0,Bz*k*3],{col:"#ffffff",w:3.5,head:13})); // 与 B₁/B₂ 同刻度：即 B₁+B₂ 矢量和
   out.push(label([0,0.25,0],"中点","#dfe6f5",13));
   // 受力：同向相吸 / 反向相斥
   if(I1!==0&&I2!==0){
@@ -314,6 +315,34 @@ function buildPair(){
 }
 
 const builders={wire:buildWire,coil:buildCoil,solenoid:buildSolenoid,bar:buildBar,horseshoe:buildHorseshoe,pair:buildPair};
+
+// ================= 自适应取景：按场景包围盒自动缩放并居中 =================
+function fitScene(){
+  if(!W||!H) return;
+  const saveSC=SC, sx=VCX, sy=VCY, px=POX, py=POY;
+  SC=1; VCX=0; VCY=0; POX=0; POY=0; // 按 SC=1、零偏移测包围盒（屏幕坐标与 SC 严格线性）
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  const acc=p=>{ if(p[0]<x0)x0=p[0]; if(p[0]>x1)x1=p[0]; if(p[1]<y0)y0=p[1]; if(p[1]>y1)y1=p[1]; };
+  for(const it of builders[cur]()){
+    if(it.type==="line") it.pts.forEach(p=>acc(proj(p)));
+    else if(it.type==="arrow3"){ acc(proj(it.p1)); acc(proj(it.p2)); }
+    else if(it.type==="label"||it.type==="dot") acc(proj(it.p));
+    else if(it.type==="box"){
+      const bx1=it.x1, bx2=it.x2;
+      [[bx1,-it.hh,-it.hd],[bx2,-it.hh,-it.hd],[bx2,it.hh,-it.hd],[bx1,it.hh,-it.hd],
+       [bx1,-it.hh,it.hd],[bx2,-it.hh,it.hd],[bx2,it.hh,it.hd],[bx1,it.hh,it.hd]].forEach(c=>acc(proj(c)));
+    }
+    else if(it.type==="uface") it.path.forEach(p=>acc(proj([p[0],p[1],it.z])));
+  }
+  SC=saveSC; VCX=sx; VCY=sy; POX=px; POY=py;
+  const bw=Math.max(x1-x0,0.001), bh=Math.max(y1-y0,0.001);
+  // 上方留 30px（提示/视图按钮），下方留 62px（字幕条），左右各 36px；再留 5% 余量供旋转
+  const k=Math.min((W-72)/bw, (H-92)/bh)*0.95;
+  SC=Math.min(k/zoomK, 420);
+  const kk=SC*zoomK; // 实际生效比例：把测得的包围盒中心精确对准投影中心 VCX/VCY
+  POX=-kk*(x0+x1)/2;
+  POY=-kk*(y0+y1)/2;
+}
 
 // ================= 绘制 =================
 function drawLine(it){
@@ -424,7 +453,7 @@ function buildChapList(){
     const b=document.createElement("button");
     b.className="cbtn"+(key===cur?" on":"");
     b.textContent=chapters[key].name;
-    b.onclick=()=>{ cur=key; buildChapList(); buildCtrl(); applyChapter(); };
+    b.onclick=()=>{ cur=key; buildChapList(); buildCtrl(); applyChapter(); fitScene(); };
     $("chapList").appendChild(b);
   }
 }
@@ -442,12 +471,12 @@ function buildCtrl(){
     html+='<div class="read" id="pairRead"></div>';
   }
   $("ctrlBox").innerHTML=html;
-  if(cur==="wire") $("wireI").onchange=e=>{ state.wireI=+e.target.value; $("wireIv").textContent=state.wireI.toFixed(1); };
-  if(cur==="coil") $("coilI").onchange=e=>{ state.coilI=+e.target.value; $("coilIv").textContent=state.coilI.toFixed(1); };
-  if(cur==="solenoid") $("solI").onchange=e=>{ state.solI=+e.target.value; $("solIv").textContent=state.solI.toFixed(1); };
+  if(cur==="wire") $("wireI").oninput=$("wireI").onchange=e=>{ state.wireI=+e.target.value; $("wireIv").textContent=state.wireI.toFixed(1); fitScene(); };
+  if(cur==="coil") $("coilI").oninput=$("coilI").onchange=e=>{ state.coilI=+e.target.value; $("coilIv").textContent=state.coilI.toFixed(1); fitScene(); };
+  if(cur==="solenoid") $("solI").oninput=$("solI").onchange=e=>{ state.solI=+e.target.value; $("solIv").textContent=state.solI.toFixed(1); fitScene(); };
   if(cur==="pair"){
-    $("pairI1").onchange=e=>{ state.pairI1=+e.target.value; $("pairI1v").textContent=state.pairI1.toFixed(1); updatePairRead(); };
-    $("pairI2").onchange=e=>{ state.pairI2=+e.target.value; $("pairI2v").textContent=state.pairI2.toFixed(1); updatePairRead(); };
+    $("pairI1").oninput=$("pairI1").onchange=e=>{ state.pairI1=+e.target.value; $("pairI1v").textContent=state.pairI1.toFixed(1); updatePairRead(); };
+    $("pairI2").oninput=$("pairI2").onchange=e=>{ state.pairI2=+e.target.value; $("pairI2v").textContent=state.pairI2.toFixed(1); updatePairRead(); };
     updatePairRead();
   }
 }
@@ -471,6 +500,8 @@ document.querySelectorAll(".vbtn").forEach(b=>{
     if(v==="front"){ yaw=0; pitch=0; }
     if(v==="top"){ yaw=0; pitch=1.35; }
     if(v==="iso"){ yaw=-0.62; pitch=0.34; }
+    $("chkAuto").checked=false; // 选定固定视角时暂停自动旋转
+    fitScene();
   };
 });
 // 交互
@@ -483,10 +514,11 @@ cv.addEventListener("pointermove",e=>{
   lx=e.clientX; ly=e.clientY;
 });
 cv.addEventListener("pointerup",e=>{ dragging=false; });
+cv.addEventListener("pointercancel",()=>{ dragging=false; });
 cv.addEventListener("wheel",e=>{ e.preventDefault(); zoomK=Math.max(0.4,Math.min(3,zoomK*(e.deltaY>0?0.92:1.08))); },{passive:false});
 
 // ================= 主循环 =================
-resize(); buildChapList(); buildCtrl(); applyChapter();
+resize(); buildChapList(); buildCtrl(); applyChapter(); fitScene();
 (function loop(){
   if($("chkAuto").checked && !dragging) yaw+=0.0032;
   render();
