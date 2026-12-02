@@ -338,7 +338,7 @@
     // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
     const APP_VER = '1.0.38';
     // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2026.11.24';
+    const WEB_VER = '2026.12.02';
     (function showVerInfo() {
       const el = document.getElementById('verInfo');
       if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
@@ -1363,15 +1363,26 @@
           ? j.students.map(x => String(x).trim()).filter(Boolean) : [];
         if (!metaOk) throw new Error('云端班级元数据不符');
         if (!st.length) throw new Error('云端名单为空');
+        // 云端名单本身只有姓名；作业通报按「序号+姓名」导入（如 1曾映程），
+        // 序号取云端顺序（与教室端点名序号一致），勾选/通报都带序号。
+        const numbered = st.map((n, i) => `${i + 1}${n}`);
         const seen = new Set();
-        const names = st.filter(n => !seen.has(n) && seen.add(n));   // 去重保序
-        // 保留原有勾选状态（按姓名匹配；首次导入默认全选）
+        const names = numbered.filter(n => !seen.has(n) && seen.add(n));   // 去重保序
+        // 保留原有勾选状态：先按带序号名匹配，再退回纯姓名（兼容旧缓存）；
+        // 首次导入默认全选。
         const old = loadRoster(fn);
         const states = old ? new Map(old.map(x => [x.n, x.c ? true : false])) : null;
-        renderBulletinList(names, states);
+        const kept = new Map(names.map(n => {
+          const pure = n.replace(/^\d+/, '');
+          const on = states
+            ? (states.has(n) ? states.get(n) : (states.has(pure) ? states.get(pure) : true))
+            : true;
+          return [n, on];
+        }));
+        renderBulletinList(names, kept);
         try {
           localStorage.setItem(rosterKey(fn),
-            JSON.stringify(names.map(n => ({ n: n, c: states ? (states.get(n) ? 1 : 0) : 1 }))));
+            JSON.stringify(names.map(n => ({ n: n, c: kept.get(n) ? 1 : 0 }))));
         } catch (e) { /* 隐私模式等异常忽略 */ }
         const area = document.getElementById('bulletinImportArea');
         const rb = document.getElementById('reimportBtn');
