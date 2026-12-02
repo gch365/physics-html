@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>几种常见的磁场</title>
+<style>
+  * { box-sizing: border-box; }
+  html,body { margin:0; height:100%; background:#0b1020; color:#dfe6f5;
+              font-family:"Microsoft YaHei", Arial, sans-serif; overflow:hidden; }
+  .top { height:46px; display:flex; align-items:center; gap:14px; padding:0 16px;
+         background:linear-gradient(180deg,#182655,#0e1730); border-bottom:1px solid #24356a; }
+  .top .tt { font-size:18px; font-weight:700; letter-spacing:1px; }
+  .top .st { font-size:12px; color:#8fa3d9; }
+  .main { display:flex; height:calc(100% - 46px); }
+  .panel { width:296px; flex-shrink:0; background:#0f1730; border-right:1px solid #24356a;
+           padding:10px; overflow-y:auto; }
+  .sec { font-size:12px; color:#7f92c4; margin:10px 2px 6px; letter-spacing:1px; }
+  .cbtn { display:block; width:100%; text-align:left; padding:9px 12px; margin-bottom:6px;
+          background:#15204a; border:1px solid #2b3c74; border-radius:7px; color:#c9d6f5;
+          cursor:pointer; font-size:13.5px; font-family:inherit; }
+  .cbtn:hover { background:#1b2a5e; }
+  .cbtn.on { background:#2a3f95; border-color:#5570d4; color:#fff; }
+  .crow { display:flex; align-items:center; gap:8px; margin:7px 2px; font-size:13px; }
+  .crow label { flex:1; color:#aebbdd; }
+  .crow .val { font-family:Consolas,monospace; color:#ffd98a; min-width:64px; text-align:right; }
+  input[type=range] { width:150px; accent-color:#5570d4; }
+  .chk { display:flex; align-items:center; gap:7px; font-size:13px; color:#aebbdd; margin:6px 2px; cursor:pointer; }
+  .chk input { accent-color:#5570d4; }
+  .tip { background:#0c1430; border:1px solid #27375f; border-radius:7px; padding:9px 11px;
+         font-size:12.5px; line-height:1.75; color:#9fb2dd; margin-top:10px; }
+  .tip b { color:#ffd98a; }
+  .read { background:#0a2a1e; border:1px solid #1e5c40; border-radius:7px; padding:8px 11px;
+          font:13px Consolas,monospace; color:#8fe6b0; margin-top:8px; line-height:1.8; }
+  .stage { flex:1; position:relative; background:radial-gradient(1200px 700px at 50% 42%, #131d3f 0%, #0b1020 70%); }
+  canvas { position:absolute; inset:0; cursor:grab; touch-action:none; }
+  canvas:active { cursor:grabbing; }
+  .viewbar { position:absolute; top:10px; right:12px; display:flex; gap:6px; }
+  .vbtn { padding:6px 13px; font-size:12.5px; background:rgba(21,32,74,.85); color:#c9d6f5;
+          border:1px solid #35497f; border-radius:6px; cursor:pointer; font-family:inherit; }
+  .vbtn:hover { background:#24356e; }
+  .subtitle { position:absolute; left:0; right:0; bottom:0; text-align:center; padding:11px 16px;
+              background:rgba(7,11,26,.78); color:#ffd98a; font-size:14.5px; line-height:1.5;
+              border-top:1px solid rgba(60,80,140,.35); }
+  .hint { position:absolute; left:12px; top:10px; font-size:12px; color:#67799f; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="tt">🧲 几种常见的磁场</div>
+  <div class="st">通电直导线 · 圆形线圈 · 螺线管 · 条形磁铁 · 蹄形磁铁 · 平行双导线（可拖动旋转视角）</div>
+</div>
+<div class="main">
+  <div class="panel">
+    <div class="sec">实验 / 磁场类型</div>
+    <div id="chapList"></div>
+    <div class="sec">参数</div>
+    <div id="ctrlBox"></div>
+    <div class="sec">显示</div>
+    <label class="chk"><input type="checkbox" id="chkAuto" checked>自动旋转视角</label>
+    <label class="chk"><input type="checkbox" id="chkLineArr" checked>显示磁感线方向箭头</label>
+    <label class="chk"><input type="checkbox" id="chkCurArr" checked>显示电流方向箭头</label>
+    <div class="tip" id="tipBox"></div>
+  </div>
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="hint">拖动旋转 · 滚轮缩放</div>
+    <div class="viewbar">
+      <button class="vbtn" data-v="front">正视图</button>
+      <button class="vbtn" data-v="top">俯视图</button>
+      <button class="vbtn" data-v="iso">立体图</button>
+    </div>
+    <div class="subtitle" id="subBar"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function resize(){
+  DPR=window.devicePixelRatio||1;
+  W=cv.clientWidth; H=cv.clientHeight;
+  cv.width=W*DPR; cv.height=H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener("resize",resize);
+
+// ================= 3D 投影（y 向上） =================
+let yaw=-0.62, pitch=0.34, zoomK=1;
+const CX=()=>W/2, CY=()=>H/2-14;
+let SC=125;
+function proj(p){
+  const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+  const x=p[0]*cy - p[2]*sy;
+  const zr=p[0]*sy + p[2]*cy;
+  const y=p[1]*cp - zr*sp;
+  const z=p[1]*sp + zr*cp;
+  const f=3.4/(3.4+z*0.32);
+  return [CX()+x*SC*zoomK*f, CY()-y*SC*zoomK*f, z];
+}
+function arrowHead(x1,y1,x2,y2,size,col,alpha){
+  const a=Math.atan2(y2-y1,x2-x1);
+  ctx.globalAlpha=alpha===undefined?1:alpha;
+  ctx.fillStyle=col; ctx.beginPath();
+  ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-size*Math.cos(a-0.44), y2-size*Math.sin(a-0.44));
+  ctx.lineTo(x2-size*Math.cos(a+0.44), y2-size*Math.sin(a+0.44));
+  ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;
+}
+
+// ================= 磁场类型配置 =================
+const COL_LINE="rgba(126,196,255,", COL_ARW="#eaf4ff", COL_CUR="#ff9040";
+const chapters={
+  wire:{ name:"① 通电直导线", sub:"安培定则：右手握住导线，大拇指指向电流方向，四指的绕向就是磁感线方向 —— 电流反向，磁感线箭头也跟着反向。",
+    tip:"<b>安培定则（右手螺旋定则）①</b>：用右手握住直导线，让大拇指指向电流方向，弯曲的四指所指的方向就是磁感线的环绕方向。<br>磁感线是以导线上各点为圆心的<b>同心圆</b>，离导线越近越密，磁场越强（B ∝ I/r）。" },
+  coil:{ name:"② 通电圆形线圈", sub:"右手四指沿电流方向弯曲，大拇指指向线圈中心磁场的方向（即线圈 N 极一侧）。",
+    tip:"<b>安培定则 ②</b>：让右手四指沿环形电流方向弯曲，伸直的大拇指指向<b>线圈中心轴线上的磁场方向</b>。<br>环形电流的磁场穿过线圈内部，从一侧出去绕外侧回来，磁感线是闭合曲线。" },
+  solenoid:{ name:"③ 通电螺线管", sub:"右手握住螺线管，四指沿电流方向，大拇指指向内部磁场方向 —— 即螺线管的 N 极。",
+    tip:"<b>安培定则 ③</b>：右手握住螺线管，四指指向电流方向，大拇指所指的一端就是螺线管的 <b>N 极</b>（内部磁场方向）。<br>通电螺线管外部的磁场与<b>条形磁铁</b>相似；内部磁感线近似平行（近似匀强），方向由 S 指向 N。" },
+  bar:{ name:"④ 条形磁铁", sub:"磁感线从 N 极出来、回到 S 极；磁铁内部从 S 指向 N，构成闭合曲线。",
+    tip:"磁感线是<b>闭合曲线</b>：磁体外部从 <b style='color:#ff7b7b'>N 极</b>出发回到 <b style='color:#7ba6ff'>S 极</b>，内部则由 S 指向 N。<br>磁感线上某点的<b>切线方向 = 该点磁场方向</b>；磁感线的<b>疏密表示磁场强弱</b>（越密越强）。" },
+  horseshoe:{ name:"⑤ 蹄形磁铁", sub:"两极之间磁感线平行、等间距 —— 近似匀强磁场；外部从 N 极出发回到 S 极。",
+    tip:"蹄形磁铁两极之间的区域，磁感线<b>平行且等间距</b>，是近似<b>匀强磁场</b>（大小、方向处处相同）。<br>匀强磁场是电磁感应、带电粒子偏转等问题中最常用的磁场模型。" },
+  pair:{ name:"⑥ 平行双直导线", sub:"同向电流：中点两股磁场反向抵消 B=0，导线相互吸引；反向电流：中点磁场同向叠加增强，导线相互排斥。",
+    tip:"空间中某点的磁场是各电流产生磁场的<b>矢量叠加</b>。两平行直导线间距 d=10 cm，中点到每根导线 r=5 cm，单根导线在该点 <b>B = μ₀I/(2πr) = 4·I μT</b>。<br>同向电流相互<b>吸引</b>，反向电流相互<b>排斥</b>。" }
+};
+let cur="wire";
+
+// ================= 状态 =================
+const state={
+  wireI:3, coilI:3, solI:3,
+  pairI1:3, pairI2:-3
+};
+
+// ================= 几何生成 =================
+function circleXZ(r,h,n,dir){ // 水平圆（绕 y 轴）
+  const pts=[];
+  for(let k=0;k<=n;k++){ const th=dir*k/n*2*Math.PI; pts.push([r*Math.cos(th),h,r*Math.sin(th)]); }
+  return pts;
+}
+function dipoleLine(L,psi,axis){ // 偶极磁感线：axis 'x'（N 在 +x）或 'z'（N 在 +z）
+  const pts=[];
+  for(let t=0.22;t<=Math.PI-0.22;t+=0.045){
+    const r=L*Math.sin(t)*Math.sin(t);
+    const u=r*Math.cos(t), p=r*Math.sin(t);
+    const cp=Math.cos(psi), sp=Math.sin(psi);
+    pts.push(axis==="x" ? [u, p*cp, p*sp] : [p*cp, p*sp, u]);
+  }
+  return pts;
+}
+function arcPts(cx,cy,rx,ry,a1,a2,z,n){
+  const pts=[];
+  for(let k=0;k<=n;k++){ const a=(a1+(a2-a1)*k/n)*Math.PI/180; pts.push([cx+rx*Math.cos(a), cy+ry*Math.sin(a), z]); }
+  return pts;
+}
+// 简易对象
+function line(pts,opt){ return Object.assign({type:"line",pts,col:COL_LINE+"0.72)",w:1.8,a:1,arrN:0,arrCol:COL_ARW,arrS:6},opt); }
+function arrow3(p1,p2,opt){ return Object.assign({type:"arrow3",p1,p2,col:COL_CUR,w:3.5,head:11},opt); }
+function label(p,txt,col,size){ return {type:"label",p,txt,col,size:size||17}; }
+function box(x1,x2,hw,hh,hd,col){ return {type:"box",x1,x2,hw,hh,hd,col}; }
+
+// ================= 各场景构建 =================
+function buildWire(){
+  const I=state.wireI, s=I>0?1:(I<0?-1:0), out=[];
+  const curShow=$("chkCurArr").checked, arrShow=$("chkLineArr").checked;
+  out.push(line([[0,-2.25,0],[0,2.25,0]],{col:"#e8934a",w:5}));
+  if(s!==0&&curShow){
+    for(const y of [-1.5,-0.45,0.6,1.65])
+      out.push(arrow3([0,y,0],[0,y+0.5*s,0]));
+  }
+  if(s!==0){
+    const as = -s; // 圆参数方向与磁场方向的符号关系
+    for(const h of [-1.15,0,1.15]) for(const r of [0.5,0.88,1.26,1.62]){
+      out.push(line(circleXZ(r,h,72,1),{arrN:arrShow?6:0,arrS:6*as}));
+    }
+    out.push(label([1.75,1.5,0],"B ∝ I/r","#9fc6ff",14));
+  }else{
+    for(const r of [0.5,0.88,1.26,1.62])
+      out.push(line(circleXZ(r,0,72,1),{col:"rgba(120,140,180,0.18)"}));
+    out.push(label([0,2.5,0],"I = 0，无磁场","#8fa3d9",15));
+  }
+  return out;
+}
+function buildCoil(){
+  const s=state.coilI>0?1:-1, out=[];
+  const curShow=$("chkCurArr").checked, arrShow=$("chkLineArr").checked;
+  const R=1.12, n=64, ring=[];
+  for(let k=0;k<=n;k++){ const th=k/n*2*Math.PI; ring.push([R*Math.cos(th),R*Math.sin(th),0]); }
+  out.push(line(ring,{col:"#e8934a",w:4}));
+  if(curShow) for(let k=0;k<8;k++){
+    const th=k/8*2*Math.PI+0.18;
+    const p1=[R*Math.cos(th),R*Math.sin(th),0];
+    const p2=[R*Math.cos(th+0.16*s),R*Math.sin(th+0.16*s),0];
+    out.push(arrow3(p1,p2,{head:10}));
+  }
+  // 支架
+  out.push(line([[0,-R,0],[0,-1.75,0]],{col:"rgba(150,165,200,0.5)",w:3}));
+  out.push(line(arcPts(0,-1.75,0.5,0.13,0,360,0,36),{col:"rgba(150,165,200,0.5)",w:2.5}));
+  // 磁感线：轴向为 z 的偶极线
+  const as=s;
+  for(const L of [2.0,3.0]) for(const psi of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+    out.push(line(dipoleLine(L,psi,"z"),{arrN:arrShow?5:0,arrS:6*as,w:2}));
+  }
+  out.push(line([[0,0,-1.5],[0,0,1.5]],{arrN:arrShow?3:0,arrS:6*as,col:COL_LINE+"0.5)",w:1.4}));
+  out.push(label([0,0,1.9*s],s>0?"N":"S","#ff8b8b",20));
+  out.push(label([0,0,-1.9*s],s>0?"S":"N","#8bb6ff",20));
+  return out;
+}
+function buildSolenoid(){
+  const s=state.solI>0?1:-1, out=[];
+  const curShow=$("chkCurArr").checked, arrShow=$("chkLineArr").checked;
+  const R=0.72, half=1.35, turns=9, n=260, helix=[];
+  for(let k=0;k<=n;k++){ const u=-half+2*half*k/n; const ang=2*Math.PI*turns*k/n;
+    helix.push([u,R*Math.cos(ang),R*Math.sin(ang)]); }
+  out.push(line(helix,{col:"#e8934a",w:3}));
+  if(curShow) for(let k=1;k<=10;k++){
+    const i1=Math.floor(k/11*n), i2=Math.min(n,i1+6);
+    out.push(arrow3(helix[i1],helix[i2],{head:9}));
+  }
+  const as=s;
+  for(const L of [2.0,2.85]) for(const psi of [0,60,120,180,240,300].map(a=>a*Math.PI/180)){
+    out.push(line(dipoleLine(L,psi,"x"),{arrN:arrShow?5:0,arrS:6*as,w:2}));
+  }
+  out.push(line([[-1.5,0,0],[1.5,0,0]],{arrN:arrShow?3:0,arrS:6*as,col:COL_LINE+"0.55)",w:1.4}));
+  out.push(label([1.95,0,0],s>0?"N":"S","#ff8b8b",20));
+  out.push(label([-1.95,0,0],s>0?"S":"N","#8bb6ff",20));
+  return out;
+}
+function buildBar(){
+  const out=[];
+  const arrShow=$("chkLineArr").checked;
+  out.push(box(0.12,1.62,0.3,0.3,0.3,"rgba(224,82,82,0.92)"));
+  out.push(box(-1.62,-0.12,0.3,0.3,0.3,"rgba(74,127,224,0.92)"));
+  for(const L of [2.1,3.0,3.9]) for(const psi of [0,60,120,180,240,300].map(a=>a*Math.PI/180)){
+    out.push(line(dipoleLine(L,psi,"x"),{arrN:arrShow?5:0,arrS:6,w:2}));
+  }
+  out.push(line([[-1.45,0,0],[1.45,0,0]],{arrN:arrShow?3:0,arrS:6,col:COL_LINE+"0.5)",w:1.4}));
+  out.push(label([2.0,0,0],"N","#ff8b8b",20));
+  out.push(label([-2.0,0,0],"S","#8bb6ff",20));
+  return out;
+}
+function buildHorseshoe(){
+  const out=[];
+  const arrShow=$("chkLineArr").checked;
+  const d=0.18;
+  const outer=[],innerL=[],innerR=[];
+  // U 形轮廓（x-y 平面）
+  const archO=[], archI=[];
+  for(let k=0;k<=40;k++){ const a=Math.PI - Math.PI*k/40; archO.push([1.3*Math.cos(a),1.3*Math.sin(a)]); }
+  for(let k=0;k<=40;k++){ const a=Math.PI*k/40; archI.push([0.7*Math.cos(a),0.7*Math.sin(a)]); }
+  // 前后面
+  for(const zz of [d,-d]){
+    const path=[];
+    path.push([-1.3,-1.3]); path.push([-1.3,0]);
+    archO.forEach(p=>path.push([p[0],p[1]]));
+    path.push([1.3,0]); path.push([1.3,-1.3]); path.push([0.7,-1.3]); path.push([0.7,0]);
+    archI.forEach(p=>path.push([p[0],p[1]]));
+    path.push([-0.7,0]); path.push([-0.7,-1.3]); path.push([-1.3,-1.3]);
+    out.push({type:"uface",path,z:zz});
+  }
+  // 侧棱
+  const corners=[[-1.3,-1.3],[-1.3,0],[0,1.3],[1.3,0],[1.3,-1.3],[0.7,-1.3],[0.7,0],[0,0.7],[-0.7,0],[-0.7,-1.3]];
+  for(const c of corners) out.push(line([[c[0],c[1],d],[c[0],c[1],-d]],{col:"rgba(70,90,140,0.55)",w:1}));
+  out.push(label([-1.0,-1.62,d],"N","#ff8b8b",19));
+  out.push(label([1.0,-1.62,d],"S","#8bb6ff",19));
+  // 两极间：近似匀强磁场（平行、等间距）
+  for(const yv of [-1.28,-1.5]) for(const zv of [-0.1,0,0.1])
+    out.push(line([[-0.72,yv,zv],[0.72,yv,zv]],{arrN:arrShow?2:0,arrS:6,col:COL_LINE+"0.85)",w:2.2}));
+  // 外部：从 N 出发绕外回到 S（下方 + 上方拱外）
+  for(const zv of [0.42,-0.42]){
+    out.push(line(arcPts(0,-1.35,1.75,0.85,195,345,zv,48),{arrN:arrShow?4:0,arrS:6,col:COL_LINE+"0.6)",w:1.7}));
+    out.push(line(arcPts(0,0.1,2.0,1.9,168,12,zv,48),{arrN:arrShow?4:0,arrS:6,col:COL_LINE+"0.6)",w:1.7}));
+  }
+  return out;
+}
+function buildPair(){
+  const I1=state.pairI1, I2=state.pairI2, out=[];
+  const curShow=$("chkCurArr").checked, arrShow=$("chkLineArr").checked;
+  const X1=-1.1, X2=1.1;
+  out.push(line([[X1,-2.1,0],[X1,2.1,0]],{col:"#e8934a",w:5}));
+  out.push(line([[X2,-2.1,0],[X2,2.1,0]],{col:"#e8934a",w:5}));
+  if(curShow){
+    for(const x of [X1,X2]){ const si=(x===X1?I1:I2)>0?1:-1;
+      for(const y of [-1.4,-0.1,1.2]) out.push(arrow3([x,y,0],[x,y+0.45*si,0],{head:10}));
+    }
+  }
+  // 各自的磁感线圆
+  for(const [x,I] of [[X1,I1],[X2,I2]]){
+    const s=I>0?1:(I<0?-1:0);
+    if(s===0) continue;
+    const as=-s;
+    for(const h of [-1.1,0,1.1]) for(const r of [0.34,0.6])
+      out.push(line(circleXZ(r,h,60,1).map(p=>[p[0]+x,p[1],p[2]]),{arrN:arrShow?4:0,arrS:6*as,w:1.6}));
+  }
+  // 中点与 B 矢量
+  out.push({type:"dot",p:[0,0,0]});
+  const k=0.11; // 每微特斯拉的箭头长度系数
+  const B1=[0,0,-I1*k], B2=[0,0,I2*k];
+  if(I1!==0) out.push(arrow3([0,0,0],[B1[0]*3,B1[1]*3,B1[2]*3],{col:"#57e08f",w:3,head:12}));
+  if(I2!==0) out.push(arrow3([0,0,0],[B2[0]*3,B2[1]*3,B2[2]*3],{col:"#c98bff",w:3,head:12}));
+  const Bz=I2-I1;
+  if(Bz!==0) out.push(arrow3([0,0,0],[0,0,Bz*k*4.2],{col:"#ffffff",w:3.5,head:13}));
+  out.push(label([0,0.25,0],"中点","#dfe6f5",13));
+  // 受力：同向相吸 / 反向相斥
+  if(I1!==0&&I2!==0){
+    const fdir=(I1*I2>0)?1:-1; // +1 吸引：wire1 受力 +x
+    out.push(arrow3([X1,1.75,0],[X1+0.5*fdir,1.75,0],{col:"#ff5f7a",w:3,head:11}));
+    out.push(arrow3([X2,1.75,0],[X2-0.5*fdir,1.75,0],{col:"#ff5f7a",w:3,head:11}));
+  }
+  out.push(label([X1,2.25,0],"I₁","#ffcf9e",15));
+  out.push(label([X2,2.25,0],"I₂","#ffcf9e",15));
+  return out;
+}
+
+const builders={wire:buildWire,coil:buildCoil,solenoid:buildSolenoid,bar:buildBar,horseshoe:buildHorseshoe,pair:buildPair};
+
+// ================= 绘制 =================
+function drawLine(it){
+  const P=it.pts.map(proj);
+  ctx.strokeStyle=it.col; ctx.lineWidth=it.w; ctx.globalAlpha=it.a;
+  ctx.beginPath();
+  P.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+  ctx.stroke(); ctx.globalAlpha=1;
+  if(it.arrN){
+    const m=P.length-1;
+    for(let k=1;k<=it.arrN;k++){
+      const idx=Math.round(k/(it.arrN+1)*m);
+      const i0=Math.max(0,idx-2), i1=Math.min(m,idx+2);
+      const dx=P[i1][0]-P[i0][0], dy=P[i1][1]-P[i0][1];
+      if(Math.abs(dx)+Math.abs(dy)<0.5) continue;
+      arrowHead(P[i0][0],P[i0][1],P[i0][0]+dx,P[i0][1]+dy,it.arrS,it.arrCol,0.95);
+    }
+  }
+}
+function drawArrow3(it){
+  const a=proj(it.p1), b=proj(it.p2);
+  ctx.strokeStyle=it.col; ctx.lineWidth=it.w; ctx.globalAlpha=0.95;
+  ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+  ctx.globalAlpha=1;
+  arrowHead(a[0],a[1],b[0],b[1],it.head,it.col,0.98);
+}
+function drawBox(it){
+  const {x1,x2,hw,hh,hd,col}=it;
+  const cs=[[x1,-hh,-hd],[x2,-hh,-hd],[x2,hh,-hd],[x1,hh,-hd],[x1,-hh,hd],[x2,-hh,hd],[x2,hh,hd],[x1,hh,hd]];
+  const P=cs.map(proj);
+  const faces=[[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]];
+  const withZ=faces.map(f=>({f,z:(P[f[0]][2]+P[f[1]][2]+P[f[2]][2]+P[f[3]][2])/4}));
+  withZ.sort((a,b)=>b.z-a.z);
+  for(const {f} of withZ){
+    ctx.fillStyle=col; ctx.globalAlpha=0.55;
+    ctx.beginPath(); f.forEach((i,k)=> k?ctx.lineTo(P[i][0],P[i][1]):ctx.moveTo(P[i][0],P[i][1]));
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha=0.8; ctx.strokeStyle="rgba(230,238,255,0.5)"; ctx.lineWidth=1; ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+}
+function drawUFace(it){
+  const P=it.path.map(p=>proj([p[0],p[1],it.z]));
+  const dark=it.z<0;
+  // 整体底色
+  ctx.beginPath(); P.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath();
+  ctx.fillStyle=dark?"rgba(52,66,105,0.9)":"rgba(96,112,152,0.9)"; ctx.fill();
+  ctx.strokeStyle="rgba(200,215,245,0.5)"; ctx.lineWidth=1; ctx.stroke();
+  // 左红右蓝覆盖（仅前面）
+  if(!dark){
+    const archOL=[],archIL=[];
+    for(let k=0;k<=20;k++){ const a=Math.PI - Math.PI*k/40; archOL.push([1.3*Math.cos(a),1.3*Math.sin(a)]); }
+    for(let k=0;k<=20;k++){ const a=Math.PI*k/40; archIL.push([0.7*Math.cos(a),0.7*Math.sin(a)]); }
+    const red=[[-1.3,-1.3],[-1.3,0],...archOL.slice(0,11),[0,1.3],...archIL.slice(10,21).reverse(),[-0.7,0],[-0.7,-1.3]];
+    const blue=[[1.3,-1.3],[1.3,0],...archOL.slice(10,21).reverse(),[0,1.3],...archIL.slice(0,11),[0.7,0],[0.7,-1.3]];
+    ctx.globalAlpha=0.85;
+    for(const [pp,c] of [[red,"rgba(224,82,82,0.9)"],[blue,"rgba(74,127,224,0.9)"]]){
+      const Q=pp.map(p=>proj([p[0],p[1],it.z]));
+      ctx.fillStyle=c; ctx.beginPath();
+      Q.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+}
+function drawDot(it){
+  const p=proj(it.p);
+  ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(p[0],p[1],4.5,0,7); ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,0.5)"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.arc(p[0],p[1],9,0,7); ctx.stroke();
+}
+function render(){
+  ctx.clearRect(0,0,W,H);
+  const items=builders[cur]();
+  // 按平均深度排序（远的先画）
+  const withZ=items.map(it=>{
+    let z=0;
+    if(it.type==="line"){ const m=it.pts.length; for(let i=0;i<m;i+=Math.max(1,m>>3)) z+=proj(it.pts[i])[2]; z/=Math.ceil(m/(Math.max(1,m>>3))+1); }
+    else if(it.type==="arrow3") z=(proj(it.p1)[2]+proj(it.p2)[2])/2;
+    else if(it.type==="label") z=proj(it.p)[2];
+    else if(it.type==="box") z=(proj([it.x1,0,0])[2]+proj([it.x2,0,0])[2])/2;
+    else if(it.type==="uface") z=it.z;
+    else if(it.type==="dot") z=proj(it.p)[2];
+    return {it,z};
+  });
+  withZ.sort((a,b)=>b.z-a.z);
+  const labels=[];
+  for(const {it} of withZ){
+    if(it.type==="line") drawLine(it);
+    else if(it.type==="arrow3") drawArrow3(it);
+    else if(it.type==="box") drawBox(it);
+    else if(it.type==="uface") drawUFace(it);
+    else if(it.type==="dot") drawDot(it);
+    else if(it.type==="label") labels.push(it);
+  }
+  for(const it of labels){
+    const p=proj(it.p);
+    ctx.font="bold "+it.size+"px 'Microsoft YaHei'";
+    ctx.fillStyle=it.col; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(it.txt,p[0],p[1]);
+  }
+}
+
+// ================= 界面 =================
+function $(id){ return document.getElementById(id); }
+function buildChapList(){
+  $("chapList").innerHTML="";
+  for(const key of Object.keys(chapters)){
+    const b=document.createElement("button");
+    b.className="cbtn"+(key===cur?" on":"");
+    b.textContent=chapters[key].name;
+    b.onclick=()=>{ cur=key; buildChapList(); buildCtrl(); applyChapter(); };
+    $("chapList").appendChild(b);
+  }
+}
+function slider(id,min,max,step,val,fmt){
+  return '<div class="crow"><label>'+fmt+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><span class="val" id="'+id+'v">'+val+'</span></div>';
+}
+function buildCtrl(){
+  let html="";
+  if(cur==="wire") html+=slider("wireI",-5,5,0.5,state.wireI,"电流 I / A");
+  if(cur==="coil") html+=slider("coilI",-3,3,0.5,state.coilI,"电流 I / A");
+  if(cur==="solenoid") html+=slider("solI",-3,3,0.5,state.solI,"电流 I / A");
+  if(cur==="pair"){
+    html+=slider("pairI1",-3,3,0.5,state.pairI1,"左导线 I₁ / A");
+    html+=slider("pairI2",-3,3,0.5,state.pairI2,"右导线 I₂ / A");
+    html+='<div class="read" id="pairRead"></div>';
+  }
+  $("ctrlBox").innerHTML=html;
+  if(cur==="wire") $("wireI").onchange=e=>{ state.wireI=+e.target.value; $("wireIv").textContent=state.wireI.toFixed(1); };
+  if(cur==="coil") $("coilI").onchange=e=>{ state.coilI=+e.target.value; $("coilIv").textContent=state.coilI.toFixed(1); };
+  if(cur==="solenoid") $("solI").onchange=e=>{ state.solI=+e.target.value; $("solIv").textContent=state.solI.toFixed(1); };
+  if(cur==="pair"){
+    $("pairI1").onchange=e=>{ state.pairI1=+e.target.value; $("pairI1v").textContent=state.pairI1.toFixed(1); updatePairRead(); };
+    $("pairI2").onchange=e=>{ state.pairI2=+e.target.value; $("pairI2v").textContent=state.pairI2.toFixed(1); updatePairRead(); };
+    updatePairRead();
+  }
+}
+function updatePairRead(){
+  const I1=state.pairI1, I2=state.pairI2;
+  const b1=4*Math.abs(I1), b2=4*Math.abs(I2), bm=4*Math.abs(I2-I1);
+  const rel=I1*I2>0?"同向电流：相互吸引，中点磁场抵消":(I1*I2<0?"反向电流：相互排斥，中点磁场叠加":"");
+  $("pairRead").innerHTML=
+    "单根在中点：B₁ = "+b1.toFixed(1)+" μT　B₂ = "+b2.toFixed(1)+" μT<br>"+
+    "中点叠加：|B| = 4·|I₂−I₁| = <b>"+bm.toFixed(1)+" μT</b><br>"+
+    (I1===0||I2===0?"（有一根电流为 0，中点只有另一根的磁场）":rel);
+}
+function applyChapter(){
+  $("subBar").innerHTML=chapters[cur].sub;
+  $("tipBox").innerHTML=chapters[cur].tip;
+}
+["chkAuto","chkLineArr","chkCurArr"].forEach(id=>{ $(id).onchange=()=>{}; });
+document.querySelectorAll(".vbtn").forEach(b=>{
+  b.onclick=()=>{
+    const v=b.dataset.v;
+    if(v==="front"){ yaw=0; pitch=0; }
+    if(v==="top"){ yaw=0; pitch=1.35; }
+    if(v==="iso"){ yaw=-0.62; pitch=0.34; }
+  };
+});
+// 交互
+let dragging=false,lx=0,ly=0;
+cv.addEventListener("pointerdown",e=>{ dragging=true; lx=e.clientX; ly=e.clientY; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove",e=>{
+  if(!dragging) return;
+  yaw-=(e.clientX-lx)*0.008; pitch+=(e.clientY-ly)*0.008;
+  pitch=Math.max(-1.5,Math.min(1.5,pitch));
+  lx=e.clientX; ly=e.clientY;
+});
+cv.addEventListener("pointerup",e=>{ dragging=false; });
+cv.addEventListener("wheel",e=>{ e.preventDefault(); zoomK=Math.max(0.4,Math.min(3,zoomK*(e.deltaY>0?0.92:1.08))); },{passive:false});
+
+// ================= 主循环 =================
+resize(); buildChapList(); buildCtrl(); applyChapter();
+(function loop(){
+  if($("chkAuto").checked && !dragging) yaw+=0.0032;
+  render();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
