@@ -18,15 +18,21 @@
   .params h3 { margin:0 0 10px; font-size:19px; color:#334155; }
   .ctl { margin-bottom:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .ctl .lab { flex:0 0 100%; }
-  .lab { display:flex; justify-content:space-between; font-size:17px; margin-bottom:4px; color:#475569; }
-  .stepb { width:34px; height:34px; flex:0 0 auto; border:1px solid #cbd5e1; background:#f1f5f9;
-    color:#1f6feb; border-radius:8px; font-size:21px; line-height:1; cursor:pointer; padding:0;
+  .lab { display:flex; justify-content:space-between; font-size:17px; margin-bottom:6px; color:#475569; }
+  .stepb { width:32px; height:32px; flex:0 0 auto; border:1px solid #bfdbfe; background:#dbeafe;
+    color:#1f6feb; border-radius:9px; font-size:22px; line-height:1; cursor:pointer; padding:0;
     font-weight:700; -webkit-tap-highlight-color:transparent; }
-  .stepb:hover { background:#dbeafe; border-color:#93c5fd; }
-  .stepb:active { background:#bfdbfe; }
+  .stepb:hover { background:#bfdbfe; border-color:#93c5fd; }
+  .stepb:active { background:#93c5fd; }
   .lab b { font-weight:600; }
   .lab span { color:#1f6feb; font-weight:600; }
-  input[type=range] { width:100%; accent-color:#1f6feb; cursor:pointer; }
+  input[type=range] { flex:1 1 auto; min-width:0; height:6px; border-radius:4px;
+    background:linear-gradient(to right,#1f6feb 0 var(--p,50%),#dbeafe var(--p,50%) 100%);
+    -webkit-appearance:none; appearance:none; outline:none; cursor:pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%;
+    background:#1f6feb; border:3px solid #fff; box-shadow:0 1px 4px rgba(31,111,235,.45); cursor:pointer; }
+  input[type=range]::-moz-range-thumb { width:14px; height:14px; border-radius:50%;
+    background:#1f6feb; border:3px solid #fff; box-shadow:0 1px 4px rgba(31,111,235,.45); cursor:pointer; }
   .btns { display:flex; gap:8px; margin-bottom:12px; }
   .btns button { flex:1; padding:10px; border:none; border-radius:8px; background:#1f6feb; color:#fff; font-size:16px; cursor:pointer; }
   .btns button.sec { background:#e2e8f0; color:#334155; }
@@ -284,9 +290,14 @@ function draw(){
 // ===== 交互 =====
 const playBtn=document.getElementById("play");
 function applyInit(){ playing=false; lastTs=null; stepAcc=0; playBtn.textContent="▶ 开始"; reset(); draw(); }
+// 滑块填充比例（蓝色已填充段 + 浅蓝剩余段）
+function setPct(el){
+  const a=parseFloat(el.min)||0, b=parseFloat(el.max)||100, v=parseFloat(el.value);
+  el.style.setProperty('--p', ((v-a)/(b-a)*100).toFixed(2)+'%');
+}
 function bind(id,out,fn,fmt){
   const el=document.getElementById(id), o=document.getElementById(out);
-  el.addEventListener("input",()=>{ const v=parseFloat(el.value); fn(v); o.textContent=fmt(v); draw(); });
+  el.addEventListener("input",()=>{ const v=parseFloat(el.value); fn(v); o.textContent=fmt(v); setPct(el); draw(); });
 }
 bind("m1","m1v",v=>{m1=v;},v=>v);
 bind("m2","m2v",v=>{m2=v;},v=>v);
@@ -336,6 +347,7 @@ document.querySelectorAll(".ctl input[type=range]").forEach(inp=>{
   plus.addEventListener("click",e=>nudge(1,e));
 });
 
+document.querySelectorAll(".ctl input[type=range]").forEach(setPct);
 window.addEventListener("resize",draw);
 reset(); draw();
 </script>
