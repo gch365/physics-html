@@ -47,6 +47,15 @@
   button.orange { background:#c67a16; border-color:#9d6110; }
   button.orange:hover:not(:disabled) { background:#dc8d24; }
   #statusBar { margin-left:auto; font-size:12.5px; color:#40527a; }
+  /* 实验切换标签页 */
+  .tabs { display:flex; gap:6px; padding:10px 12px 0; background:#e2e9f2; border-bottom:1px solid #9fb0c8; }
+  .tabs .tabbtn { background:#cfd9e6; color:#2a3c66; border:1px solid #9fb0c8; border-bottom:none;
+                  border-radius:6px 6px 0 0; padding:9px 20px; font-size:14px; }
+  .tabs .tabbtn:hover:not(:disabled) { background:#dce5f0; }
+  .tabs .tabbtn.on { background:#20368f; color:#fff; }
+  .tabs .tabbtn .sub { display:block; font-size:11px; font-weight:400; opacity:.85; margin-top:1px; }
+  .tabpage { display:none; }
+  .tabpage.on { display:block; }
   /* 分区 */
   .section { margin:10px 12px; border:1px solid #9fb0c8; background:#fff; }
   .section > .hd {
@@ -157,7 +166,12 @@
     <span id="statusBar">未连接传感器（可手动输入速度）</span>
   </div>
 
-  <div class="section">
+  <div class="tabs">
+    <button class="tabbtn on" id="tabBtn1" data-tab="t1">实验一 · 光电门小车碰撞<span class="sub">一动一静 / 两车相向（传感器）</span></button>
+    <button class="tabbtn" id="tabBtn2" data-tab="t2">实验二 · 平抛法<span class="sub">钢球碰玻璃球（m₁·OP=m₁·OM+m₂·ON）</span></button>
+  </div>
+
+  <div class="section tabpage t1" id="sec1">
     <div class="hd">实验一 · 光电门小车碰撞 实验结果区</div>
     <div class="bd">
       <div class="tw">
@@ -183,7 +197,7 @@
     </div>
   </div>
 
-  <div class="section" id="sec2">
+  <div class="section tabpage t2" id="sec2">
     <div class="hd">实验二 · 平抛法（钢球碰玻璃球）</div>
     <div class="bd">
       <div style="font-size:12.5px;color:#61708c;line-height:1.7;margin-bottom:6px">
@@ -216,13 +230,13 @@
         <button id="calcBtn2">数据计算</button>
         <button id="exportBtn2">导出CSV</button>
         <button class="gray" id="snapBtn2" title="把本实验表格存成 PNG 图片">📷</button>
-        <span style="font-size:12px;color:#6b7891">相对误差限与实验一共用（上方参数行，默认 5%）</span>
+        <label style="font-size:13px;color:#33436a">相对误差限 <input type="number" id="tol2" step="0.5" min="0" value="5" style="width:56px"> %（与实验一同步）</label>
       </div>
       <div id="resultBar2">先填两球质量与三次落点距离 OP、OM、ON（第一次单独平抛定 O、P；第二次碰撞定 M、N），点「数据计算」验证 m₁·OP = m₁·OM + m₂·ON。</div>
     </div>
   </div>
 
-  <div class="paramrow">
+  <div class="paramrow tabpage t1">
     <label>挡光片宽度 d = <input type="number" id="gateD" step="0.001" min="0" value="0.010"> m</label>
     <label>实验方式：
       <select id="modeSel">
@@ -234,7 +248,7 @@
     <label>相对误差限 <input type="number" id="tol" step="0.5" min="0" value="5" style="width:56px"> %</label>
   </div>
 
-  <div class="section">
+  <div class="section tabpage t1">
     <div class="hd">传感器实时区（光电门挡光即自动填入当前行）</div>
     <div class="bd live">
       <div class="gatebox">
@@ -249,7 +263,7 @@
     </div>
   </div>
 
-  <div class="btnarea">
+  <div class="btnarea tabpage t1">
     <div class="hd">按钮操作区</div>
     <div class="bd">
       <button id="recBtn">开始记录</button>
@@ -263,7 +277,7 @@
     </div>
   </div>
 
-  <div id="resultBar">请连接光电门传感器；若暂无线，也可直接在表格黄色/白色格内手动输入质量与速度，再点「数据计算」。</div>
+  <div id="resultBar" class="tabpage t1">请连接光电门传感器；若暂无线，也可直接在表格黄色/白色格内手动输入质量与速度，再点「数据计算」。</div>
 </div>
 
 <!-- 显示设置 -->
@@ -327,7 +341,7 @@
       ⑥ 若某组数据有问题，点该行末尾的「✕」删除本组，再点「＋ 添加一组」重新采集。<br>
       ⑤ 点「数据计算」得到碰前、碰后总动量及相对误差；点「数据导出」保存 CSV；点 📷 保存表格图片。<br>
       <b>无传感器时：</b>可手动在表格里输入 v₁₀、v₂₀、v₁、v₂，同样可以计算与导出。<br>
-      <b>实验二 · 平抛法（钢球碰玻璃球）：</b>下方独立表格——第一次只放钢球，从同一高度多次释放定落点 P（O 为轨道末端投影点，OP 代表碰前速度）；第二次钢球碰静止玻璃球，钢球落点 M、玻璃球落点 N。因平抛高度相同、飞行时间相同，速度与水平位移成正比，故验证 <b>m₁·OP = m₁·OM + m₂·ON</b>。质量默认 φ2.2 cm 钢球约 44 g、玻璃球约 14 g，请按天平实测修改；OP/OM/ON 用 cm 填写，行末「✕」可删组，支持单独计算、导出 CSV 与 📷 截图。<br>
+      <b>实验二 · 平抛法（钢球碰玻璃球）：</b>点顶部标签页切换到实验二界面——第一次只放钢球，从同一高度多次释放定落点 P（O 为轨道末端投影点，OP 代表碰前速度）；第二次钢球碰静止玻璃球，钢球落点 M、玻璃球落点 N。因平抛高度相同、飞行时间相同，速度与水平位移成正比，故验证 <b>m₁·OP = m₁·OM + m₂·ON</b>。质量默认 φ2.2 cm 钢球约 44 g、玻璃球约 14 g，请按天平实测修改；OP/OM/ON 用 cm 填写，行末「✕」可删组，支持单独计算、导出 CSV 与 📷 截图。<br>
       <b>注意：</b>Web Serial 需本地文件用 Edge/Chrome 打开并允许串口权限；气垫导轨需调水平，碰撞尽量正碰。
     </div>
     <div class="close-row"><button class="gray" id="closeHelpBtn">知道了</button></div>
@@ -855,6 +869,20 @@ $("zoomBtn").onclick=()=>{
   document.body.style.zoom=ZOOMS[zoomStep];
   $("zoomBtn").textContent="缩放 "+Math.round(ZOOMS[zoomStep]*100)+"%";
 };
+// ================= 实验一 / 实验二 标签页切换 =================
+function showTab(t){
+  document.querySelectorAll(".tabpage").forEach(el=>el.classList.toggle("on", el.classList.contains(t)));
+  document.querySelectorAll(".tabs .tabbtn").forEach(b=>b.classList.toggle("on", b.dataset.tab===t));
+  try{ localStorage.setItem(PFX+"tab", t); }catch(e){}
+}
+$("tabBtn1").onclick=()=>showTab("t1");
+$("tabBtn2").onclick=()=>showTab("t2");
+// 实验二误差限输入与实验一双向同步（共用一个逻辑值）
+$("tol2").addEventListener("change",()=>{
+  $("tol").value=$("tol2").value;
+  localStorage.setItem(PFX+"tol",$("tol").value);
+  computeAll2(false);
+});
 $("dbgBtn").onclick=()=>$("debugPanel").classList.toggle("show");
 $("setBtn").onclick=()=>$("setModal").classList.add("show");
 $("closeSetBtn").onclick=()=>$("setModal").classList.remove("show");
@@ -875,7 +903,11 @@ $("resetSetBtn").onclick=()=>{
   setResult("已恢复默认参数（d=0.010 m，光电门1=0x42，光电门2=0x78；表格质量 0.300 kg 请点「清除本次数据」重置）。");
 };
 $("rewakeBtn").onclick=()=>{ for(const p of ports){ for(const c of p.chans.values()){ c.woke=false; } } setResult("正在重新唤醒…请稍候。"); };
-["gateD","tol"].forEach(id=>$(id).addEventListener("change",()=>{ localStorage.setItem(PFX+id,$(id).value); computeAll(false); }));
+["gateD","tol"].forEach(id=>$(id).addEventListener("change",()=>{
+  localStorage.setItem(PFX+id,$(id).value);
+  if(id==="tol") $("tol2").value=$(id).value;
+  computeAll(false);
+}));
 $("modeSel").onchange=()=>{
   const m=$("modeSel").value;
   if(m==="one"){
@@ -908,6 +940,8 @@ $("modeSel").onchange=()=>{
   $("idG1").value=ID_G1.toString(16).padStart(2,"0");
   $("idG2").value=ID_G2.toString(16).padStart(2,"0");
   initRows(); initRows2(); updateButtons(); updateStatus();
+  $("tol2").value=$("tol").value;
+  showTab(localStorage.getItem(PFX+"tab")||"t1");
   // 实验一默认 m₂ 静止：v₂₀ = 0
   if($("modeSel").value==="one"){ rows[0].v20="0"; renderTable(); }
 })();
