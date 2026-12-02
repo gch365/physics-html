@@ -94,7 +94,7 @@ const RED="#e8453c", BLUE="#1f6feb", INK="#111";
 let PX,PY,S;
 function fit(){ const w=Math.round(cv.clientWidth), h=560; cv.width=w*DPR; cv.height=h*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); return {w,h}; }
 function setView(w,h){
-  const X1=-4.2,X2=22.5,Y1=-1.2,Y2=11.4;
+  const X1=-5.0,X2=22.5,Y1=-1.2,Y2=11.4;
   S=Math.min((w-16)/(X2-X1),(h-16)/(Y2-Y1));
   const ox=(w-(X2-X1)*S)/2 - X1*S, oy=(h+(Y2-Y1)*S)/2 + Y1*S;
   PX=x=>ox+x*S; PY=y=>oy-y*S;
@@ -130,21 +130,23 @@ const CUBE_FACES=[
   {ids:[1,2,6,5]},  // 下 z-
 ];
 const FACE_A=[0.20,0.13,0.18,0.09,0.27,0.07]; // 各面填充透明度：上最亮、下最暗
-function cube3(cx,B,rgb,edge){
-  const x0=cx-B/2,x1=cx+B/2,y0=-B/2,y1=B/2,z0=0,z1=B;
+function box3(cx,Bx,By,Bz,rgb,edge,op){
+  const x0=cx-Bx/2,x1=cx+Bx/2,y0=-By/2,y1=By/2,z0=0,z1=Bz;
   const V=[[x1,y1,z1],[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],
            [x0,y1,z1],[x0,y0,z1],[x0,y0,z0],[x0,y1,z0]];
   const pv=V.map(v=>pr3(v[0],v[1],v[2]));
   const fs=CUBE_FACES.map((f,fi)=>({ids:f.ids,fi,dep:f.ids.reduce((s,i)=>s+dep3(V[i][1],V[i][2]),0)/4}))
                     .sort((u,v)=>v.dep-u.dep);   // 远的先画
+  const A0=op||1;
   for(const f of fs){
     ctx.beginPath();
     f.ids.forEach((i,k)=>k?ctx.lineTo(pv[i][0],pv[i][1]):ctx.moveTo(pv[i][0],pv[i][1]));
     ctx.closePath();
-    ctx.fillStyle=`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${FACE_A[f.fi]})`;
+    ctx.fillStyle=`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.min(1,FACE_A[f.fi]*A0)})`;
     ctx.strokeStyle=edge; ctx.lineWidth=2; ctx.fill(); ctx.stroke();
   }
 }
+function cube3(cx,B,rgb,edge){ box3(cx,B,B,B,rgb,edge); }
 function spring3(xa,xb,zc,r,n){
   const segs=[];
   const push=(x0,y0,z0,x1,y1,z1)=>{
@@ -165,19 +167,16 @@ function spring3(xa,xb,zc,r,n){
   ctx.stroke();
 }
 
-// ===== 挡板（画在物块外侧贴合面，带斜线阴影）=====
+// ===== 挡板（有厚度的立体木板，贴合面位置不变，板体向物块外侧延伸约 50px，比物块矮）=====
 function drawWall(xw, side, B){
-  const y=-BW/2;                                   // 画在物块前侧深度
-  const p0=pr3(xw,y,0), p1=pr3(xw,y,B+0.5);
-  ctx.strokeStyle='#334155'; ctx.lineWidth=5; ctx.beginPath();
-  ctx.moveTo(p0[0],p0[1]); ctx.lineTo(p1[0],p1[1]); ctx.stroke();
-  ctx.strokeStyle='#64748b'; ctx.lineWidth=2;
-  for(let z=0.3; z<B+0.5; z+=0.55){
-    const a=pr3(xw,y,z), b=pr3(xw+side*0.55,y,z+0.55);
-    ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
-  }
-  ctx.fillStyle='#334155'; ctx.font="15px sans-serif"; ctx.textAlign="center";
-  ctx.fillText("挡板", PX(xw+side*1.1), PY(-0.45));
+  const th=50/S;                                   // 板厚：约 50 屏幕像素
+  const BH=Math.min(2.4, B*0.7);                   // 板高：低于物块顶面，避免遮挡物块顶面
+  const cx=xw+side*th/2;                           // 板体中心（在接触面外侧）
+  box3(cx, th, BW, BH, [150,101,60], '#6b4423', 4.5);  // 木色实心挡板（近不透明）
+  const sx=PX(cx)+S*EY3.x*(-BW/2), sy=PY(BH/2)+S*EY3.y*(-BW/2);
+  ctx.fillStyle='#fff'; ctx.font="bold 15px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText("挡板", sx, sy);
+  ctx.textBaseline="alphabetic";
 }
 
 // ===== 物理（复刻 GGB onUpdate 脚本）=====
@@ -188,8 +187,8 @@ function reset(){
   else if(wallR){ b=L0; a=b-(L0-comp); }           // m₂ 右面贴右挡板
   else { a=0; b=L0; }                              // 无挡板：弹簧原长布局
   x1=a; x2=b; v1=v10; v2=v20; t=0; tr1=[]; tr2=[];
-  wallXL = wallL ? a-BW/2 : null;
-  wallXR = wallR ? b+BW/2 : null;
+  wallXL = wallL ? a-BW : null;                    // m₁ 左侧面 = x1−BW
+  wallXR = wallR ? b+BW : null;                    // m₂ 右侧面 = x2+BW
   tr1.push([10, 6+v1/2]); tr2.push([10, 6+v2/2]);
 }
 function step(){
@@ -198,8 +197,8 @@ function step(){
   v1+=(-F/m1)*DT; v2+=(F/m2)*DT;
   x1+=v1*DT; x2+=v2*DT;
   // 挡板约束：物块不能穿过挡板；被弹簧压向挡板时贴壁静止，恢复原长后自动脱离
-  if(wallXL!==null && x1<wallXL+BW/2){ x1=wallXL+BW/2; if(v1<0) v1=0; }
-  if(wallXR!==null && x2>wallXR-BW/2){ x2=wallXR-BW/2; if(v2>0) v2=0; }
+  if(wallXL!==null && x1<wallXL+BW){ x1=wallXL+BW; if(v1<0) v1=0; }
+  if(wallXR!==null && x2>wallXR-BW){ x2=wallXR-BW; if(v2>0) v2=0; }
   if(t<=TMAX){ tr1.push([10+t, 6+v1/2]); tr2.push([10+t, 6+v2/2]); }
 }
 
@@ -208,7 +207,7 @@ function draw(){
   const d=Math.abs(x2-x1), B=BW;   // B = 物块边长
 
   // ---- 伪 3D 地面：z=0 的水平面（带深度四边形），物块立在其上 ----
-  const gx0=-4.2, gx1=22.5, gyA=-(B/2+1.2), gyB=(B/2+1.2);
+  const gx0=-5.0, gx1=22.5, gyA=-(B/2+1.2), gyB=(B/2+1.2);
   const G=[[gx0,gyA,0],[gx1,gyA,0],[gx1,gyB,0],[gx0,gyB,0]].map(v=>pr3(v[0],v[1],v[2]));
   ctx.beginPath(); G.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath();
   ctx.fillStyle='rgba(99,219,219,0.16)'; ctx.fill();
@@ -274,8 +273,8 @@ function draw(){
   // 挡板接触与弹力：压缩且贴壁时 N = 弹簧弹力
   let NF=null; const Fc=k*(L0-d);
   if(Fc>1e-12){
-    if(wallXL!==null && x1<=wallXL+B/2+1e-9) NF=Fc;
-    else if(wallXR!==null && x2>=wallXR-B/2-1e-9) NF=Fc;
+    if(wallXL!==null && x1<=wallXL+B+1e-9) NF=Fc;
+    else if(wallXR!==null && x2>=wallXR-B-1e-9) NF=Fc;
   }
   document.getElementById("rn").textContent = NF===null ? "0（未接触）" : NF.toFixed(3)+" N";
   document.getElementById("rp").textContent=(m1*v1+m2*v2).toFixed(4)+" kg·m/s";
