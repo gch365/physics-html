@@ -201,18 +201,38 @@ const featured = [
   let currentK='featured';
   function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
   function showViewer(){ viewer.style.display='block'; back.style.display='block'; }
-  function hideViewer(){ viewer.style.display='none'; back.style.display='none'; viewer.src='about:blank'; loading.classList.remove('show'); }
-  back.onclick=hideViewer;
-  function openExp(coll, exp){
-    let url;
-    if(coll === 'root') url = './' + exp.split('/').map(encodeURIComponent).join('/');
-    else { const file = (coll === 'f01') ? exp : (exp + '.html'); url = 'exp/' + coll + '/' + encodeURIComponent(file); }
+  function hideViewer(fromPop){ viewer.style.display='none'; back.style.display='none'; viewer.src='about:blank'; loading.classList.remove('show'); if(!fromPop) setHash('', true); }
+  back.onclick=function(){ hideViewer(); };
+  function expUrl(coll, exp){
+    if(coll === 'root') return './' + exp.split('/').map(encodeURIComponent).join('/');
+    const file = (coll === 'f01') ? exp : (exp + '.html');
+    return 'exp/' + coll + '/' + encodeURIComponent(file);
+  }
+  function setHash(h, push){
+    const want = h ? '#' + encodeURIComponent(h) : '';
+    if(location.hash === want) return;
+    const base = location.pathname + location.search;
+    if(push) history.pushState({ph:1}, '', base + want);
+    else history.replaceState(history.state, '', base + want);
+  }
+  function readHash(){
+    if(!location.hash || location.hash.length < 2) return null;
+    try{
+      const h = decodeURIComponent(location.hash.slice(1));
+      const i = h.indexOf('|');
+      if(i < 1) return null;
+      return {coll:h.slice(0,i), exp:h.slice(i+1)};
+    }catch(e){ return null; }
+  }
+  function loadExp(coll, exp, push){
+    setHash(coll + '|' + exp, push);
     loading.classList.add('show');
     viewer.onload=function(){ loading.classList.remove('show'); };
     viewer.onerror=function(){ loading.classList.remove('show'); };
-    viewer.src = url;
+    viewer.src = expUrl(coll, exp);
     showViewer();
   }
+  function openExp(coll, exp){ loadExp(coll, exp, true); }
   function cardHTML(it){
     return '<div class="card" data-coll="'+esc(it.coll)+'" data-exp="'+esc(it.exp)+'">'
       + '<div class="icon">'+it.icon+'</div>'
@@ -351,6 +371,16 @@ const featured = [
   let rzT=0;
   window.addEventListener('resize', ()=>{ clearTimeout(rzT); rzT=setTimeout(()=>{ if(document.querySelector('.thumb.live')) startLivePreviews(); },200); });
   render();
+  // 刷新或分享链接时自动恢复上次打开的演示
+  (function(){
+    var h = readHash();
+    if(h) loadExp(h.coll, h.exp, false);
+  })();
+  window.addEventListener('popstate', function(){
+    var h = readHash();
+    if(h) loadExp(h.coll, h.exp, false);
+    else hideViewer(true);
+  });
 
   // ===== 虚拟键盘 + 拼音首字母搜索 =====
   (function(){
@@ -426,5 +456,19 @@ const featured = [
 </script>
 
 
+<script>
+(function(){
+  if(!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  function toast(msg){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;right:16px;bottom:16px;z-index:99999;background:#2b7cff;color:#fff;padding:10px 16px;border-radius:8px;font:14px sans-serif;box-shadow:0 4px 16px #0006';
+    d.textContent=msg;document.body.appendChild(d);setTimeout(function(){d.remove();},6000);
+  }
+  navigator.serviceWorker.addEventListener('message',function(e){
+    if(e.data && e.data.phCacheUpdated) toast('页面内容已更新，按 F5 刷新即可看到新版本');
+  });
+  navigator.serviceWorker.register('./sw.js').catch(function(){});
+})();
+</script>
 </html>
 <!-- （注：内容由AI生成） -->
