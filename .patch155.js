@@ -399,3 +399,33 @@ __safe(function(){ toggleEq(false); });
 __safe(function(){
   if (addBtn) addBtn.textContent = '+ 放入试探电荷（点画布 / 按面板设定）';
 });
+
+
+// ===== 场源电荷扩展：Q3 / Q4（最多 4 个）=====
+// 原脚本 window.onload = init 里只建了 [Q1, Q2]；这里包装 onload，在 init 之后
+// 补齐两个电荷并接上滑块。绘制/电场线/等势面全部遍历 sourceCharges，自动支持 4 个。
+__safe(function(){
+  var origOnload = window.onload;
+  window.onload = function(){
+    if (typeof origOnload === 'function') origOnload();
+    if (typeof sourceCharges === 'undefined') return;
+    if (sourceCharges.length === 2){
+      sourceCharges.push(
+        { x: width * 0.35, y: height * 0.25, q: 0, id: 'q3' },
+        { x: width * 0.65, y: height * 0.75, q: 0, id: 'q4' }
+      );
+    }
+    [['q3', 2], ['q4', 3]].forEach(function(p){
+      var rg = __P$(p[0] + '-range');
+      if (!rg) return;
+      var lb = __P$(p[0] + '-val');
+      rg.oninput = function(e){
+        var v = parseInt(e.target.value, 10);
+        if (isNaN(v)) v = 0;
+        if (sourceCharges[p[1]]) sourceCharges[p[1]].q = v;
+        if (lb) lb.innerText = v + ' μC';
+      };
+      if (lb && sourceCharges[p[1]]) lb.innerText = sourceCharges[p[1]].q + ' μC';
+    });
+  };
+});
