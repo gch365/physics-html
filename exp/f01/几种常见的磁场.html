@@ -1730,6 +1730,13 @@ body { margin: 0; overflow: hidden; font-family: 'PingFang SC', sans-serif; back
         <label><input type="checkbox" id="showLines" checked onchange="updateVisibility()"> 显示磁场 B</label>
     </div>
     <div class="control-group">
+        <button id="viewBtn" onclick="toggleSectionView()" style="width:100%;padding:9px 12px;background:#333;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:13px;">⤓ 一键看截面图（俯视）</button>
+    </div>
+    <div class="control-group" id="sectionTip" style="display:none;color:#222;font-size:12px;line-height:1.6;background:#f2f2f2;padding:8px 10px;border-radius:4px;">
+        <strong>截面图（俯视 XZ 平面）</strong><br>
+        中心 <b style="color:#FF0000;">⊙</b> 表示电流流出纸面（朝向观察者），<b style="color:#FF0000;">⊗</b> 表示流入纸面。周围同心圆为磁感线，方向符合右手螺旋定则。
+    </div>
+    <div class="control-group">
         <label>图例</label>
         <div class="legend-item"><div class="line-wire"></div>蓝色：通电导线</div>
         <div class="legend-item"><div class="line-b"></div>黑色：磁感线 (B)</div>
@@ -1741,6 +1748,8 @@ body { margin: 0; overflow: hidden; font-family: 'PingFang SC', sans-serif; back
 const OrbitControls = THREE.OrbitControls;
 
     let scene, camera, renderer, controls;
+    let sectionMode = false;
+    let sectionSprite = null;
     let mainGroup = new THREE.Group();
     let wireGroup = new THREE.Group();
     let fieldGroup = new THREE.Group();
@@ -1808,6 +1817,7 @@ const OrbitControls = THREE.OrbitControls;
         else if (type === 'solenoid') drawSolenoid(dir, count);
         
         updateVisibility();
+        if (sectionMode) addCurrentSymbol();
     }
 
     function drawPath(points, isArrow = true, arrowSize = 0.5) {
@@ -1968,6 +1978,66 @@ const OrbitControls = THREE.OrbitControls;
         controls.update();
         renderer.render(scene, camera);
     }
+
+    function removeCurrentSymbol() {
+        if (sectionSprite) {
+            mainGroup.remove(sectionSprite);
+            if (sectionSprite.material) {
+                if (sectionSprite.material.map) sectionSprite.material.map.dispose();
+                sectionSprite.material.dispose();
+            }
+            sectionSprite = null;
+        }
+    }
+
+    function addCurrentSymbol() {
+        removeCurrentSymbol();
+        if (document.getElementById('modelType').value !== 'straight') return;
+        const dir = parseInt(document.getElementById('currentDir').value);
+        const cvs = document.createElement('canvas');
+        cvs.width = 128; cvs.height = 128;
+        const cx = cvs.getContext('2d');
+        cx.strokeStyle = '#FF0000'; cx.fillStyle = '#FF0000'; cx.lineWidth = 7;
+        cx.beginPath(); cx.arc(64, 64, 42, 0, Math.PI*2); cx.stroke();
+        if (dir > 0) {
+            cx.beginPath(); cx.arc(64, 64, 11, 0, Math.PI*2); cx.fill();
+        } else {
+            cx.beginPath();
+            cx.moveTo(42,42); cx.lineTo(86,86);
+            cx.moveTo(86,42); cx.lineTo(42,86);
+            cx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(cvs);
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+        sprite.position.set(0, 0.2, 0);
+        sprite.scale.set(1.8, 1.8, 1);
+        sprite.renderOrder = 999;
+        mainGroup.add(sprite);
+        sectionSprite = sprite;
+    }
+
+    window.toggleSectionView = function() {
+        sectionMode = !sectionMode;
+        const btn = document.getElementById('viewBtn');
+        const tip = document.getElementById('sectionTip');
+        if (sectionMode) {
+            camera.position.set(0, 30, 0.01);
+            controls.target.set(0, 0, 0);
+            controls.enableRotate = false;
+            controls.update();
+            if (btn) btn.textContent = '\u21A9 \u8FD4\u56DE 3D \u89C6\u89D2';
+            if (tip) tip.style.display = 'block';
+            addCurrentSymbol();
+        } else {
+            removeCurrentSymbol();
+            camera.position.set(20, 15, 25);
+            controls.target.set(0, 0, 0);
+            controls.enableRotate = true;
+            controls.update();
+            if (btn) btn.textContent = '\u21D3 \u4E00\u952E\u770B\u622A\u9762\u56FE\uFF08\u4FEF\u89C6\uFF09';
+            if (tip) tip.style.display = 'none';
+        }
+    };
 
     window.togglePanel = function() {
         document.getElementById('ui-panel').classList.toggle('hidden');
