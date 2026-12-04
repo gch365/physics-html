@@ -200,7 +200,22 @@ const featured = [
   const loading=document.getElementById('loading');
   let currentK='featured';
   function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-  function showViewer(){ viewer.style.display='block'; back.style.display='block'; }
+  function fitViewer(){
+  // 手机/微信窄屏：实验页按桌面设计宽度渲染，iframe 整体等比缩放到屏宽，
+  // 避免固定宽度面板横向出屏；iframe 内部事件坐标不受 transform 影响。
+  var vw=window.innerWidth, vh=(window.visualViewport&&window.visualViewport.height)||window.innerHeight;
+  if(vw<900){
+    var dw=window.__viewerDW||1100, sc=vw/dw;
+    viewer.style.width=dw+'px';
+    viewer.style.height=Math.max(1,Math.round(vh/sc))+'px';
+    viewer.style.transformOrigin='0 0';
+    viewer.style.transform='scale('+sc+')';
+  }else{
+    viewer.style.width=''; viewer.style.height='';
+    viewer.style.transformOrigin=''; viewer.style.transform='';
+  }
+}
+function showViewer(){ viewer.style.display='block'; back.style.display='block'; fitViewer(); }
   function hideViewer(fromPop){ viewer.style.display='none'; back.style.display='none'; viewer.src='about:blank'; loading.classList.remove('show'); if(!fromPop) setHash('', true); }
   back.onclick=function(){ hideViewer(); };
   function expUrl(coll, exp){
@@ -225,9 +240,19 @@ const featured = [
     }catch(e){ return null; }
   }
   function loadExp(coll, exp, push){
+    window.__viewerDW=0;
     setHash(coll + '|' + exp, push);
     loading.classList.add('show');
-    viewer.onload=function(){ loading.classList.remove('show'); };
+    viewer.onload=function(){
+    loading.classList.remove('show'); fitViewer();
+    if(window.innerWidth<900){
+      try{
+        var dd=viewer.contentDocument;
+        var sw=Math.max(dd.documentElement.scrollWidth, dd.body?dd.body.scrollWidth:0);
+        if(sw>viewer.clientWidth+8){ window.__viewerDW=Math.min(1700,sw+16); fitViewer(); }
+      }catch(e){}
+    }
+  };
     viewer.onerror=function(){ loading.classList.remove('show'); };
     viewer.src = expUrl(coll, exp);
     showViewer();
@@ -369,7 +394,8 @@ const featured = [
   });
   searchEl.addEventListener('input', render);
   let rzT=0;
-  window.addEventListener('resize', ()=>{ clearTimeout(rzT); rzT=setTimeout(()=>{ if(document.querySelector('.thumb.live')) startLivePreviews(); },200); });
+  window.addEventListener('resize', ()=>{ fitViewer(); clearTimeout(rzT); rzT=setTimeout(()=>{ if(document.querySelector('.thumb.live')) startLivePreviews(); },200); });
+   if(window.visualViewport) window.visualViewport.addEventListener('resize', fitViewer);
   render();
   // 刷新或分享链接时自动恢复上次打开的演示
   (function(){
