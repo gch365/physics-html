@@ -1,5 +1,5 @@
 /* physics-html 离线缓存：本地优先 + 后台 304 校验，断网可打开 */
-var CACHE = 'ph-offline-v1';
+var CACHE = 'ph-offline-v2';
 var MAX_ITEMS = 240;
 
 self.addEventListener('install', function(e){ self.skipWaiting(); });
@@ -8,6 +8,9 @@ self.addEventListener('activate', function(e){
     var keys = await caches.keys();
     await Promise.all(keys.filter(function(k){ return k !== CACHE; }).map(function(k){ return caches.delete(k); }));
     await self.clients.claim();
+    // 缓存版本升级后，通知已打开的页面自动刷新一次（带会话标记防循环）
+    var cs = await self.clients.matchAll({type:'window'});
+    cs.forEach(function(c){ c.postMessage({phCacheUpdated:'upgrade'}); });
   })());
 });
 
