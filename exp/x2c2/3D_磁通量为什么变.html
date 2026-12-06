@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>磁通量 · 伪 3D 交互演示</title>
+<style>
+  :root{
+    --txt:#e9f1ff;
+    --dim:#8fa6c4;
+    --dim2:#61799a;
+    --orange:#ff9d3d;
+    --orange-2:#ffc178;
+    --cyan:#5cd6ff;
+    --glass:rgba(11,21,35,.68);
+    --edge:rgba(130,180,230,.16);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:#04080f;
+    color:var(--txt);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    overflow:hidden;
+    user-select:none;-webkit-user-select:none;
+  }
+  #stage{position:fixed;inset:0;overflow:hidden;}
+  #cv{display:block;width:100%;height:100%;cursor:grab;touch-action:none;}
+  #cv.dragging{cursor:grabbing;}
+
+  .topbar{
+    position:absolute;left:0;right:0;top:0;
+    display:flex;align-items:flex-start;justify-content:space-between;
+    padding:16px 20px;gap:12px;pointer-events:none;
+  }
+  .hud{
+    font:600 10.5px/1 ui-monospace,Consolas,monospace;
+    letter-spacing:.15em;color:#6d88a6;
+    border:1px solid var(--edge);border-radius:6px;
+    padding:7px 9px;background:rgba(9,18,30,.55);
+    white-space:nowrap;
+  }
+  .titles{flex:1;min-width:0;text-align:center;padding-top:2px;}
+  .titles h1{
+    margin:0;font-size:20px;font-weight:600;letter-spacing:.02em;
+    text-shadow:0 0 26px rgba(90,180,255,.3);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .titles p{
+    margin:7px 0 0;font-size:12px;color:var(--dim);letter-spacing:.05em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .badge{
+    font:600 11.5px/1 ui-monospace,Consolas,monospace;
+    color:var(--orange);border:1px solid rgba(255,157,61,.3);
+    background:rgba(255,140,40,.07);border-radius:6px;padding:7px 9px;
+    letter-spacing:.06em;white-space:nowrap;
+  }
+
+  .card{
+    position:absolute;right:20px;bottom:104px;width:268px;
+    background:var(--glass);border:1px solid var(--edge);border-radius:14px;
+    padding:13px 15px 11px;
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    box-shadow:0 20px 46px rgba(0,0,0,.5);
+  }
+  .cardHead{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:8px;
+  }
+  .cardHead i{
+    display:block;width:5px;height:5px;border-radius:50%;
+    background:var(--orange);box-shadow:0 0 9px var(--orange);
+  }
+  .cardHead span{
+    font:600 9.5px/1 ui-monospace,Consolas,monospace;
+    letter-spacing:.18em;color:#6d88a6;
+  }
+  .kv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:4.5px 0;}
+  .kv span{font-size:11.5px;color:var(--dim2);letter-spacing:.02em;}
+  .kv b{font:600 13.5px/1 ui-monospace,Consolas,monospace;color:var(--txt);font-variant-numeric:tabular-nums;}
+  .kv.flux{
+    margin-top:7px;padding-top:10px;border-top:1px solid rgba(255,255,255,.075);
+  }
+  .kv.flux span{color:#9bb0c9;}
+  .kv.flux b{font-size:19px;color:var(--orange);letter-spacing:.01em;}
+  .bar{
+    position:relative;height:5px;margin-top:10px;border-radius:3px;
+    background:rgba(255,255,255,.065);overflow:hidden;
+  }
+  .bar i{
+    position:absolute;top:0;bottom:0;left:50%;width:0;border-radius:3px;
+    background:linear-gradient(90deg,#ff7a1a,#ffc178);
+  }
+  .bar::after{
+    content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;
+    background:rgba(255,255,255,.25);transform:translateX(-.5px);
+  }
+
+  .chart{
+    position:absolute;right:20px;top:76px;width:176px;
+    background:var(--glass);border:1px solid var(--edge);border-radius:13px;
+    padding:9px 10px 7px;
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    box-shadow:0 20px 46px rgba(0,0,0,.5);
+  }
+  .chartTitle{
+    font:600 9.5px/1 ui-monospace,Consolas,monospace;
+    letter-spacing:.14em;color:#6d88a6;margin-bottom:4px;
+  }
+  .chartBox{height:92px;position:relative;}
+  #mini{display:block;width:100%;height:100%;}
+
+  .hint{
+    position:absolute;left:50%;bottom:76px;transform:translateX(-50%);
+    font-size:12px;color:#7f96b3;letter-spacing:.08em;
+    pointer-events:none;transition:opacity .5s;white-space:nowrap;
+    display:flex;align-items:center;gap:6px;
+  }
+  .hint.hide{opacity:0;}
+  .hint em{
+    font-style:normal;color:var(--orange);animation:bob 1.6s ease-in-out infinite;
+    display:inline-block;
+  }
+  @keyframes bob{0%,100%{transform:translateX(-3px)}50%{transform:translateX(3px)}}
+
+  .subbar{
+    position:absolute;left:50%;bottom:18px;transform:translateX(-50%);
+    display:flex;align-items:center;gap:14px;
+    padding:9px 14px;border-radius:12px;
+    background:var(--glass);border:1px solid var(--edge);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    box-shadow:0 16px 38px rgba(0,0,0,.5);
+    max-width:calc(100% - 24px);
+  }
+  .ctrl{display:flex;align-items:center;gap:8px;}
+  .ctrl label{
+    font:600 10px/1 ui-monospace,Consolas,monospace;
+    letter-spacing:.12em;color:#7f96b3;
+  }
+  .ctrl .val{
+    font:600 11.5px/1 ui-monospace,Consolas,monospace;
+    color:var(--cyan);min-width:46px;font-variant-numeric:tabular-nums;
+  }
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;
+    width:92px;height:4px;border-radius:2px;outline:none;
+    background:linear-gradient(90deg,#24405c,#5cd6ff);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:13px;height:13px;border-radius:50%;
+    background:#eaf6ff;border:2px solid #5cd6ff;
+    box-shadow:0 0 10px rgba(92,214,255,.7);cursor:pointer;
+  }
+  .sep{width:1px;height:20px;background:rgba(255,255,255,.09);}
+  .presets{display:flex;gap:6px;}
+  .presets.axes button.on{
+    color:#08131f;background:var(--cyan);border-color:var(--cyan);
+    box-shadow:0 0 16px rgba(92,214,255,.35);
+  }
+  .presets button{
+    font:600 11px/1 ui-monospace,Consolas,monospace;
+    color:#8ba0bd;background:rgba(255,255,255,.035);
+    border:1px solid var(--edge);border-radius:7px;
+    padding:7px 9px;cursor:pointer;transition:.18s;
+  }
+  .presets button:hover{color:#fff;border-color:rgba(255,157,61,.5);background:rgba(255,157,61,.12);}
+  .presets button.on{
+    color:#0a1220;background:var(--orange);border-color:var(--orange);
+    box-shadow:0 0 16px rgba(255,157,61,.4);
+  }
+
+  @media (max-width:860px) and (min-aspect-ratio: 4/5){
+    .card{left:auto;right:12px;}
+  }
+  @media (max-width:860px){
+    .card{left:12px;right:auto;bottom:92px;width:224px;padding:10px 12px 9px;border-radius:12px;}
+    .cardHead{margin-bottom:5px;}
+    .kv{padding:3px 0;}
+    .kv span{font-size:10px;}
+    .kv b{font-size:11.5px;}
+    .kv.flux b{font-size:16px;}
+    .chart{display:none;}
+    .titles h1{font-size:15px;}
+    .titles p{display:none;}
+    .badge,.hud{display:none;}
+    .subbar{gap:8px;padding:7px 10px;bottom:12px;}
+    input[type=range]{width:64px;}
+    .presets button{padding:6px 5px;font-size:10px;white-space:nowrap;}
+    .presets.angles button:nth-child(2),.presets.angles button:nth-child(4){display:none;}
+    .axisLbl{display:none;}
+    .subbar{gap:10px;}
+    input[type=range]{width:56px;}
+    .ctrl .val{min-width:40px;font-size:10.5px;}
+    .hint{bottom:72px;font-size:11px;}
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+
+  <div class="topbar">
+    <div class="hud">EP30 · 磁通量</div>
+    <div class="titles">
+      <h1>线框没变，磁通量怎么变了？</h1>
+      <p id="subT">磁场竖直向上 · 绕最右侧边翻转 · 投影落在地面（⊥ B）</p>
+    </div>
+    <div class="badge">Φ = B·S·cosθ</div>
+  </div>
+
+  <div class="card">
+    <div class="cardHead"><span>实时读数</span><i></i></div>
+    <div class="kv"><span>法线与 B 夹角 θ</span><b id="oTheta">0°</b></div>
+    <div class="kv"><span>cos θ</span><b id="oCos">1.000</b></div>
+    <div class="kv"><span>投影面积 S⊥ = S·|cosθ|</span><b id="oArea">0.450 m²</b></div>
+    <div class="kv flux"><span>磁通量 Φ (Wb)</span><b id="oFlux">+0.900 Wb</b></div>
+    <div class="bar"><i id="fluxBar"></i></div>
+  </div>
+
+  <div class="chart">
+    <div class="chartTitle">Φ — θ 曲线</div>
+    <div class="chartBox"><canvas id="mini"></canvas></div>
+  </div>
+
+  <div class="hint" id="hint"><em>←</em> 左右拖动翻转线框 <em>→</em></div>
+
+  <div class="subbar">
+    <div class="ctrl">
+      <label>B</label>
+      <input type="range" id="bRange" min="0.5" max="3" step="0.1" value="2">
+      <span class="val" id="bVal">2.0 T</span>
+    </div>
+    <div class="sep"></div>
+    <div class="presets angles">
+      <button data-th="0" class="on">0°</button>
+      <button data-th="60">60°</button>
+      <button data-th="90">90°</button>
+      <button data-th="120">120°</button>
+      <button data-th="180">180°</button>
+    </div>
+    <div class="sep"></div>
+    <div class="ctrl">
+      <label class="axisLbl">转轴</label>
+      <div class="presets axes">
+        <button data-ax="right" class="on">右边</button>
+        <button data-ax="front">前边</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var mini = document.getElementById('mini');
+  var mctx = mini.getContext('2d');
+  var stage = document.getElementById('stage');
+  var hint = document.getElementById('hint');
+
+  var oTheta = document.getElementById('oTheta');
+  var oCos = document.getElementById('oCos');
+  var oArea = document.getElementById('oArea');
+  var oFlux = document.getElementById('oFlux');
+  var fluxBar = document.getElementById('fluxBar');
+  var bRange = document.getElementById('bRange');
+  var bVal = document.getElementById('bVal');
+  var subT = document.getElementById('subT');
+
+  /* ---------- 物理与几何参数 ---------- */
+  var WA = 0.75;        // 线框沿 x 的边长 (m)
+  var HB = 0.60;        // 线框沿 z 的边长 (m)
+  var S0 = WA * HB;     // 面积 0.450 m² = 原来 0.300 的 1.5 倍
+  var CX0 = 0.0;        // 线框中心 x
+  var CZ0 = 0.0;        // 线框中心 z
+  var CY0 = 0.38;       // 线框中心离投影面高度（原 0.76 的一半）
+
+  /* 转轴：'right' = 最右侧边（默认，沿 z），'front' = 最前面的边（沿 x） */
+  var AXM = 'right';
+  var XH = 0.25;              // right 模式的铰链 x
+  var ZH = CZ0 - HB / 2;      // front 模式的铰链 z（屏幕最靠前的边）
+
+  /* 投影面 = 地面 y = 0，范围 */
+  var GX0 = -1.10, GX1 = 1.10;
+  var GZ0 = -0.80, GZ1 = 0.80;
+  var GRID = 0.30;
+
+  /* ---------- 相机 ---------- */
+  /* 正交相机：方位角 A（绕竖直轴）+ 俯角 E。
+     x、z 两轴同时斜向 → 水平面画成对称菱形，视觉上才「平」；
+     只斜一个轴会变成剪切过的扁平行四边形，看着像斜放的板。 */
+  var CA = 0.7071, SA = 0.7071, CE = 0.9397, SE = 0.3420;
+  var W = 0, H = 0, sc = 300, ox = 0, oy = 0, MW = 120, MH = 80;
+  var flow = 0;
+
+  var st = {
+    theta: 0,
+    cur: 0,
+    B: 2.0,
+    dragging: false,
+    px0: 0,
+    th0: 0
+  };
+
+  function setCam(aDeg, eDeg) {
+    var a = aDeg * Math.PI / 180, e = eDeg * Math.PI / 180;
+    CA = Math.cos(a); SA = Math.sin(a);
+    CE = Math.cos(e); SE = Math.sin(e);
+  }
+
+  /* ---------- 投影 ---------- */
+  /* 归一化投影：sc=1、原点在 (0,0) 时的屏幕坐标。
+     +x 向右下、+z 向右上，构成等轴测的对称菱形。 */
+  function proj(x, y, z) {
+    return [x * CA + z * SA, x * SE * SA - y * CE - z * SE * CA];
+  }
+
+  function PX(x, y, z) {
+    var p = proj(x, y, z);
+    return [ox + p[0] * sc, oy + p[1] * sc];
+  }
+
+  /* ---------- 布局 ---------- */
+  function resize() {
+    var r = stage.getBoundingClientRect();
+    W = Math.max(300, Math.round(r.width));
+    H = Math.max(300, Math.round(r.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var small = W < 860;
+    if (small) {
+      setCam(45, 24);
+      GX0 = -0.86; GX1 = 0.86; GZ0 = -0.58; GZ1 = 0.58;
+      rebuildField(0.66, 0.44, 0.22);
+    } else {
+      setCam(45, 20);
+      GX0 = -1.06; GX1 = 1.06; GZ0 = -0.72; GZ1 = 0.72;
+      rebuildField(0.90, 0.66, 0.15);
+    }
+
+    /* 场景包围盒（归一化坐标），自适应缩放与居中 */
+    var bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
+    function acc(p) {
+      if (p[0] < bx0) bx0 = p[0];
+      if (p[0] > bx1) bx1 = p[0];
+      if (p[1] < by0) by0 = p[1];
+      if (p[1] > by1) by1 = p[1];
+    }
+    acc(proj(GX0, 0, GZ0)); acc(proj(GX1, 0, GZ0));
+    acc(proj(GX1, 0, GZ1)); acc(proj(GX0, 0, GZ1));
+
+    var i, j;
+    for (i = 0; i < FXL.length; i++) {
+      for (j = 0; j < FZL.length; j++) {
+        acc(proj(FXL[i], topOf(FXL[i], FZL[j]), FZL[j]));
+      }
+    }
+
+    /* 两种转轴模式下线框扫过的范围取并集，切换时缩放保持稳定 */
+    var hA2 = WA / 2, hB2 = HB / 2;
+    acc(proj(XH, CY0, CZ0 - hB2));
+    acc(proj(XH, CY0, CZ0 + hB2));
+    acc(proj(XH - WA, CY0 + WA, CZ0 - hB2));
+    acc(proj(XH - WA, CY0 + WA, CZ0 + hB2));
+    acc(proj(XH + WA, CY0, CZ0 - hB2));
+    acc(proj(XH + WA, CY0, CZ0 + hB2));
+    acc(proj(CX0 - hA2, CY0, ZH));
+    acc(proj(CX0 + hA2, CY0, ZH));
+    acc(proj(CX0 - hA2, CY0 + HB, ZH + HB));
+    acc(proj(CX0 + hA2, CY0 + HB, ZH + HB));
+    acc(proj(CX0 - hA2, CY0 + HB, ZH - HB));
+    acc(proj(CX0 + hA2, CY0 + HB, ZH - HB));
+
+    var bw = bx1 - bx0, bh = by1 - by0;
+    var aL = W < 860 ? 18 : 26;
+    var aR = W < 860 ? 18 : Math.min(300, W * 0.21);
+    var aT = W < 860 ? 74 : 84;
+    var aB = W < 860 ? Math.min(206, H * 0.245) : 104;
+    var aw = Math.max(120, W - aL - aR);
+    var ah = Math.max(120, H - aT - aB);
+
+    sc = Math.min(aw / bw, ah / bh);
+    ox = aL + (aw - bw * sc) / 2 - bx0 * sc;
+    oy = aT + (ah - bh * sc) / 2 - by0 * sc;
+
+    var box = mini.parentElement;
+    MW = Math.max(80, Math.round(box.clientWidth));
+    MH = Math.max(60, Math.round(box.clientHeight));
+    mini.width = Math.round(MW * dpr);
+    mini.height = Math.round(MH * dpr);
+    mini.style.width = MW + 'px';
+    mini.style.height = MH + 'px';
+    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  /* ---------- 绘图小工具 ---------- */
+  function line(a, b) {
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+  }
+
+  function arrowHead(x, y, ang, size) {
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(ang) * size * 1.9, y + Math.sin(ang) * size * 1.9);
+    ctx.lineTo(x + Math.cos(ang + 2.45) * size, y + Math.sin(ang + 2.45) * size);
+    ctx.lineTo(x + Math.cos(ang - 2.45) * size, y + Math.sin(ang - 2.45) * size);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function label(txt, x, y, color, size, align, weight) {
+    ctx.font = (weight || 500) + ' ' + (size || 13) + 'px "PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.fillText(txt, x, y);
+  }
+
+  function monoLabel(txt, x, y, color, size, align) {
+    ctx.save();
+    ctx.font = '600 ' + (size || 12) + 'px ui-monospace,Consolas,monospace';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(4,10,17,.92)';
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = color;
+    ctx.fillText(txt, x, y);
+    ctx.restore();
+  }
+
+  /* ---------- 背景 ---------- */
+  function drawBackdrop() {
+    var g = ctx.createRadialGradient(W * 0.46, H * 0.42, 0, W * 0.5, H * 0.55, Math.max(W, H) * 0.95);
+    g.addColorStop(0, '#13273f');
+    g.addColorStop(0.42, '#0a1728');
+    g.addColorStop(1, '#04080f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  /* ---------- 地面 = 投影面 ---------- */
+  function drawFloor() {
+    var c = [
+      PX(GX0, 0, GZ0), PX(GX1, 0, GZ0), PX(GX1, 0, GZ1), PX(GX0, 0, GZ1)
+    ];
+
+    /* 面底色 */
+    ctx.beginPath();
+    ctx.moveTo(c[0][0], c[0][1]);
+    ctx.lineTo(c[1][0], c[1][1]);
+    ctx.lineTo(c[2][0], c[2][1]);
+    ctx.lineTo(c[3][0], c[3][1]);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(46,116,182,.095)';
+    ctx.fill();
+
+    /* 网格 */
+    var i, x, z, a, b;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(70,124,178,.30)';
+    ctx.beginPath();
+    for (i = 0; i <= 6; i++) {
+      z = GZ0 + (GZ1 - GZ0) * i / 6;
+      a = PX(GX0, 0, z); b = PX(GX1, 0, z);
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+    }
+    for (i = 0; i <= 10; i++) {
+      x = GX0 + (GX1 - GX0) * i / 10;
+      a = PX(x, 0, GZ0); b = PX(x, 0, GZ1);
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+    }
+    ctx.stroke();
+
+    /* 外框 */
+    ctx.beginPath();
+    ctx.moveTo(c[0][0], c[0][1]);
+    ctx.lineTo(c[1][0], c[1][1]);
+    ctx.lineTo(c[2][0], c[2][1]);
+    ctx.lineTo(c[3][0], c[3][1]);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(98,178,238,.42)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    /* 标注 */
+    if (W >= 860) {
+      var tg = PX(GX0 + 0.13, 0, GZ0 + 0.17);
+      monoLabel('投影面  ⊥ B', tg[0], tg[1], 'rgba(132,198,244,.85)', 11, 'left');
+    }
+  }
+
+  /* ---------- 线框几何 ---------- */
+  function frameGeo() {
+    var th = st.cur * Math.PI / 180;
+    var c = Math.cos(th), s = Math.sin(th);
+    var hA = WA / 2, hB = HB / 2;
+    var corners, ctr, n, rx0, rx1, rz0, rz1, hinge;
+
+    if (AXM === 'front') {
+      /* 最前面的边（z = ZH，沿 x）为轴，后侧向上翻起 */
+      var zf = ZH + HB * c;
+      var yf = CY0 + HB * s;
+      corners = [
+        [CX0 - hA, CY0, ZH],
+        [CX0 + hA, CY0, ZH],
+        [CX0 + hA, yf, zf],
+        [CX0 - hA, yf, zf]
+      ];
+      ctr = [CX0, CY0 + hB * s, ZH + hB * c];
+      n = [0, c, -s];
+      rx0 = CX0 - hA; rx1 = CX0 + hA;
+      rz0 = Math.min(ZH, zf); rz1 = Math.max(ZH, zf);
+      hinge = [[CX0 - hA - 0.10, CY0, ZH], [CX0 + hA + 0.10, CY0, ZH]];
+    } else {
+      /* 最右侧边（x = XH，沿 z）为轴，左侧向上翻起 */
+      var xf = XH - WA * c;
+      var yf2 = CY0 + WA * s;
+      corners = [
+        [XH, CY0, CZ0 - hB],
+        [xf, yf2, CZ0 - hB],
+        [xf, yf2, CZ0 + hB],
+        [XH, CY0, CZ0 + hB]
+      ];
+      ctr = [XH - hA * c, CY0 + hA * s, CZ0];
+      n = [s, c, 0];
+      rx0 = Math.min(XH, xf); rx1 = Math.max(XH, xf);
+      rz0 = CZ0 - hB; rz1 = CZ0 + hB;
+      hinge = [[XH, CY0, CZ0 - hB - 0.10], [XH, CY0, CZ0 + hB + 0.10]];
+    }
+
+    return {
+      th: th, c: c, s: s,
+      corners: corners, ctr: ctr, n: n,
+      rx0: rx0, rx1: rx1, rz0: rz0, rz1: rz1,
+      hinge: hinge
+    };
+  }
+
+  /* ---------- 磁感线（竖直向上） ---------- */
+  var FS = 0.15;                        // 磁感线网格间距
+  var FXL = [], FZL = [];
+
+  function rebuildField(xm, zm, fs) {
+    FS = fs || 0.15;
+    FXL = []; FZL = [];
+    var i, nx = Math.round(xm / FS), nz = Math.round(zm / FS);
+    for (i = -nx; i <= nx; i++) FXL.push(i * FS);
+    for (i = -nz; i <= nz; i++) FZL.push(i * FS);
+  }
+
+  function jit(a, b) {
+    var s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+    return s - Math.floor(s) - 0.5;
+  }
+
+  function topOf(x, z) {
+    return 0.82 + 0.22 * (jit(x * 19 + 2.3, z * 31 + 5.1) + 0.5);
+  }
+
+  function fieldSplit(g) {
+    var lit = [], dark = [];
+    var i, j, x, z;
+    var w = Math.min(g.rx1 - g.rx0, g.rz1 - g.rz0);
+    if (w < 0.035) {
+      for (i = 0; i < FXL.length; i++) {
+        for (j = 0; j < FZL.length; j++) dark.push([FXL[i], FZL[j]]);
+      }
+      return { dark: dark, lit: lit };
+    }
+
+    for (i = 0; i < FXL.length; i++) {
+      x = FXL[i];
+      var inX = x > g.rx0 - 1e-6 && x < g.rx1 + 1e-6;
+      for (j = 0; j < FZL.length; j++) {
+        z = FZL[j];
+        if (inX && z > g.rz0 - 1e-6 && z < g.rz1 + 1e-6) lit.push([x, z]);
+        else dark.push([x, z]);
+      }
+    }
+    return { dark: dark, lit: lit };
+  }
+
+  function drawFieldDark(g) {
+    var sp = fieldSplit(g);
+    var dark = sp.dark;
+    var i, j, x, z, p, q, t, ang;
+
+    var gb = PX(0, 0, 0), gt = PX(0, 1.35, 0);
+    var grd = ctx.createLinearGradient(gb[0], gb[1], gt[0], gt[1]);
+    grd.addColorStop(0, 'rgba(70,140,192,.04)');
+    grd.addColorStop(0.15, 'rgba(78,150,202,.34)');
+    grd.addColorStop(0.55, 'rgba(68,134,184,.22)');
+    grd.addColorStop(0.80, 'rgba(64,130,180,.20)');
+    grd.addColorStop(1, 'rgba(64,126,176,.17)');
+
+    ctx.save();
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = grd;
+    ctx.beginPath();
+    for (i = 0; i < dark.length; i++) {
+      x = dark[i][0]; z = dark[i][1];
+      p = PX(x, 0, z);
+      q = PX(x, topOf(x, z), z);
+      ctx.moveTo(p[0], p[1]);
+      ctx.lineTo(q[0], q[1]);
+    }
+    ctx.stroke();
+
+    /* 顶端箭头（抽样，避免过密） */
+    ctx.fillStyle = 'rgba(116,184,230,.26)';
+    var skip = W < 860 ? 5 : 4;
+    for (i = 0; i < dark.length; i++) {
+      if (i % skip !== 0) continue;
+      x = dark[i][0]; z = dark[i][1];
+      t = topOf(x, z);
+      p = PX(x, t, z);
+      q = PX(x, t + 0.08, z);
+      ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+      arrowHead(p[0], p[1], ang, 2.4);
+    }
+    ctx.restore();
+  }
+
+  function drawFieldLit(g) {
+    var sp = fieldSplit(g);
+    var lit = sp.lit;
+    if (!lit.length) return;
+
+    var i, x, z, p, q, t, ang;
+    var gb = PX(0, 0, 0), gt = PX(0, 1.05, 0);
+    var grd = ctx.createLinearGradient(gb[0], gb[1], gt[0], gt[1]);
+    grd.addColorStop(0, 'rgba(150,224,255,.12)');
+    grd.addColorStop(0.24, 'rgba(196,246,255,.95)');
+    grd.addColorStop(0.72, 'rgba(150,226,255,.45)');
+    grd.addColorStop(1, 'rgba(140,216,250,0)');
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(92,214,255,.85)';
+    ctx.shadowBlur = 9;
+    ctx.strokeStyle = grd;
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    for (i = 0; i < lit.length; i++) {
+      x = lit[i][0]; z = lit[i][1];
+      p = PX(x, 0, z);
+      q = PX(x, topOf(x, z), z);
+      ctx.moveTo(p[0], p[1]);
+      ctx.lineTo(q[0], q[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    /* 向上流动的光带 */
+    ctx.save();
+    ctx.setLineDash([7, 15]);
+    ctx.lineDashOffset = -flow;
+    ctx.strokeStyle = 'rgba(246,253,255,.78)';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    for (i = 0; i < lit.length; i++) {
+      x = lit[i][0]; z = lit[i][1];
+      p = PX(x, 0.02, z);
+      q = PX(x, Math.min(topOf(x, z), CY0 + 0.62), z);
+      ctx.moveTo(p[0], p[1]);
+      ctx.lineTo(q[0], q[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    /* 顶端箭头 */
+    ctx.fillStyle = 'rgba(206,246,255,.85)';
+    for (i = 0; i < lit.length; i++) {
+      x = lit[i][0]; z = lit[i][1];
+      t = topOf(x, z);
+      p = PX(x, t, z);
+      q = PX(x, t + 0.08, z);
+      ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+      arrowHead(p[0], p[1], ang, 3.6);
+    }
+  }
+
+  /* ---------- 投影面积 ---------- */
+  function drawProjection(g) {
+    var absC = Math.abs(g.c);
+    var pr = g.corners.map(function (p) { return PX(p[0], 0, p[2]); });
+    var i;
+
+    /* 角点竖直投影虚线 */
+    ctx.save();
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = 'rgba(255,178,112,.78)';
+    ctx.lineWidth = 1.45;
+    for (i = 0; i < 4; i++) {
+      var a = PX(g.corners[i][0], g.corners[i][1], g.corners[i][2]);
+      line(a, pr[i]);
+    }
+    ctx.restore();
+
+    /* 投影矩形填充 */
+    ctx.beginPath();
+    ctx.moveTo(pr[0][0], pr[0][1]);
+    for (i = 1; i < 4; i++) ctx.lineTo(pr[i][0], pr[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(74,186,255,' + (0.16 + 0.20 * absC) + ')';
+    ctx.fill();
+
+    /* 内部网格 */
+    var zA = g.rz0, zB = g.rz1;
+    var xA = g.rx0, xB = g.rx1;
+    if (xB - xA > 0.02 && zB - zA > 0.02) {
+      ctx.save();
+      ctx.clip();
+      ctx.beginPath();
+      var k, p, q;
+      for (k = 1; k < 6; k++) {
+        var xx = xA + (xB - xA) * k / 6;
+        p = PX(xx, 0, zA); q = PX(xx, 0, zB);
+        ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
+      }
+      for (k = 1; k < 5; k++) {
+        var zz = zA + (zB - zA) * k / 5;
+        p = PX(xA, 0, zz); q = PX(xB, 0, zz);
+        ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
+      }
+      ctx.strokeStyle = 'rgba(184,236,255,.26)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* 描边 */
+    var thin = absC < 0.03;
+    ctx.beginPath();
+    ctx.moveTo(pr[0][0], pr[0][1]);
+    for (i = 1; i < 4; i++) ctx.lineTo(pr[i][0], pr[i][1]);
+    ctx.closePath();
+    ctx.save();
+    if (thin) {
+      ctx.shadowColor = 'rgba(255,255,255,.6)';
+      ctx.shadowBlur = 8;
+    }
+    ctx.strokeStyle = thin ? 'rgba(255,255,255,.98)' : 'rgba(140,222,255,.98)';
+    ctx.lineWidth = thin ? 2.6 : 1.9;
+    ctx.stroke();
+    ctx.restore();
+
+    /* 角点 */
+    ctx.fillStyle = 'rgba(200,244,255,.95)';
+    for (i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(pr[i][0], pr[i][1], 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* 面积标注：投影矩形靠观众一侧 */
+    var mp = PX((g.rx0 + g.rx1) / 2, 0, CZ0 - HB / 2 - 0.32);
+    monoLabel('S⊥ = ' + (S0 * absC).toFixed(3) + ' m²', mp[0], mp[1], 'rgba(158,222,255,.95)', 12, 'center');
+  }
+
+  /* ---------- 线框描边（最高层，保证始终清晰） ---------- */
+  function drawFrameEdge(pts) {
+    var i;
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,150,50,.85)';
+    ctx.shadowBlur = st.dragging ? 20 : 12;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.0;
+    ctx.strokeStyle = '#ffb25c';
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#ffe0b8';
+    for (i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(pts[i][0], pts[i][1], 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  /* ---------- 线框 ---------- */
+  function drawFrame(g) {
+    var pts = g.corners.map(function (p) { return PX(p[0], p[1], p[2]); });
+    var absC = Math.abs(g.c);
+    var i;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,150,50,.9)';
+    ctx.shadowBlur = st.dragging ? 26 : 15;
+
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,152,60,' + (0.085 + 0.05 * absC) + ')';
+    ctx.fill();
+
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.1;
+    ctx.strokeStyle = '#ffb25c';
+    ctx.stroke();
+    ctx.restore();
+    drawFrameEdge(pts);
+
+    /* 顶点 */
+    ctx.fillStyle = '#ffd6a2';
+    for (i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(pts[i][0], pts[i][1], 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  /* ---------- 法线 / 夹角 ---------- */
+  function drawAxis(g) {
+    var ctr = PX(g.ctr[0], g.ctr[1], g.ctr[2]);
+
+    /* 转轴（当前铰链边） */
+    var h0 = PX(g.hinge[0][0], g.hinge[0][1], g.hinge[0][2]);
+    var h1 = PX(g.hinge[1][0], g.hinge[1][1], g.hinge[1][2]);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,176,110,.48)';
+    ctx.lineWidth = 2.2;
+    line(h0, h1);
+    ctx.fillStyle = 'rgba(255,206,156,.85)';
+    ctx.beginPath(); ctx.arc(h0[0], h0[1], 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(h1[0], h1[1], 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    /* 标签挂在铰链靠外的那个端点上，避开中点处的角度标注 */
+    var hp = Math.abs(h0[0] - ctr[0]) >= Math.abs(h1[0] - ctr[0]) ? h0 : h1;
+    var dir = hp[0] >= ctr[0] ? 1 : -1;
+    var lx2 = hp[0] + dir * 20, ly2 = hp[1] + 17;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,196,140,.5)';
+    ctx.lineWidth = 1;
+    line(hp, [lx2 - dir * 6, ly2 - 7]);
+    ctx.restore();
+    monoLabel('转轴', lx2, ly2, 'rgba(255,200,150,.92)', 11, dir > 0 ? 'left' : 'right');
+
+    /* B 方向参考臂（竖直向上）；n 与 B 几乎同向时不画，免得完全重叠 */
+    var aligned = Math.abs(g.n[1]) > 0.995;
+    var bEnd = PX(g.ctr[0], g.ctr[1] + 0.36, g.ctr[2]);
+    var aB = Math.atan2(bEnd[1] - ctr[1], bEnd[0] - ctr[0]);
+    if (!aligned) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(150,224,255,.72)';
+      ctx.lineWidth = 1.6;
+      line(ctr, bEnd);
+      ctx.fillStyle = 'rgba(178,238,255,.92)';
+      arrowHead(bEnd[0], bEnd[1], aB, 3.4);
+      ctx.restore();
+      monoLabel('B', bEnd[0] - 14, bEnd[1] - 2, 'rgba(212,244,255,.98)', 12, 'right');
+    }
+
+    /* 法线 n */
+    var L = 0.56;
+    var ny = g.ctr[1] + L * g.n[1];
+    if (ny < 0.06) L = Math.max(0.18, (g.ctr[1] - 0.06) / Math.max(-g.n[1], 0.001));
+    var nEnd = PX(g.ctr[0] + L * g.n[0], g.ctr[1] + L * g.n[1], g.ctr[2] + L * g.n[2]);
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,157,61,.7)';
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = '#ffb264';
+    ctx.lineWidth = 2;
+    line(ctr, nEnd);
+    var aN = Math.atan2(nEnd[1] - ctr[1], nEnd[0] - ctr[0]);
+    ctx.fillStyle = '#ffc07a';
+    arrowHead(nEnd[0], nEnd[1], aN, 4.6);
+    ctx.restore();
+    var nTxt = aligned ? (g.n[1] > 0 ? 'n 平行 B' : 'n 反向 B') : 'n';
+    /* 箭头朝下时（θ≈180）标签要放到箭头上方，否则会压在投影面上 */
+    var lx = nEnd[0] + Math.cos(aN) * 16, ly = nEnd[1] + Math.sin(aN) * 16 - 3;
+    if (Math.sin(aN) > 0.55) {
+      lx = nEnd[0] + 8;
+      ly = nEnd[1] - 15;
+    }
+    monoLabel(nTxt, lx, ly, 'rgba(255,196,130,.95)', 12, Math.sin(aN) > 0.55 ? 'left' : 'center');
+
+    /* 夹角弧 */
+    var d = aN - aB;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+
+    var r = 46;
+    if (Math.abs(d) > 0.05) {
+      ctx.beginPath();
+      ctx.arc(ctr[0], ctr[1], r, aB, aB + d, d < 0);
+      ctx.strokeStyle = 'rgba(255,190,120,.6)';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
+
+    /* 角度数值交给读数卡片，画布上只留弧线，避免与 B / n 标签互相拥挤 */
+  }
+
+  /* ---------- 读数 ---------- */
+  function updateHUD(g) {
+    var c = g.c;
+    var flux = st.B * S0 * c;
+    var area = S0 * Math.abs(c);
+
+    oTheta.textContent = Math.round(st.cur) + '°';
+
+    var cs = c.toFixed(3);
+    if (cs === '-0.000') cs = '0.000';
+    oCos.textContent = cs;
+
+    oArea.textContent = area.toFixed(3) + ' m²';
+
+    var fs = Math.abs(flux) < 5e-4 ? '0.000' : flux.toFixed(3);
+    oFlux.textContent = (flux >= 0 ? '+' : '') + fs;
+    oFlux.style.color = flux >= 0.0005 ? '#ff9d3d' : (flux <= -0.0005 ? '#4fe0cb' : '#9fb3cb');
+
+    var pct = Math.abs(c) * 50;
+    fluxBar.style.width = pct + '%';
+    fluxBar.style.left = (c >= 0 ? 50 : 50 - pct) + '%';
+    fluxBar.style.background = c >= 0
+      ? 'linear-gradient(90deg,#ff7a1a,#ffc178)'
+      : 'linear-gradient(90deg,#2ee6c8,#5cd6ff)';
+  }
+
+  /* ---------- 小图：Φ-θ 曲线 ---------- */
+  function drawMini() {
+    var w = MW, h = MH;
+    mctx.clearRect(0, 0, w, h);
+
+    var padL = 4, padR = 4, padT = 8, padB = 13;
+    var x0 = padL, x1 = w - padR;
+    var yMid = padT + (h - padT - padB) / 2;
+    var maxAmp = (h - padT - padB) / 2 - 2;
+    var amp = maxAmp * 0.9;
+
+    mctx.beginPath();
+    mctx.moveTo(x0, yMid);
+    mctx.lineTo(x1, yMid);
+    mctx.strokeStyle = 'rgba(255,255,255,.13)';
+    mctx.lineWidth = 1;
+    mctx.setLineDash([3, 3]);
+    mctx.stroke();
+    mctx.setLineDash([]);
+
+    var i, t, deg, cc, X, Y;
+    mctx.beginPath();
+    for (i = 0; i <= 96; i++) {
+      t = i / 96;
+      deg = t * 180;
+      cc = Math.cos(deg * Math.PI / 180);
+      X = x0 + t * (x1 - x0);
+      Y = yMid - cc * amp;
+      if (i === 0) mctx.moveTo(X, Y); else mctx.lineTo(X, Y);
+    }
+    mctx.strokeStyle = 'rgba(255,157,61,.9)';
+    mctx.lineWidth = 1.7;
+    mctx.shadowColor = 'rgba(255,157,61,.55)';
+    mctx.shadowBlur = 7;
+    mctx.stroke();
+    mctx.shadowBlur = 0;
+
+    t = st.cur / 180;
+    cc = Math.cos(st.cur * Math.PI / 180);
+    X = x0 + t * (x1 - x0);
+    Y = yMid - cc * amp;
+
+    mctx.beginPath();
+    mctx.moveTo(X, yMid);
+    mctx.lineTo(X, Y);
+    mctx.strokeStyle = 'rgba(255,255,255,.35)';
+    mctx.lineWidth = 1;
+    mctx.setLineDash([2, 3]);
+    mctx.stroke();
+    mctx.setLineDash([]);
+
+    mctx.beginPath();
+    mctx.arc(X, Y, 6.4, 0, Math.PI * 2);
+    mctx.strokeStyle = 'rgba(255,190,120,.45)';
+    mctx.lineWidth = 1.2;
+    mctx.stroke();
+
+    mctx.beginPath();
+    mctx.arc(X, Y, 3.2, 0, Math.PI * 2);
+    mctx.fillStyle = '#fff';
+    mctx.fill();
+
+    mctx.font = '600 9px ui-monospace,Consolas,monospace';
+    mctx.fillStyle = 'rgba(140,166,196,.75)';
+    mctx.textAlign = 'left';
+    mctx.textBaseline = 'alphabetic';
+    mctx.fillText('0°', x0, h - 2);
+    mctx.textAlign = 'right';
+    mctx.fillText('180°', x1, h - 2);
+  }
+
+  /* ---------- 主渲染 ---------- */
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    drawBackdrop();
+
+    var g = frameGeo();
+    drawFloor();
+    drawProjection(g);
+    drawFieldDark(g);
+    drawFrame(g);
+    drawFieldLit(g);
+    drawFrameEdge(g.corners.map(function (p) { return PX(p[0], p[1], p[2]); }));
+    drawAxis(g);
+
+    updateHUD(g);
+    drawMini();
+  }
+
+  /* ---------- 循环 ---------- */
+  function loop() {
+    /* 兜底：任何来源把角度写成非数字，都退回 0°，避免整屏几何变 NaN 而白屏 */
+    if (!isFinite(st.theta)) st.theta = 0;
+    if (!isFinite(st.cur)) st.cur = st.theta;
+
+    var diff = st.theta - st.cur;
+    if (Math.abs(diff) < 0.04) st.cur = st.theta;
+    else st.cur += diff * 0.16;
+
+    flow = (flow + 0.75) % 17;
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------- 交互 ---------- */
+  function setTheta(v) {
+    if (!isFinite(v)) return;
+    st.theta = Math.max(0, Math.min(180, v));
+  }
+
+  cv.addEventListener('pointerdown', function (e) {
+    st.dragging = true;
+    st.px0 = e.clientX;
+    st.th0 = st.theta;
+    if (cv.setPointerCapture) cv.setPointerCapture(e.pointerId);
+    cv.classList.add('dragging');
+    hint.classList.add('hide');
+    e.preventDefault();
+  });
+
+  cv.addEventListener('pointermove', function (e) {
+    if (!st.dragging) return;
+    var raw = st.th0 + (e.clientX - st.px0) * 0.42;
+    var nt = Math.max(0, Math.min(180, raw));
+    if (raw > 180) { st.th0 = 180; st.px0 = e.clientX; }
+    else if (raw < 0) { st.th0 = 0; st.px0 = e.clientX; }
+    st.theta = nt;
+    syncPresets();
+    e.preventDefault();
+  });
+
+  function endDrag() {
+    st.dragging = false;
+    cv.classList.remove('dragging');
+  }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('pointerleave', function () {
+    if (st.dragging) endDrag();
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') { setTheta(st.theta - 3); syncPresets(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { setTheta(st.theta + 3); syncPresets(); e.preventDefault(); }
+  });
+
+  /* 只取角度预设按钮：转轴按钮同属 .presets，不能混进来 */
+  var presetBtns = Array.prototype.slice.call(document.querySelectorAll('.presets.angles button'));
+  function syncPresets() {
+    presetBtns.forEach(function (b) {
+      var v = parseFloat(b.getAttribute('data-th'));
+      b.classList.toggle('on', isFinite(v) && Math.abs(v - st.theta) < 0.6);
+    });
+  }
+  presetBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = parseFloat(b.getAttribute('data-th'));
+      if (isFinite(v)) st.theta = v;
+      syncPresets();
+      hint.classList.add('hide');
+    });
+  });
+
+  var axBtns = Array.prototype.slice.call(document.querySelectorAll('.presets.axes button'));
+  function setAxis(m) {
+    AXM = m;
+    axBtns.forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-ax') === m);
+    });
+    subT.textContent = '磁场竖直向上 · 绕' +
+      (m === 'front' ? '最前面的边' : '最右侧边') + '翻转 · 投影落在地面（⊥ B）';
+  }
+  axBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      setAxis(b.getAttribute('data-ax'));
+      hint.classList.add('hide');
+    });
+  });
+
+  bRange.addEventListener('input', function () {
+    st.B = parseFloat(bRange.value);
+    bVal.textContent = st.B.toFixed(1) + ' T';
+  });
+
+  /* ---------- 启动 ---------- */
+  (function initFromQuery() {
+    try {
+      var qp = new URLSearchParams(window.location.search);
+      if (qp.has('th')) {
+        var v = parseFloat(qp.get('th'));
+        if (!isNaN(v)) { st.theta = Math.max(0, Math.min(180, v)); st.cur = st.theta; }
+      }
+      if (qp.get('ax') === 'front' || qp.get('ax') === 'right') setAxis(qp.get('ax'));
+      if (qp.has('b')) {
+        var bv = parseFloat(qp.get('b'));
+        if (!isNaN(bv)) {
+          st.B = Math.max(0.5, Math.min(3, bv));
+          bRange.value = st.B;
+          bVal.textContent = st.B.toFixed(1) + ' T';
+        }
+      }
+    } catch (err) { /* ignore */ }
+  })();
+
+  window.addEventListener('resize', resize);
+  resize();
+  syncPresets();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
