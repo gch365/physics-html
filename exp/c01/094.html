@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>弹簧振子 · 看得见的物理</title>
+<style>
+  :root{
+    --cyan:#6fe6ff;
+    --amber:#ffb74a;
+    --gold:#ffd06a;
+    --text:#e9f2ff;
+    --muted:#8ea6c6;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:radial-gradient(120% 80% at 50% 30%,#081326 0%,#04070f 60%,#02040a 100%);
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+    font-family:'Microsoft YaHei','PingFang SC',system-ui,sans-serif;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #stage{
+    position:relative;
+    /* 画布 2160×1920；只给宽度，高度由 aspect-ratio 推出，避免被压扁 */
+    height:auto;
+    width:min(100vw, calc(100dvh * 2160 / 1920));
+    aspect-ratio:2160 / 1920;
+    flex:0 0 auto;
+    box-shadow:0 0 90px rgba(80,180,255,.16), 0 0 2px rgba(120,220,255,.35);
+    overflow:hidden;
+  }
+  canvas{display:block;width:100%;height:100%;cursor:pointer}
+
+  /* 底部控制条 */
+  #bar{
+    position:absolute;left:0;right:0;bottom:0;
+    padding:0 5% 3.2%;
+    display:flex;align-items:center;gap:14px;
+    opacity:.82;transition:opacity .35s;
+    font-size:13px;color:var(--muted);
+    user-select:none;
+  }
+  #stage:hover #bar,#bar.show{opacity:1}
+  #play{
+    width:38px;height:38px;flex:0 0 auto;border-radius:50%;
+    border:1px solid rgba(120,200,255,.45);
+    background:rgba(10,26,50,.7);color:#dff0ff;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;font-size:13px;line-height:1;
+    transition:background .2s,border-color .2s,transform .12s;
+  }
+  #play:hover{background:rgba(30,80,140,.75);border-color:rgba(120,200,255,.8)}
+  #play:active{transform:scale(.94)}
+  /* 宽屏时右侧讲解栏 */
+  #side{
+    display:none;
+    flex-direction:column;
+    width:296px;
+    height:100dvh;
+    justify-content:center;
+    color:#cfe0f5;
+    font-size:15px;
+    line-height:1.65;
+    user-select:none;
+  }
+  #side h1{font-size:23px;margin:0 0 8px;color:#eef6ff;letter-spacing:.5px}
+  #side ul{list-style:none;margin:0;padding:0;border-left:1px solid rgba(120,175,225,.22);font-size:14px}
+  #side li{
+    padding:8px 0 8px 15px;margin-left:-1px;border-left:2px solid transparent;
+    cursor:pointer;color:#9db6d4;font-size:14px;transition:color .2s,border-color .2s,background .2s;
+  }
+  #side li:hover{color:#dcecff}
+  #side li.active{color:#ffd06a;border-left-color:#ffd06a;background:linear-gradient(90deg,rgba(255,208,106,.09),transparent)}
+  #side li.active::after{content:'▶';font-size:9px;margin-left:8px;opacity:.8}
+  #side .s-key{margin-top:26px;padding:16px 18px;border-radius:12px;
+    background:rgba(120,180,230,.06);border:1px solid rgba(120,180,230,.14)}
+  #side .s-key span{font-size:11px;letter-spacing:2px;color:rgba(255,208,106,.85)}
+  #side .s-key p{margin:8px 0 0;color:#d8e8fb;font-size:14px;line-height:1.72}
+  #side .s-tip{margin-top:18px;font-size:12px;color:rgba(140,175,210,.55)}
+  @media (min-width:1000px) and (min-aspect-ratio: 1/1){
+    body{gap:24px}
+    #side{display:flex;position:relative;left:40px}
+    /* 侧栏整体右移 40px，这里多留 40px 空间，窄窗口也不会被右边裁掉 */
+    #stage{width:min(calc(100vw - 430px), calc(100dvh * 2160 / 1920))}
+  }
+  @media (max-width:520px){
+    #bar{gap:8px;padding:0 3% 3.6%;font-size:11px}
+    #play{width:32px;height:32px}
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="2160" height="1920"></canvas>
+  <div id="bar">
+    <div id="play" title="播放 / 暂停（空格）">❚❚</div>
+  </div>
+</div>
+<aside id="side">
+  <h1>弹簧振子</h1>
+  <ul id="chapters"></ul>
+  <div class="s-key">
+    <span>本 章 要 点</span>
+    <p id="keyText">—</p>
+  </div>
+  <div class="s-tip">空格 播放 / 暂停　← → 切换章节　R 重播</div>
+</aside>
+<script>
+(function(){
+'use strict';
+
+/* ================= 基础 ================= */
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+var W = 2160, H = 1920;
+
+var C = {
+  cyan: '#6fe6ff',
+  cyanRGB: '111,230,255',
+  amber: '#ffb74a',
+  amberRGB: '255,183,74',
+  gold: '#ffd06a',
+  goldRGB: '255,208,106',
+  green: '#5fe0b0',
+  greenRGB: '95,224,176',
+  text: '#e9f2ff',
+  muted: '#8ea6c6',
+  white: '#ffffff'
+};
+
+/* 星空背景 */
+var stars = [];
+(function(){
+  var seed = 20261207;
+  function rnd(){
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  }
+  for (var i = 0; i < 210; i++){
+    stars.push({
+      x: rnd() * W,
+      y: rnd() * H,
+      r: 0.7 + rnd() * 1.7,
+      a: 0.15 + rnd() * 0.55,
+      ph: rnd() * Math.PI * 2,
+      sp: 0.4 + rnd() * 1.2
+    });
+  }
+})();
+
+/* ================= 绘图工具 ================= */
+function font(size, opts){
+  opts = opts || {};
+  var fam = opts.math ? '"Cambria Math","Times New Roman",serif' : '"Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+  var weight = opts.weight || 400;
+  var italic = opts.italic ? 'italic ' : '';
+  return italic + weight + ' ' + size + 'px ' + fam;
+}
+
+function text(str, x, y, o){
+  o = o || {};
+  ctx.save();
+  ctx.font = font(o.size || 40, o);
+  ctx.textAlign = o.align || 'center';
+  ctx.textBaseline = o.baseline || 'middle';
+  if (o.letterSpacing && 'letterSpacing' in ctx){ try{ ctx.letterSpacing = o.letterSpacing + 'px'; }catch(e){} }
+  if (o.glow){
+    ctx.shadowColor = 'rgba(' + o.glowRGB + ',' + (o.glowA === undefined ? 0.75 : o.glowA) + ')';
+    ctx.shadowBlur = o.glow;
+  }
+  ctx.fillStyle = o.color || C.text;
+  ctx.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
+  ctx.fillText(str, x, y);
+  ctx.restore();
+}
+
+function alphaColor(rgb, a){
+  return 'rgba(' + rgb + ',' + a + ')';
+}
+
+function glowDot(x, y, r, rgb, a){
+  a = a === undefined ? 1 : a;
+  var g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.6);
+  g.addColorStop(0, alphaColor(rgb, 0.55 * a));
+  g.addColorStop(0.28, alphaColor(rgb, 0.28 * a));
+  g.addColorStop(0.62, alphaColor(rgb, 0.09 * a));
+  g.addColorStop(1, alphaColor(rgb, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 4.6, 0, Math.PI * 2);
+  ctx.fill();
+}
+function ball(x, y, r, rgb, a){
+  glowDot(x, y, r, rgb, a === undefined ? 1 : a);
+  var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.42, alphaColor(rgb, 0.95));
+  g.addColorStop(1, alphaColor(rgb, 0.72));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = alphaColor(rgb, 0.85);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function dashLine(x1, y1, x2, y2, color, dash, lw){
+  ctx.save();
+  ctx.setLineDash(dash || [10, 10]);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw || 2;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function arrow(x1, y1, x2, y2, color, lw, head){
+  head = head || 16;
+  var ang = Math.atan2(y2 - y1, x2 - x1);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = lw || 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2 - Math.cos(ang) * head * 0.7, y2 - Math.sin(ang) * head * 0.7);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - head * Math.cos(ang - 0.42), y2 - head * Math.sin(ang - 0.42));
+  ctx.lineTo(x2 - head * Math.cos(ang + 0.42), y2 - head * Math.sin(ang + 0.42));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+/* 弹簧（从 yTop 吊到 yBot） */
+function spring(x, yTop, yBot, amp, coils, color, lw){
+  if (yBot - yTop < 20) return;
+  var lead = Math.min(30, (yBot - yTop) * 0.08);
+  var y0 = yTop + lead, y1 = yBot - lead;
+  var steps = coils * 22;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x, yTop);
+  ctx.lineTo(x, y0);
+  for (var i = 0; i <= steps; i++){
+    var p = i / steps;
+    ctx.lineTo(x + Math.sin(p * coils * Math.PI * 2) * amp, y0 + (y1 - y0) * p);
+  }
+  ctx.lineTo(x, y1);
+  ctx.lineTo(x, yBot);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw || 4;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* 固定端（斜纹横梁） */
+function ceiling(cx, y, w, color){
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx - w / 2, y);
+  ctx.lineTo(cx + w / 2, y);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  for (var i = -w / 2; i < w / 2 - 6; i += 12){
+    ctx.beginPath();
+    ctx.moveTo(cx + i, y);
+    ctx.lineTo(cx + i - 10, y - 12);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ================= 时间轴 ================= */
+var SCENES = [
+  { key: 'cover',  dur: 8  },
+  { key: 'shadow', dur: 17 },
+  { key: 'sine',   dur: 16 },
+  { key: 'speed',  dur: 16 },
+  { key: 'anti',   dur: 14 },
+  { key: 'every',  dur: 13 },
+  { key: 'quiz',   dur: 16 }
+];
+var STARTS = [];
+(function(){
+  var acc = 0;
+  for (var i = 0; i < SCENES.length; i++){ STARTS.push(acc); acc += SCENES[i].dur; }
+  SCENES.total = acc;
+})();
+
+function sceneAt(t){
+  for (var i = SCENES.length - 1; i >= 0; i--){
+    if (t >= STARTS[i]) return i;
+  }
+  return 0;
+}
+
+/* ================= 字幕 ================= */
+var CAPTIONS = {
+  cover: [
+    { at: 0.6, cn: ['换个角度：振动，就是转圈的影子'], en: 'Look from another angle: oscillation is the shadow of circular motion.' }
+  ],
+  shadow: [
+    { at: 0.4, cn: ['打一束平行光……'], en: '' },
+    { at: 3.6, cn: ['从侧面照过去，看墙上那个点。'], en: 'Shine parallel light from the side and watch the shadow on the wall.' },
+    { at: 9.0, cn: ['反过来：圆上的点等间隔，影子却两头密、中间疏。'], en: 'Equally spaced points, crowded shadows at the ends, sparse in the middle.' }
+  ],
+  sine: [
+    { at: 0.6, cn: ['把点的高度随时间画出来，就是一条正弦曲线。'], en: 'Plot the height against time — you get a sine curve.' },
+    { at: 7.0, cn: ['A：圆的半径，就是振幅。'], en: 'A: the radius of the circle is the amplitude.' }
+  ],
+  speed: [
+    { at: 0.4, cn: ['经过中间：速度全是竖直的 —— 最快。'], en: 'Through the middle, the velocity is vertical — fastest.' },
+    { at: 2.0, cn: ['两侧：速度为零，加速度最大。'], en: 'At the ends: velocity zero, acceleration largest.' },
+    { at: 3.6, cn: ['角频率由 m 和 k 决定：ω = √(k / m)。'], en: 'The angular frequency is set by m and k: ω = √(k/m).' }
+  ],
+  anti: [
+    { at: 0.6, cn: ['公式里没有 A：周期与振幅无关。'], en: 'No A in the formula: the period is independent of amplitude.' },
+    { at: 6.5, cn: ['质量变 4 倍，周期变 2 倍；劲度变 4 倍，周期减半。'], en: 'Four times the mass doubles the period; four times the stiffness halves it.' }
+  ],
+  every: [
+    { at: 0.6, cn: ['单摆、浮木、碗里的小球、琴弦……'], en: 'A pendulum, a floating block, a ball in a bowl, a guitar string…' },
+    { at: 5.0, cn: ['振动 = 转圈的影子。'], en: 'Oscillation: the shadow of a circle.' }
+  ],
+  quiz: [
+    { at: 0.6, until: 3.4, cn: ['先想一想，别急着往下看。'], en: 'Think first.' }
+  ],
+  end: [
+    { at: 0.4, cn: ['振动 = 转圈的影子。'], en: 'Oscillation = the shadow of a circle.' }
+  ]
+};
+
+function drawCaption(sceneKey, localT){
+  var list = CAPTIONS[sceneKey];
+  if (!list) return;
+  var cur = null, curAt = 0;
+  for (var i = 0; i < list.length; i++){
+    if (localT >= list[i].at){ cur = list[i]; curAt = list[i].at; }
+  }
+  if (!cur) return;
+  if (cur.until !== undefined && localT > cur.until) return;
+  var a = Math.min(1, (localT - curAt) / 0.5);
+  if (cur.until !== undefined) a *= Math.min(1, Math.max(0, (cur.until - localT) / 0.4));
+  var cn = cur.cn, en = cur.en;
+  var n = cn.length;
+  var lineH = 92;
+
+  /* 版式：整块贴底固定，金色下划线位置不变，正文向上生长。
+     这样一章里换字幕（行数不同）也不会上下跳动。 */
+  var gy = 1690;              /* 金色下划线 */
+  var enY = gy - 48;          /* 英文行 */
+  /* 没有英文行时，中文直接靠近下划线，避免中间空一条 */
+  var lastY = en ? (enY - 100) : (gy - 62);
+  var baseY = lastY - (n - 1) * lineH;
+
+  ctx.save();
+  ctx.globalAlpha = a;
+  var maxW = W - 200;         /* 左右各留 100px */
+  for (var j = 0; j < n; j++){
+    var size = 56;
+    ctx.font = font(size, { weight: 700 });
+    var wpx = ctx.measureText(cn[j]).width;
+    if (wpx > maxW) size = Math.max(42, Math.floor(size * maxW / wpx));  /* 太长自动缩字，绝不越界 */
+    text(cn[j], W / 2, baseY + j * lineH, {
+      size: size, weight: 700, color: '#eef6ff', alpha: a,
+      glow: 12, glowRGB: '120,190,255', glowA: 0.25
+    });
+  }
+  if (en){
+    text(en, W / 2, enY, {
+      size: 25, color: '#7f9ec0', italic: true, alpha: a * 0.95
+    });
+  }
+  // 金色下划线
+  var barW = 400;
+  var grad = ctx.createLinearGradient(W / 2 - barW / 2, 0, W / 2 + barW / 2, 0);
+  grad.addColorStop(0, 'rgba(255,208,106,0)');
+  grad.addColorStop(0.15, 'rgba(255,208,106,.9)');
+  grad.addColorStop(0.85, 'rgba(255,208,106,.9)');
+  grad.addColorStop(1, 'rgba(255,208,106,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(W / 2 - barW / 2, gy, barW, 4);
+  // 左侧短竖线
+  ctx.fillStyle = 'rgba(255,208,106,.7)';
+  ctx.fillRect(W / 2 - barW / 2 - 14, gy - 10, 4, 24);
+  ctx.restore();
+}
+
+/* ================= 画面放大倍率（每场景独立，保证不被裁切） ================= */
+var SCENE_XF = {};   /* 宽幅画布：各场景已按 2160×1920 直接排布，无需再缩放 */
+
+/* 屏幕坐标 → 场景坐标（供点击热区使用） */
+function sceneXY(x, y, key){
+  var xf = SCENE_XF[key];
+  if (!xf) return { x: x, y: y };
+  return { x: xf.px + (x - xf.px) / xf.k, y: xf.py + (y - xf.py) / xf.k };
+}
+
+/* ================= 场景：封面 ================= */
+var coverClock = 0;   /* 首页常驻时钟：封面振子一直振，直到切走 */
+
+function drawCover(localT){
+  var cx = 620, cy = 880, R = 325;   /* 图形放大 1.3 倍 */
+  var w = 1.6;
+  var th = w * coverClock;
+
+  // 大字（上移）
+  text('弹簧振子', W / 2, 232, {
+    size: 112, weight: 700, color: C.gold,
+    glow: 34, glowRGB: '255,190,80', glowA: 0.55
+  });
+
+  // 圆（白色）
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,.92)';
+  ctx.shadowColor = 'rgba(190,225,255,.5)';
+  ctx.shadowBlur = 14;
+  ctx.lineWidth = 5.25;
+  ctx.stroke();
+  ctx.restore();
+
+  // 半径
+  var dx = cx + R * Math.sin(th), dy = cy - R * Math.cos(th);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(dx, dy);
+  ctx.strokeStyle = 'rgba(255,255,255,.42)';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.restore();
+  ball(dx, dy, 11, C.cyanRGB, 1);
+
+  // 弹簧振子（同步放大）
+  var top = 555, A = 228;
+  var by = cy - A * Math.cos(th);
+  ceiling(1500, top, 248, 'rgba(150,185,220,.55)');
+  spring(1500, top, by - 38, 38, 12, 'rgba(200,225,248,.85)', 5);
+  ball(1500, by, 41, C.amberRGB, 1);
+
+  // 连线
+  dashLine(dx, dy, 1500, by, 'rgba(160,210,250,.35)', [8, 10], 2);
+
+  // 说明（下移）
+  text('同一个 θ：圆上的点转一圈，振子完成一次全振动', W / 2, 1322, {
+    size: 33, color: 'rgba(150,200,240,.7)'
+  });
+}
+
+/* ================= 场景：01 影子 ================= */
+function drawShadow(localT){
+  var cx = 970, cy = 830, R = 275;
+  var wallX = 1830;
+  var lightX = 190;
+  var plateX0 = 260, plateY0 = 545, plateW = 1420, plateH = 570;
+
+  // 场景标题
+  text('影子：两头密，中间疏', W / 2, 322, {
+    size: 54, weight: 700, color: C.gold,
+    glow: 22, glowRGB: '255,190,80', glowA: 0.42
+  });
+
+  // 平行光（光柱 + 光晕）
+  glowDot(lightX, (plateY0 + plateY0 + plateH) / 2, 16, '255,232,190', 0.55);
+  ctx.save();
+  var lg = ctx.createLinearGradient(lightX - 44, 0, lightX + 52, 0);
+  lg.addColorStop(0, 'rgba(255,235,200,0)');
+  lg.addColorStop(0.45, 'rgba(255,244,214,.95)');
+  lg.addColorStop(0.55, 'rgba(255,244,214,.95)');
+  lg.addColorStop(1, 'rgba(255,235,200,0)');
+  ctx.fillStyle = lg;
+  ctx.fillRect(lightX - 44, plateY0 + 26, 96, plateH - 52);
+  ctx.restore();
+  text('平行光', lightX, plateY0 + plateH + 52, { size: 28, color: 'rgba(190,212,236,.85)' });
+
+  // 光束（横向细线）
+  ctx.save();
+  ctx.strokeStyle = 'rgba(150,205,245,.13)';
+  ctx.lineWidth = 2;
+  for (var yy = plateY0 + 20; yy <= plateY0 + plateH; yy += 26){
+    ctx.beginPath();
+    ctx.moveTo(lightX + 22, yy);
+    ctx.lineTo(wallX - 8, yy);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 玻璃板
+  ctx.save();
+  roundRect(plateX0, plateY0, plateW, plateH, 10);
+  ctx.fillStyle = 'rgba(110,175,230,.05)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120,190,240,.22)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  // 圆
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(111,230,255,.8)';
+  ctx.lineWidth = 4.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // 中心横线
+  ctx.save();
+  ctx.strokeStyle = 'rgba(120,180,230,.14)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(plateX0 + 20, cy); ctx.lineTo(wallX - 8, cy);
+  ctx.stroke();
+  ctx.restore();
+
+  // 墙
+  ctx.save();
+  var wg = ctx.createLinearGradient(wallX - 10, 0, wallX + 10, 0);
+  wg.addColorStop(0, 'rgba(160,185,215,.3)');
+  wg.addColorStop(0.5, 'rgba(180,205,232,.9)');
+  wg.addColorStop(1, 'rgba(160,185,215,.3)');
+  ctx.fillStyle = wg;
+  ctx.fillRect(wallX - 11, 500, 22, 680);
+  ctx.restore();
+  text('墙', wallX, 1206, { size: 28, color: 'rgba(190,212,236,.85)' });
+  text('影子', wallX, 470, { size: 28, color: 'rgba(255,190,110,.9)' });
+
+  // 24 个等间隔点 + 影子
+  var N = 24;
+  var reveal = Math.max(0, Math.min(1, (localT - 5.0) / 4.0));
+  var i, ang, px, py;
+
+  for (i = 0; i < N; i++){
+    ang = (i / N) * Math.PI * 2;
+    px = cx + R * Math.sin(ang);
+    py = cy - R * Math.cos(ang);
+    if ((i / N) > reveal) continue;
+
+    // 圆上的点
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = 'rgba(140,238,255,.9)';
+    ctx.beginPath();
+    ctx.arc(px, py, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 墙上的影子
+    ctx.save();
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = 'rgba(255,183,74,.95)';
+    ctx.beginPath();
+    ctx.ellipse(wallX, py, 9, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 运动的点 + 它的影子
+  var th = 1.05 * localT;
+  var mx = cx + R * Math.sin(th), my = cy - R * Math.cos(th);
+  dashLine(mx, my, wallX - 6, my, 'rgba(255,210,140,.5)', [7, 9], 2);
+  ball(mx, my, 13, C.cyanRGB, 1);
+  glowDot(wallX, my, 14, C.amberRGB, 0.9);
+  ctx.save();
+  ctx.fillStyle = C.amber;
+  ctx.beginPath();
+  ctx.ellipse(wallX, my, 14, 27, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 密 / 疏 标注
+  if (reveal > 0.8){
+    var a2 = Math.min(1, (reveal - 0.8) / 0.2);
+    ctx.save();
+    ctx.globalAlpha = a2;
+    var lx = wallX + 44;
+    ctx.strokeStyle = 'rgba(255,208,106,.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lx, cy - R + 2); ctx.lineTo(lx, cy - R * 0.55);
+    ctx.moveTo(lx, cy - R * 0.42); ctx.lineTo(lx, cy - R * 0.16);
+    ctx.moveTo(lx, cy + R * 0.16); ctx.lineTo(lx, cy + R * 0.42);
+    ctx.moveTo(lx, cy + R * 0.55); ctx.lineTo(lx, cy + R - 2);
+    ctx.stroke();
+    text('密', lx + 18, cy - R * 0.78, { size: 32, color: C.gold, align: 'left' });
+    text('疏', lx + 18, cy, { size: 32, color: 'rgba(255,208,106,.65)', align: 'left' });
+    text('密', lx + 18, cy + R * 0.78, { size: 32, color: C.gold, align: 'left' });
+    ctx.restore();
+  }
+}
+
+/* ================= 场景：02 画出正弦 ================= */
+function drawSine(localT){
+  var cx = 470, cy = 930, R = 235;
+  var px0 = 930, px1 = 2010, amp = R;
+  var cyCurve = cy;
+  var period = 2.6;
+
+  // 公式
+  text('x = A sin(ωt + φ)', W / 2, 330, {
+    size: 86, math: true, italic: true, color: '#dfeeff',
+    glow: 22, glowRGB: '110,190,255', glowA: 0.35
+  });
+  text('A = 半径 = 振幅', W / 2, 406, { size: 30, color: 'rgba(255,208,106,.85)' });
+
+  // 曲线底板
+  ctx.save();
+  roundRect(px0 - 14, cyCurve - amp - 42, (px1 - px0) + 28, amp * 2 + 84, 14);
+  ctx.fillStyle = 'rgba(120,180,230,.045)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120,180,230,.14)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  // 圆
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(111,230,255,.7)'; ctx.lineWidth = 4.5; ctx.stroke();
+  ctx.restore();
+
+  // 绘制进度
+  var draw = Math.min(1, Math.max(0, (localT - 2.2) / (period * 1.9)));
+  var penX = px0 + (px1 - px0) * draw;
+
+  // 曲线
+  var span = 1.9 * period;
+  var tCur = draw * span;
+  ctx.save();
+  ctx.beginPath();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = C.amber;
+  ctx.shadowColor = 'rgba(255,183,74,.75)';
+  ctx.shadowBlur = 18;
+  for (var x = px0; x <= penX; x += 2){
+    var tt = ((x - px0) / (px1 - px0)) * span;
+    var yy = cyCurve - amp * Math.cos(2 * Math.PI * tt / period);
+    if (x === px0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // 中线
+  dashLine(px0 - 10, cyCurve, px1 + 10, cyCurve, 'rgba(150,200,240,.45)', [10, 10], 2);
+
+  // 圆的相位与图中一致
+  var th = 2 * Math.PI * tCur / period;
+  var dx = cx + R * Math.sin(th), dy = cy - R * Math.cos(th);
+
+  // 半径
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(dx, dy);
+  ctx.strokeStyle = 'rgba(111,230,255,.65)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+  ball(dx, dy, 9, C.cyanRGB, 1);
+
+  // 振幅标注（画在第二个波峰处）
+  var periodPx = (px1 - px0) / 1.9;
+  var ax = px0 + periodPx;
+  if (penX > ax + 24){
+    arrow(ax, cyCurve, ax, cyCurve - amp + 10, 'rgba(255,225,170,.8)', 2, 12);
+    arrow(ax, cyCurve - amp, ax, cyCurve - 10, 'rgba(255,225,170,.8)', 2, 12);
+    text('A', ax + 30, cyCurve - amp / 2, {
+      size: 42, math: true, italic: true, color: '#ffe1aa', align: 'left'
+    });
+  }
+
+  // 笔尖
+  var penY = cyCurve - amp * Math.cos(2 * Math.PI * tCur / period);
+  // 水平投影辅助线：圆心点高度 = 曲线上同高度的点
+  dashLine(px0, penY, px1, penY, 'rgba(160,215,255,.22)', [6, 10], 1.6);
+  dashLine(dx, dy, penX - 14, penY, 'rgba(160,210,250,.35)', [7, 9], 2);
+  ball(penX, penY, 11, C.amberRGB, 1);
+}
+
+/* ================= 场景：03 快慢与力 ================= */
+function drawSpeed(localT){
+  var cx = 520, cy = 930, R = 245;
+  var sx = 1620, top = 600, A = 190;
+  var T = 3.2, w = 2 * Math.PI / T;
+  // 相位锚定：localT = 0.4 s 时点正在最右（中间位置，速度最大）
+  var th = Math.PI / 2 + w * (localT - 0.4);
+
+  text('中间：最快', W / 2, 322, {
+    size: 72, weight: 700, color: C.gold,
+    glow: 26, glowRGB: '255,190,80', glowA: 0.45
+  });
+
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(111,230,255,.6)'; ctx.lineWidth = 4.5; ctx.stroke();
+  ctx.restore();
+
+  var dx = cx + R * Math.sin(th), dy = cy - R * Math.cos(th);
+  // 影子（振子）的速度：竖直分量 ∝ |sin θ|
+  var speed = Math.abs(Math.sin(th));
+  var vdir = Math.sin(th) >= 0 ? 1 : -1;
+
+  // 圆心到点
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(dx, dy);
+  ctx.strokeStyle = 'rgba(111,230,255,.4)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+
+  // 速度箭头（沿竖直方向，长度 ∝ 影子速度）
+  var len = 18 + speed * 150;
+  if (speed > 0.03){
+    arrow(dx, dy + vdir * 12, dx, dy + vdir * (12 + len), 'rgba(140,240,255,.95)', 4, 15);
+  }
+
+  ball(dx, dy, 11, C.cyanRGB, 1);
+
+  // 弹簧振子
+  var by = cy - A * Math.cos(th);
+  ceiling(sx, top, 190, 'rgba(150,185,220,.55)');
+  spring(sx, top, by - 30, 30, 9, 'rgba(200,225,248,.85)', 4);
+  dashLine(sx - 170, cy, sx + 200, cy, 'rgba(150,200,240,.3)', [8, 9], 2);
+  text('平衡位置', sx + 110, cy - 30, { size: 28, color: 'rgba(160,200,235,.75)', align: 'left' });
+  ball(sx, by, 32, C.amberRGB, 1);
+
+  // 球的速度箭头
+  var vl = 14 + speed * 120;
+  if (speed > 0.03){
+    arrow(sx + 54, by, sx + 54, by + vdir * vl, 'rgba(255,205,130,.95)', 3, 13);
+    text('v', sx + 80, by + vdir * (vl * 0.6), { size: 36, color: 'rgba(255,205,130,.95)', math: true, italic: true });
+  }
+
+  // 公式
+  if (localT > 3.6){
+    var a = Math.min(1, (localT - 3.6) / 0.8);
+    text('T = 2π√(m/k)', W / 2, 1252, {
+      size: 74, math: true, italic: true, color: '#eef6ff',
+      glow: 20, glowRGB: '150,200,250', glowA: 0.3 * a, alpha: a
+    });
+    text('由 mω² = k 得到', W / 2, 1330, {
+      size: 32, color: 'rgba(255,208,106,.85)', alpha: a
+    });
+  }
+}
+
+/* ================= 场景：04 反直觉 ================= */
+function drawAnti(localT){
+  var top = 640, eqY = 1010;
+  var items = [
+    { x: 470,  label: '4m', tail: '2T',  rgb: '255,150,90', A: 132, T: 4.4 },
+    { x: 1080, label: 'm',  tail: 'T',   rgb: '255,183,74', A: 100, T: 2.2 },
+    { x: 1690, label: '4k', tail: 'T/2', rgb: '95,224,176', A: 70,  T: 1.1 }
+  ];
+
+  text('周期与振幅无关', W / 2, 330, {
+    size: 64, weight: 700, color: C.gold,
+    glow: 22, glowRGB: '255,190,80', glowA: 0.4
+  });
+
+  dashLine(230, eqY, 1900, eqY, 'rgba(150,200,240,.28)', [9, 10], 2);
+  text('平衡位置', 1900, eqY - 30, { size: 24, color: 'rgba(150,200,240,.55)', align: 'right' });
+
+  for (var i = 0; i < items.length; i++){
+    var it = items[i];
+    var by = eqY - it.A * Math.cos(2 * Math.PI * localT / it.T);
+    ceiling(it.x, top, 150, 'rgba(150,185,220,.5)');
+    spring(it.x, top, by - 26, 26, 9, 'rgba(200,225,248,.8)', 4);
+    ball(it.x, by, 28, it.rgb, 1);
+
+    text(it.label, it.x, 1200, { size: 46, weight: 700, color: 'rgba(' + it.rgb + ',1)' });
+    text(it.tail, it.x, 1262, { size: 40, color: 'rgba(' + it.rgb + ',.85)' });
+  }
+}
+
+/* ================= 场景：05 到处都是它 ================= */
+function drawEvery(localT){
+  var w = 2 * Math.PI / 2.4;
+  var th = w * localT;
+
+  text('都是转圈的影子', W / 2, 322, {
+    size: 64, weight: 700, color: C.gold,
+    glow: 24, glowRGB: '255,190,80', glowA: 0.45
+  });
+
+  var cards = [
+    { x: 120,  y: 380, w: 880, h: 470, label: '单摆' },
+    { x: 1160, y: 380, w: 880, h: 470, label: '浮在水上的木块' },
+    { x: 120,  y: 890, w: 880, h: 470, label: '碗里的小球' },
+    { x: 1160, y: 890, w: 880, h: 470, label: '琴弦' }
+  ];
+  for (var i = 0; i < cards.length; i++){
+    var c = cards[i];
+    ctx.save();
+    roundRect(c.x, c.y, c.w, c.h, 18);
+    ctx.fillStyle = 'rgba(12,28,54,.62)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,180,230,.18)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    /* 文字随卡片变高一起下移 */
+    text(c.label, c.x + 30, c.y + c.h - 44, { size: 32, color: 'rgba(190,215,240,.85)', align: 'left' });
+  }
+
+  // 单摆（图形 ×1.5）
+  (function(){
+    var c = cards[0], px = c.x + c.w / 2, py = c.y + 50, L = 294;
+    var a = 0.32 * Math.sin(th);
+    var bx = px + Math.sin(a) * L, by = py + Math.cos(a) * L;
+    ctx.save(); ctx.strokeStyle = 'rgba(170,200,230,.55)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(px - 99, py); ctx.lineTo(px + 99, py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.strokeStyle = 'rgba(210,230,250,.8)'; ctx.stroke();
+    ctx.restore();
+    ball(bx, by, 25, '255,183,74', 1);
+  })();
+
+  // 浮木（×1.5）
+  (function(){
+    var c = cards[1];
+    var y0 = c.y + 285;
+    // 水波
+    ctx.save();
+    ctx.beginPath();
+    for (var x = c.x + 15; x <= c.x + c.w - 15; x += 5){
+      var y = y0 + Math.sin((x - c.x) * 0.05 + th * 2) * 6;
+      if (x === c.x + 15) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(111,230,255,.6)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+    // 水面填充
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(c.x + 15, y0);
+    for (var x2 = c.x + 15; x2 <= c.x + c.w - 15; x2 += 5){
+      ctx.lineTo(x2, y0 + Math.sin((x2 - c.x) * 0.05 + th * 2) * 6);
+    }
+    ctx.lineTo(c.x + c.w - 15, c.y + c.h - 74);
+    ctx.lineTo(c.x + 15, c.y + c.h - 74);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(60,140,200,.18)';
+    ctx.fill();
+    ctx.restore();
+    var by = y0 - 51 - 24 * Math.cos(th);
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,183,74,.85)';
+    roundRect(c.x + c.w / 2 - 63, by - 39, 126, 78, 9);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,220,160,.9)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  })();
+
+  // 碗里的小球（×1.5）
+  (function(){
+    var c = cards[2], cxp = c.x + c.w / 2, cyp = c.y + 140, R = 204;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cxp, cyp, R, 0.18 * Math.PI, 0.82 * Math.PI);
+    ctx.strokeStyle = 'rgba(170,200,230,.6)';
+    ctx.lineWidth = 6.5;
+    ctx.stroke();
+    ctx.restore();
+    var a = 0.30 * Math.sin(th);
+    var bx = cxp + Math.sin(a) * R, by = cyp + Math.cos(a) * R - 18;
+    ball(bx, by, 25, '255,183,74', 1);
+  })();
+
+  // 琴弦（×1.5）
+  (function(){
+    var c = cards[3];
+    var x0 = c.x + 60, x1 = c.x + c.w - 60, y = c.y + 215;
+    var amp = 39 * Math.abs(Math.sin(th / 2));
+    ctx.save();
+    ctx.beginPath();
+    for (var x = x0; x <= x1; x += 3){
+      var p = (x - x0) / (x1 - x0);
+      var yy = y + Math.sin(p * Math.PI) * amp * Math.sin(th * 4);
+      if (x === x0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+    }
+    ctx.strokeStyle = 'rgba(255,208,106,.9)';
+    ctx.lineWidth = 4.5;
+    ctx.shadowColor = 'rgba(255,208,106,.55)';
+    ctx.shadowBlur = 14;
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = 'rgba(200,220,240,.8)';
+    ctx.beginPath(); ctx.arc(x0, y, 9, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x1, y, 9, 0, 7); ctx.fill();
+    ctx.restore();
+  })();
+
+  // 中心的圆
+  var mx = W / 2, my = 870, r = 66;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(mx, my, r, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(111,230,255,.45)'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+  ball(mx + r * Math.sin(th), my - r * Math.cos(th), 7, C.cyanRGB, 0.9);
+}
+
+/* ================= 场景：06 考考你 ================= */
+var CHAPTER_NAMES = {
+  cover: '00  封面 · 弹簧振子',
+  shadow: '01  影子 · 两头密中间疏',
+  sine: '02  画出正弦 · x = A sin(ωt+φ)',
+  speed: '03  快慢与力 · 中间最快',
+  anti: '04  反直觉 · 周期与振幅无关',
+  every: '05  到处都是它',
+  quiz: '06  考考你'
+};
+var CHAPTER_KEYS = {
+  cover: '振动不是「来回晃」，而是匀速圆周运动在一条直线上的投影。',
+  shadow: '圆上等间隔的点，投到墙上却两头密、中间疏 —— 影子的速度在变。',
+  sine: '把影子的高度随时间画出来，就是正弦曲线；圆的半径就是振幅 A。',
+  speed: '过中间时影子速度最大，到两端速度为零、加速度最大。',
+  anti: 'T = 2π√(m/k)，公式里没有 A：摆得大，不等于摆得慢。',
+  every: '单摆、浮木、碗里的球、琴弦 —— 都是转圈的影子。',
+  quiz: '最高点到平衡位置是 T/4：0.5 s × 4 = 2 s，选 C。'
+};
+
+var quiz = { picked: 0, pickT: -1, pickWall: 0 };
+
+function quizOptions(){
+  return [
+    { key: 1, label: 'A   0.5 s', x: 60,   w: 600 },
+    { key: 2, label: 'B   1 s',   x: 780,  w: 600 },
+    { key: 3, label: 'C   2 s',   x: 1500, w: 600 }
+  ];
+}
+
+function drawQuiz(localT){
+  // 小标签（放大 1.5 倍）
+  ctx.save();
+  roundRect(W / 2 - 126, 210, 252, 69, 34);
+  ctx.fillStyle = 'rgba(255,208,106,.16)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,208,106,.6)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+  text('考考你', W / 2, 245, { size: 38, color: C.gold });
+
+  // 问题
+  text('从最高点到平衡位置用了 0.5 s，', W / 2, 360, { size: 78, weight: 700, color: '#eef6ff' });
+  text('周期是多少？', W / 2, 464, { size: 78, weight: 700, color: '#eef6ff' });
+
+  // 振子
+  var sx = 1080, top = 550, eqY = 965;
+  var by = eqY - 225;
+  ceiling(sx, top, 270, 'rgba(150,185,220,.55)');
+  spring(sx, top, by - 46, 46, 5, 'rgba(200,225,248,.85)', 6);
+  ball(sx, by, 42, C.amberRGB, 1);
+  dashLine(sx - 360, by, sx + 195, by, 'rgba(150,200,240,.28)', [12, 13], 3);
+  dashLine(sx - 360, eqY, sx + 195, eqY, 'rgba(150,200,240,.28)', [12, 13], 3);
+  text('最高点', sx + 213, by, { size: 36, color: 'rgba(160,200,235,.7)', align: 'left' });
+  text('平衡位置', sx + 213, eqY, { size: 36, color: 'rgba(160,200,235,.7)', align: 'left' });
+  arrow(sx - 285, by + 18, sx - 285, eqY - 18, 'rgba(255,208,106,.9)', 4, 19);
+  text('0.5 s', sx - 324, (by + eqY) / 2, { size: 51, color: C.gold, align: 'right' });
+
+  // 先想一想：倒计时
+  if (localT > 0.8 && localT < 3.2){
+    var k = 3 - Math.floor((localT - 0.8) / 0.8);
+    if (k < 1) k = 1;
+    var pulse = 1 + 0.06 * Math.sin((localT - 0.8) * 8);
+    text('先想一想……', W / 2, 1070, { size: 54, color: 'rgba(160,200,235,.8)' });
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W / 2, 1190, 84 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,208,106,.85)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.restore();
+    text(String(k), W / 2, 1194, { size: 75, weight: 700, color: C.gold });
+  }
+
+  // 选项
+  var opts = quizOptions();
+  if (localT > 3.4){
+    var a = Math.min(1, (localT - 3.4) / 0.6);
+    for (var i = 0; i < opts.length; i++){
+      var o = opts[i];
+      var isRight = o.key === 3;
+      var picked = quiz.picked === o.key;
+      var ok = picked && isRight;
+      var bad = picked && !isRight;
+      ctx.save();
+      ctx.globalAlpha = a;
+      roundRect(o.x, 1110, o.w, 126, 21);
+      ctx.fillStyle = ok ? 'rgba(255,208,106,.92)' : (bad ? 'rgba(255,90,90,.18)' : 'rgba(12,28,54,.72)');
+      ctx.fill();
+      ctx.strokeStyle = ok ? 'rgba(255,235,180,1)' : (bad ? 'rgba(255,110,110,.9)' : 'rgba(140,200,245,.5)');
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+      text(o.label, o.x + o.w / 2, 1173, {
+        size: 60, weight: 600,
+        color: ok ? '#0a1a2e' : '#dfeeff',
+        alpha: a
+      });
+    }
+    if (quiz.picked && quiz.pickWall){
+      var r = (performance.now() - quiz.pickWall) / 1000;
+      if (r >= 0 && r < 4.2){
+        var a3 = Math.min(1, r / 0.18) * (r > 3.4 ? Math.max(0, (4.2 - r) / 0.8) : 1);
+        var msg = quiz.picked === 3
+          ? '最高点 → 平衡位置 是 1/4 周期：T = 4 × 0.5 s = 2 s'
+          : '再想想：从最高点到平衡位置只用了 1/4 个周期。';
+        text(msg, W / 2, 1400, {
+          size: 51, color: quiz.picked === 3 ? C.gold : 'rgba(255,150,150,.95)', alpha: a3
+        });
+      }
+    }
+  }
+}
+
+/* ================= 渲染主循环 ================= */
+var state = {
+  t: 0,
+  playing: true,
+  last: 0,
+  fadeFrom: -9999      /* 开始淡入的墙钟时刻(ms)，用于章节切换淡入 */
+};
+
+function drawBackground(){
+  var g = ctx.createRadialGradient(W * 0.5, H * 0.32, 60, W * 0.5, H * 0.5, H * 0.78);
+  g.addColorStop(0, '#0b1c37');
+  g.addColorStop(0.55, '#071228');
+  g.addColorStop(1, '#03060e');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  for (var i = 0; i < stars.length; i++){
+    var s = stars[i];
+    var tw = 0.55 + 0.45 * Math.sin(state.t * s.sp + s.ph);
+    ctx.globalAlpha = s.a * tw;
+    ctx.fillStyle = '#cfe6ff';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawScene(idx, localT){
+  var key = SCENES[idx].key;
+  var xf = SCENE_XF[key];
+  ctx.save();
+  if (xf){
+    ctx.translate(xf.px * (1 - xf.k), xf.py * (1 - xf.k));
+    ctx.scale(xf.k, xf.k);
+  }
+  switch (key){
+    case 'cover':  drawCover(localT); break;
+    case 'shadow': drawShadow(localT); break;
+    case 'sine':   drawSine(localT); break;
+    case 'speed':  drawSpeed(localT); break;
+    case 'anti':   drawAnti(localT); break;
+    case 'every':  drawEvery(localT); break;
+    case 'quiz':   drawQuiz(localT); break;
+  }
+  ctx.restore();
+}
+
+function render(){
+  drawBackground();
+
+  var idx = sceneAt(state.t);
+  var localT = state.t - STARTS[idx];
+
+  syncChapter(idx);
+  drawScene(idx, localT);
+  drawCaption(SCENES[idx].key, localT);
+
+  // 章节切换淡入：按真实时间算，暂停/回卷都不会卡在黑屏
+  var fadeIn = Math.min(1, (performance.now() - state.fadeFrom) / 450);
+  if (fadeIn < 1){
+    ctx.save();
+    ctx.globalAlpha = 1 - fadeIn;
+    ctx.fillStyle = '#04070f';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+}
+
+function loop(now){
+  if (!state.last) state.last = now;
+  var dt = (now - state.last) / 1000;
+  state.last = now;
+  if (dt > 0.05) dt = 0.05;
+
+  if (state.playing){
+    var ci = sceneAt(state.t);
+    var cs = STARTS[ci];
+    var cd = SCENES[ci].dur;
+    if (ci === 0){
+      /* 首页：时间停在封面，振子靠 coverClock 一直振动，直到手动切到 01 或其他章节 */
+      coverClock += dt;
+      state.t = Math.min(state.t + dt, STARTS[1] - 0.001);
+    } else {
+      state.t += dt;
+      if (state.t >= cs + cd - 0.0015){
+        /* 本段播完 → 回到本段开头无限循环；不点章节就永远不换页 */
+        state.t = cs + 0.0015;
+        state.fadeFrom = performance.now() - 9999;   /* 回卷不做淡入，避免闪一下 */
+        quiz.picked = 0;
+        quiz.pickT = -1;
+        quiz.pickWall = 0;
+      }
+    }
+  }
+  render();
+  syncProgress();
+  requestAnimationFrame(loop);
+}
+
+/* ================= UI ================= */
+var bar = document.getElementById('bar');
+var playBtn = document.getElementById('play');
+/* 时间轴已移除，保留空实现供 seek() 调用 */
+function syncProgress(){}
+
+function syncUI(){
+  playBtn.textContent = state.playing ? '❚❚' : '▶';
+}
+
+function setPlaying(p){
+  state.playing = p;
+  state.last = 0;
+  if (p && state.t >= SCENES.total - 0.01) state.t = 0;
+  syncUI();
+}
+
+function seek(t){
+  state.t = Math.max(0, Math.min(SCENES.total - 0.001, t));
+  state.fadeFrom = performance.now();
+  state.last = 0;
+  quiz.picked = 0;
+  quiz.pickT = -1;
+  quiz.pickWall = 0;
+  syncProgress();
+}
+
+playBtn.addEventListener('click', function(e){
+  e.stopPropagation();
+  setPlaying(!state.playing);
+});
+
+/* 画布点击：答题选项 */
+cv.addEventListener('click', function(e){
+  var r = cv.getBoundingClientRect();
+  var x = (e.clientX - r.left) / r.width * W;
+  var y = (e.clientY - r.top) / r.height * H;
+  var idx = sceneAt(state.t);
+  if (SCENES[idx].key !== 'quiz') return;
+  var localT = state.t - STARTS[idx];
+  if (localT < 3.4) return;
+  var sp = sceneXY(x, y, 'quiz');
+  x = sp.x; y = sp.y;
+  var opts = quizOptions();
+  for (var i = 0; i < opts.length; i++){
+    var o = opts[i];
+    if (x >= o.x && x <= o.x + o.w && y >= 1110 && y <= 1236){
+      quiz.picked = o.key;
+      quiz.pickT = localT;
+      quiz.pickWall = performance.now();
+      break;
+    }
+  }
+});
+
+/* 键盘 */
+window.addEventListener('keydown', function(e){
+  if (e.code === 'Space' || e.key === ' '){
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON'){
+      return;
+    }
+    e.preventDefault();
+    setPlaying(!state.playing);
+  } else if (e.key === 'ArrowRight'){
+    var idx = sceneAt(state.t);
+    if (idx < SCENES.length - 1) seek(STARTS[idx + 1] + 0.001);
+  } else if (e.key === 'ArrowLeft'){
+    var idx2 = sceneAt(state.t);
+    var local = state.t - STARTS[idx2];
+    if (local > 1.2) seek(STARTS[idx2] + 0.001);
+    else if (idx2 > 0) seek(STARTS[idx2 - 1] + 0.001);
+  } else if (e.key === 'r' || e.key === 'R'){
+    seek(0);
+    setPlaying(true);
+  }
+});
+
+/* 静音定时：鼠标不动则控制条淡出 */
+var hideTimer = null;
+function poke(){
+  bar.classList.add('show');
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(function(){ bar.classList.remove('show'); }, 2200);
+}
+window.addEventListener('mousemove', poke);
+window.addEventListener('touchstart', poke, { passive: true });
+
+/* 侧栏章节列表 */
+var chapterHost = document.getElementById('chapters');
+var keyText = document.getElementById('keyText');
+var chapterLis = [];
+(function buildChapters(){
+  if (!chapterHost) return;
+  for (var i = 0; i < SCENES.length; i++){
+    (function(i){
+      /* 00 封面不作为章节条目 */
+      if (SCENES[i].key === 'cover'){ chapterLis.push(null); return; }
+      var li = document.createElement('li');
+      li.textContent = CHAPTER_NAMES[SCENES[i].key] || SCENES[i].key;
+      li.addEventListener('click', function(){ seek(STARTS[i] + 0.001); setPlaying(true); });
+      chapterHost.appendChild(li);
+      chapterLis.push(li);
+    })(i);
+  }
+})();
+
+var lastChapter = -1;
+function syncChapter(idx){
+  if (idx === lastChapter) return;
+  lastChapter = idx;
+  for (var i = 0; i < chapterLis.length; i++){
+    if (!chapterLis[i]) continue;
+    chapterLis[i].classList.toggle('active', i === idx);
+  }
+  var key = SCENES[idx].key;
+  if (keyText) keyText.textContent = CHAPTER_KEYS[key] || '';
+}
+
+/* 支持 #s3 / #t=24 直接定位 */
+(function initHash(){
+  var h = location.hash.replace('#', '');
+  var mS = h.match(/^s(\d+)$/);
+  var mT = h.match(/^t=([\d.]+)$/);
+  if (mS){
+    var k = Math.min(SCENES.length - 1, Math.max(0, parseInt(mS[1], 10) - 1));
+    state.t = STARTS[k] + 0.5;
+    state.fadeFrom = performance.now() - 9999;
+    state.playing = false;
+    syncUI();
+  } else if (mT){
+    state.t = Math.min(SCENES.total - 0.01, parseFloat(mT[1]));
+    state.fadeFrom = performance.now() - 9999;
+    state.playing = false;
+    syncUI();
+  }
+})();
+
+/* 启动 */
+state.last = 0;
+requestAnimationFrame(loop);
+syncUI();
+poke();
+})();
+</script>
+</body>
+</html>
