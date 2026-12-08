@@ -1,5 +1,5 @@
 /* physics-html 离线缓存：本地优先 + 后台 304 校验，断网可打开 */
-var CACHE = 'ph-offline-v3';
+var CACHE = 'ph-offline-v2';
 var MAX_ITEMS = 240;
 
 self.addEventListener('install', function(e){ self.skipWaiting(); });
