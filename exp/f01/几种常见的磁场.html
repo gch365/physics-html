@@ -1269,10 +1269,9 @@ let scene, camera, renderer, controls;
 
         baseRadii.forEach(r => {
             const curve = new THREE.EllipseCurve(0, 0, r, r, 0, 2 * Math.PI, false, 0);
-            const points = curve.getPoints(64);
-            const geometry = new THREE.BufferGeometry().setFromPoints(points);
-            const material = new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.5 });
-            const ellipse = new THREE.Line(geometry, material);
+            const points = curve.getPoints(64).map(p => new THREE.Vector3(p.x, p.y, 0));
+            const material = new THREE.MeshBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.5 });
+            const ellipse = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), 80, 0.012, 6, true), material);
             ellipse.rotation.y = Math.PI / 2;
             ellipse.userData.baseRadius = r;
             lineGroup.add(ellipse);
@@ -1632,8 +1631,8 @@ const OrbitControls = THREE.OrbitControls;
 
     function draw(pts) {
         const lineopacity = document.getElementById('lineopacity').value;
-        const geo = new THREE.BufferGeometry().setFromPoints(pts);
-        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: COLORS.Line, transparent: true, opacity: lineopacity }));
+        const _c = pts.length === 2 ? new THREE.LineCurve3(pts[0], pts[1]) : new THREE.CatmullRomCurve3(pts);
+        const line = new THREE.Mesh(new THREE.TubeGeometry(_c, Math.max(8, Math.min(pts.length*2, 160)), 0.035, 6, false), new THREE.MeshBasicMaterial({ color: COLORS.Line, transparent: true, opacity: lineopacity }));
         scene.add(line);
         fieldLines.push(line);
 
@@ -1823,8 +1822,8 @@ const OrbitControls = THREE.OrbitControls;
 
     function drawPath(points, isArrow = true, arrowSize = 0.5) {
         const group = new THREE.Group();
-        const geometry = new THREE.BufferGeometry().setFromPoints(points);
-        const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: COLORS.field, transparent: true, opacity: 0.7 }));
+        const _c = points.length === 2 ? new THREE.LineCurve3(points[0], points[1]) : new THREE.CatmullRomCurve3(points);
+        const line = new THREE.Mesh(new THREE.TubeGeometry(_c, Math.max(8, Math.min(points.length*2, 160)), 0.035, 6, false), new THREE.MeshBasicMaterial({ color: COLORS.field, transparent: true, opacity: 0.7 }));
         group.add(line);
 
         if (isArrow && points.length > 2) {
