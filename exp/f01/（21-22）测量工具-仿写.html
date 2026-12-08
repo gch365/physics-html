@@ -45,6 +45,64 @@
       <canvas id="mag"></canvas>
     </div>
     <canvas id="cv"></canvas>
+    <div id="micStage" style="display:none; width:100%; background:#fff; border:1px solid #e3e8ef; border-radius:6px; padding:2px;">
+<svg id="m033_viewport" style="width:100%;display:block" viewBox="0 50 1000 400" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="m033_metalGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#bdc3c7"/>
+                    <stop offset="50%" stop-color="#ffffff"/>
+                    <stop offset="100%" stop-color="#95a5a6"/>
+                </linearGradient>
+                <!-- 刻度只在锥形区域显示 -->
+                <clipPath id="m033_coneClip">
+                    <path d="M 0 145 L 55 110 L 55 290 L 0 255 Z" />
+                </clipPath>
+            </defs>
+
+            <!-- 1. 丝杆 (最底层) -->
+            <rect id="m033_spindle" x="120" y="180" width="600" height="40" fill="#dcdde1" stroke="#95a5a6" />
+
+            <!-- 2. U型尺架 (宽度优化版) -->
+            <g id="m033_frameGroup">
+                <path d="M 110 200 L 110 320 A 150 150 0 0 0 340 320 L 340 200" fill="none" stroke="#2c3e50" stroke-width="45" stroke-linecap="round"/>
+                <rect x="110" y="175" width="25" height="50" fill="#7f8c8d" />
+            </g>
+
+            <!-- 3. 固定套筒 (加长版，长度增加50%) -->
+            <g id="m033_sleeveGroup">
+                <rect x="310" y="165" width="25" height="70" fill="#7f8c8d" />
+                <!-- 长度从原来的380增加至580 -->
+                <rect x="330" y="165" width="580" height="70" fill="url(#m033_metalGrad)" stroke="#7f8c8d" />
+                <line x1="330" y1="200" x2="900" y2="200" stroke="black" stroke-width="1.5" />
+                <g id="m033_mainTicks"></g>
+                
+                <!-- 4. 固定在套筒末端的微调旋钮 (棘轮) -->
+                <g id="m033_fixedKnob">
+                    <rect x="900" y="140" width="70" height="120" rx="4" fill="url(#m033_metalGrad)" stroke="#7f8c8d" />
+                    <!-- 旋钮旋转纹理 -->
+                    <g id="m033_knobTexture"></g>
+                    <!-- 装饰轴帽 -->
+                    <rect x="970" y="170" width="10" height="60" rx="2" fill="#7f8c8d" />
+                </g>
+            </g>
+
+            <!-- 4. 可动刻度筒 (Thimble) -->
+            <g id="m033_thimble">
+                <!-- 尾部 -->
+                <rect x="200" y="135" width="60" height="130" rx="3" fill="url(#m033_metalGrad)" stroke="#7f8c8d" />
+                <!-- 锥形部分 (刻度在此) -->
+                <path d="M 0 145 L 55 110 L 55 290 L 0 255 Z" fill="url(#m033_metalGrad)" stroke="#7f8c8d" />
+                <!-- 刻度线组 -->
+                <g id="m033_thimbleTicks" clip-path="url(#m033_coneClip)"></g>
+                <!-- 圆柱主体 -->
+                <rect x="55" y="110" width="160" height="180" fill="url(#m033_metalGrad)" stroke="#7f8c8d" />
+                <!-- 滚花装饰 -->
+                <rect x="195" y="110" width="20" height="180" fill="#000" opacity="0.1" />
+                
+                
+            </g>
+        </svg>
+    </div>
     <div class="caption" id="cap"></div>
   </div>
   <div class="params">
@@ -85,6 +143,23 @@
         <div class="row"><span class="k">可动刻度部分</span><span class="v" id="rkm">—</span></div>
         <div class="row"><span class="k">旋钮值（不足 0.5 mm）</span><span class="v" id="rn">—</span></div>
       </div>
+    </div>
+    <!-- 精细螺旋测微器面板（合并自 c01/033） -->
+    <div id="m033Panel" style="display:none">
+      <label class="ctl"><div class="lab"><b>测量值 x (mm)</b><span id="m033_xv">3.782</span></div>
+        <input type="range" id="m033_slider" min="0" max="12" step="0.001" value="3.782"></label>
+      <div class="btns">
+        <button type="button" onclick="m033_adjust(-0.01)">−0.01</button>
+        <button type="button" onclick="m033_adjust(0.01)">+0.01</button>
+        <button type="button" onclick="m033_adjust(-0.001)">−0.001</button>
+        <button type="button" onclick="m033_adjust(0.001)">+0.001</button>
+      </div>
+      <div class="btns"><button id="m033_random" class="sec">随机出题</button><button id="m033_showBtn" class="sec">显示读数</button></div>
+      <div class="readout" id="m033_result" style="display:none">
+        <div id="m033_analysis" style="line-height:1.8"></div>
+        <div class="row"><span class="k">读数</span><span class="v"><span id="m033_valTxt">—</span> mm</span></div>
+      </div>
+      <div class="caption">拖动刻度筒或末端旋钮上下滚动可改变读数，也可用滑块精确调节。固定刻度每 0.5 mm，可动刻度每格 0.01 mm，估读到 0.001 mm。</div>
     </div>
   </div>
 </div>
@@ -207,13 +282,20 @@ function draw(){
 // ===== 工具切换 =====
 function switchTool(t){
   tool=t;
-  document.getElementById("caliperPanel").style.display = t==="caliper"?"":"none";
-  document.getElementById("micPanel").style.display = t==="mic"?"":"none";
-  document.getElementById("tCaliper").classList.toggle("on", t==="caliper");
-  document.getElementById("tMic").classList.toggle("on", t==="mic");
-  updatePlayBtn(); updateMeta();
+  const isMic = (t==="mic");
+  document.getElementById("caliperPanel").style.display = isMic?"none":"";
+  document.getElementById("micPanel").style.display = "none";   // 原简化版不再使用
+  document.getElementById("m033Panel").style.display = isMic?"":"none";
+  document.getElementById("tCaliper").classList.toggle("on", !isMic);
+  document.getElementById("tMic").classList.toggle("on", isMic);
+  cv.style.display = isMic?"none":"";                            // 图形区切换
+  document.getElementById("micStage").style.display = isMic?"":"none";
+  cap.style.display = isMic?"none":"";
+  playBtn.parentElement.style.display = isMic?"none":"";        // 精细版有自己的控制
+  sBtn.parentElement.style.display = isMic?"none":"";
   selRect=null; magArea.style.display="none";
-  draw();
+  updateMeta();                                             // 标题/图例随工具切换
+  if(!isMic){ updatePlayBtn(); draw(); }
 }
 function updatePlayBtn(){ playBtn.textContent = (tool==="caliper" ? (playingC?"⏸ 暂停":"▶ 开始") : (playingM?"⏸ 暂停":"▶ 转动")); }
 
@@ -289,6 +371,142 @@ function renderMagRegion(){
 window.addEventListener("resize", draw);
 // 初始化
 setCaliperN(50); switchTool("caliper"); setX(8.654);
+</script>
+<script>
+/* ===== 精细螺旋测微器（合并自 c01/033，解码后内联） ===== */
+(function(){
+const state = {
+val: 3.782,
+pxMm: 25,      
+originX: 330,  
+isDown: false,
+lastY: 0
+};
+const thimble = document.getElementById('m033_thimble');
+const spindle = document.getElementById('m033_spindle');
+const mainTicks = document.getElementById('m033_mainTicks');
+const thimbleTicks = document.getElementById('m033_thimbleTicks');
+const knobTexture = document.getElementById('m033_knobTexture');
+const slider = document.getElementById('m033_slider');
+function init() {
+mainTicks.innerHTML = '';
+for(let i=0; i<=22; i++) {
+let x = state.originX + i * state.pxMm;
+mainTicks.innerHTML += `<line x1="${x}" y1="180" x2="${x}" y2="200" stroke="#000" stroke-width="1.2"/>`;
+mainTicks.innerHTML += `<text x="${x}" y="175" font-size="14" text-anchor="middle">${i}</text>`;
+if(i < 22) {
+let hx = x + state.pxMm/2;
+mainTicks.innerHTML += `<line x1="${hx}" y1="200" x2="${hx}" y2="215" stroke="#000" stroke-width="1"/>`;
+}
+}
+update();
+}
+function update() {
+let xOffset = state.val * state.pxMm;
+thimble.setAttribute('transform', `translate(${state.originX + xOffset}, 0)`);
+spindle.setAttribute('x', 135 + xOffset); 
+thimbleTicks.innerHTML = '';
+const gapY = 10; 
+const totalY = 50 * gapY;
+let phase = (state.val % 0.5) / 0.5;
+let yShift = phase * totalY;
+for(let i=-500; i<=75; i++) {
+let num = (500 - i) % 50;
+if(num < 0) num += 50;
+let y = 200 + (i * gapY) + yShift;
+if(y > 110 && y < 290) {
+let isMajor = num % 5 === 0;
+thimbleTicks.innerHTML += `
+<line x1="2" y1="${y}" x2="${isMajor?18:10}" y2="${y}" stroke="black" stroke-width="1"/>
+${isMajor ? `<text x="22" y="${y+4}" font-size="11" font-weight="bold">${num}</text>` : ''}
+`;
+}
+}
+knobTexture.innerHTML = '';
+for(let j=-5; j<=5; j++) {
+let ty = 200 + (j * 20) + (yShift % 20);
+if(ty > 145 && ty < 255) {
+knobTexture.innerHTML += `<line x1="910" y1="${ty}" x2="960" y2="${ty}" stroke="#7f8c8d" stroke-width="1" opacity="0.6"/>`;
+}
+}
+slider.value = state.val;
+  document.getElementById('m033_xv').textContent = state.val.toFixed(3);
+calcResult();
+}
+function calcResult() {
+let fixed = Math.floor(state.val * 2) / 2;
+let movablePart = state.val - fixed;
+let div = Math.floor(movablePart * 100);
+let est = Math.round((movablePart * 1000) % 10);
+document.getElementById('m033_analysis').innerHTML = `
+固定刻度: ${fixed.toFixed(1)} mm<br>
+可动刻度: ${div} &times; 0.01 = ${(div*0.01).toFixed(2)} mm<br>
+估读数值: 0.00${est} mm
+`;
+document.getElementById('m033_valTxt').innerText = state.val.toFixed(3);
+}
+function adjust(d) {
+state.val = Math.min(Math.max(state.val + d, 0), 12);
+update();
+}
+function randomSet() {
+state.val = Math.random() * 11;
+update();
+document.getElementById('m033_result').style.display = 'none';
+document.getElementById('m033_showBtn').innerText = "显示读数";
+}
+function toggleResult() {
+let r = document.getElementById('m033_result');
+let b = document.getElementById('m033_showBtn');
+let isShow = r.style.display === 'block';
+r.style.display = isShow ? 'none' : 'block';
+b.innerText = isShow ? "显示读数" : "隐藏读数";
+}
+const start = (e) => {
+state.isDown = true;
+state.lastY = e.touches ? e.touches[0].clientY : e.clientY;
+};
+const move = (e) => {
+if(!state.isDown) return;
+let y = e.touches ? e.touches[0].clientY : e.clientY;
+let dy = y - state.lastY;
+state.val = Math.min(Math.max(state.val + dy * 0.001, 0), 7);
+state.lastY = y;
+update();
+};
+const move2 = (e) => {
+if(!state.isDown) return;
+let y = e.touches ? e.touches[0].clientY : e.clientY;
+let dy = y - state.lastY;
+state.val = Math.min(Math.max(state.val + dy * 0.00005, 0), 7);
+state.lastY = y;
+update();
+};
+const end = () => state.isDown = false;
+thimble.addEventListener('mousedown', start);
+thimble.addEventListener('mousemove', move);
+window.addEventListener('mouseup', end);
+thimble.addEventListener('touchstart', start);
+thimble.addEventListener('touchmove', move);
+window.addEventListener('touchend', end);
+const fixedKnob = document.getElementById('m033_fixedKnob');
+fixedKnob.addEventListener('mousedown', start);
+fixedKnob.addEventListener('mousemove', move2);
+window.addEventListener('mouseup', end);
+fixedKnob.addEventListener('touchstart', start);
+fixedKnob.addEventListener('touchmove', move2);
+window.addEventListener('touchend', end);
+slider.addEventListener('input', (e) => {
+state.val = parseFloat(e.target.value);
+update();
+});
+init();
+window.m033_adjust = adjust;
+window.m033_randomSet = randomSet;
+window.m033_toggleResult = toggleResult;
+document.getElementById('m033_random').addEventListener('click', randomSet);
+document.getElementById('m033_showBtn').addEventListener('click', toggleResult);
+})();
 </script>
 </body>
 <!-- 整页缩放控件（教室大屏自适应，比例记忆在本地） -->
