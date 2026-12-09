@@ -1194,6 +1194,9 @@ body { margin: 0; overflow: hidden; font-family: 'Helvetica Neue', Arial, sans-s
 let scene, camera, renderer, controls;
     let wireGroup, compassNeedle, earthFieldArrow;
     const baseRadii = [0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.6, 2.0, 2.5, 3.0, 3.6, 4.2];
+    let fieldFlows = [];
+    let curFlows = [];
+    let flowClock = null;
     
     let params = {
         current: 5,
@@ -1207,6 +1210,7 @@ let scene, camera, renderer, controls;
     function init() {
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0xffffff);
+        flowClock = new THREE.Clock();
 
         camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
         camera.position.set(5, 5, 5);
@@ -1228,6 +1232,65 @@ let scene, camera, renderer, controls;
         createEarthField();
 
         animate();
+    }
+
+    // 沿路径滑动的箭头：让电流 / 磁场方向沿导线、磁感线流动
+    function makeFlowArrows(points, opts) {
+        opts = opts || {};
+        const count = opts.count || 2;
+        const color = (opts.color !== undefined) ? opts.color : 0x555555;
+        const len = opts.len || 0.5;
+        const headLen = opts.headLen || len * 0.55;
+        const headW = opts.headW || headLen * 0.72;
+        const speed = (opts.speed !== undefined) ? opts.speed : 0.2;
+        const phase = (opts.phase !== undefined) ? opts.phase : Math.random();
+        const grp = new THREE.Group();
+
+        const cum = [0];
+        for (let i = 1; i < points.length; i++) cum.push(cum[i - 1] + points[i].distanceTo(points[i - 1]));
+        const total = cum[cum.length - 1] || 1;
+
+        const _p = new THREE.Vector3();
+        const _d = new THREE.Vector3();
+        function sample(u) {
+            u = u - Math.floor(u);
+            const target = u * total;
+            let lo = 0, hi = cum.length - 1;
+            while (lo < hi) {
+                const mid = (lo + hi + 1) >> 1;
+                if (cum[mid] <= target) lo = mid; else hi = mid - 1;
+            }
+            const i0 = Math.min(lo, points.length - 2);
+            const i1 = i0 + 1;
+            const segLen = (cum[i1] - cum[i0]) || 1e-6;
+            const f = (target - cum[i0]) / segLen;
+            _p.copy(points[i0]).lerp(points[i1], f);
+            _d.copy(points[i1]).sub(points[i0]);
+            if (_d.lengthSq() < 1e-12) _d.set(0, 1, 0); else _d.normalize();
+            return { p: _p, d: _d };
+        }
+
+        const arrows = [];
+        for (let k = 0; k < count; k++) {
+            const a = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), len, color, headLen, headW);
+            a.userData.u0 = phase + k / count;
+            grp.add(a);
+            arrows.push(a);
+        }
+
+        const obj = { group: grp, arrows: arrows, reverse: false, speed: speed };
+        obj.update = function (time) {
+            for (let k = 0; k < arrows.length; k++) {
+                const a = arrows[k];
+                let u = a.userData.u0 + time * obj.speed;
+                if (obj.reverse) u = -u;
+                const r = sample(u);
+                a.position.copy(r.p);
+                a.setDirection(r.d);
+            }
+        };
+        obj.update(0);
+        return obj;
     }
 
     function createCompass() {
@@ -1257,34 +1320,47 @@ let scene, camera, renderer, controls;
         wire.rotation.z = Math.PI / 2;
         wireGroup.add(wire);
 
-        const dir = new THREE.Vector3(1, 0, 0);
-        const arrow = new THREE.ArrowHelper(dir, new THREE.Vector3(0, 0, 0), 1.8, 0xff0000, 0.5, 0.45);
-        arrow.name = "wireArrow"; 
-        wireGroup.add(arrow);
+        // 电流方向的红色箭头沿导线滑动
+        const wirePts = [];
+        for (let i = 0; i <= 48; i++) wirePts.push(new THREE.Vector3(-3 + i * (6 / 48), 0, 0));
+        const curFlow = makeFlowArrows(wirePts, {
+            count: 5, len: 0.5, headLen: 0.28, headW: 0.22,
+            color: 0xff0000, speed: 0.22
+        });
+        wireGroup.add(curFlow.group);
+        curFlows.push(curFlow);
 
         const lineGroup = new THREE.Group();
         lineGroup.name = "fieldLines";
-        const arrowGroup = new THREE.Group();
-        arrowGroup.name = "fieldArrows";
 
         baseRadii.forEach(r => {
             const curve = new THREE.EllipseCurve(0, 0, r, r, 0, 2 * Math.PI, false, 0);
-            const points = curve.getPoints(64).map(p => new THREE.Vector3(p.x, p.y, 0));
-            const material = new THREE.MeshBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.5 });
-            const ellipse = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), 80, 0.012, 6, true), material);
+            const points = curve.getPoints(64);
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.5 });
+            const ellipse = new THREE.Line(geometry, material);
             ellipse.rotation.y = Math.PI / 2;
             ellipse.userData.baseRadius = r;
             lineGroup.add(ellipse);
 
-            const arrowDir = new THREE.Vector3(0, 0, -1);
-            const arrowPos = new THREE.Vector3(0, -r, 0); 
-            const arrow = new THREE.ArrowHelper(arrowDir, arrowPos, 0.42, 0x555555, 0.34, 0.30);
-            arrow.userData.baseRadius = r;
-            arrowGroup.add(arrow);
+            // 磁场方向沿磁感线（yz 平面圆）滑动
+            const fpts = [];
+            for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.12) {
+                fpts.push(new THREE.Vector3(0, Math.sin(a) * r, -Math.cos(a) * r));
+            }
+            const fl = makeFlowArrows(fpts, {
+                count: Math.max(2, Math.min(4, Math.round(r * 2))),
+                len: Math.min(0.42, Math.max(0.22, r * 0.22)),
+                headLen: Math.min(0.28, Math.max(0.14, r * 0.16)),
+                headW: Math.min(0.22, Math.max(0.1, r * 0.12)),
+                color: 0x555555, speed: 0.25
+            });
+            fl.baseRadius = r;
+            fieldFlows.push(fl);
+            wireGroup.add(fl.group);
         });
         
         wireGroup.add(lineGroup);
-        wireGroup.add(arrowGroup);
         wireGroup.position.y = 1.5;
         scene.add(wireGroup);
     }
@@ -1334,23 +1410,30 @@ let scene, camera, renderer, controls;
         
         const scaleFactor = 1.4 - (params.current / 20); 
         
+        const t = flowClock ? flowClock.getElapsedTime() : 0;
         const fieldLines = wireGroup.getObjectByName("fieldLines");
-        const fieldArrows = wireGroup.getObjectByName("fieldArrows");
         
         fieldLines.children.forEach(child => {
             child.visible = isFieldVisible;
             child.scale.set(scaleFactor, scaleFactor, scaleFactor);
         });
         
-        fieldArrows.children.forEach(child => {
-            child.visible = isFieldVisible;
-            const currentR = child.userData.baseRadius * scaleFactor;
-            child.position.set(0, -currentR, 0);
-            child.setDirection(new THREE.Vector3(0, 0, -params.currentDir));
-        });
+        // 磁感线方向箭头：沿磁感线流动，位置随电流大小缩放
+        for (let i = 0; i < fieldFlows.length; i++) {
+            const fl = fieldFlows[i];
+            fl.group.visible = isFieldVisible;
+            fl.reverse = params.currentDir < 0;
+            fl.update(t);
+            for (let k = 0; k < fl.arrows.length; k++) fl.arrows[k].position.multiplyScalar(scaleFactor);
+        }
         
-        const wireArrow = wireGroup.getObjectByName("wireArrow");
-        wireArrow.setDirection(new THREE.Vector3(params.currentDir, 0, 0));
+        // 电流方向箭头：沿导线流动
+        for (let i = 0; i < curFlows.length; i++) {
+            const fl = curFlows[i];
+            fl.reverse = params.currentDir < 0;
+            fl.speed = 0.16 + params.current * 0.012;
+            fl.update(t);
+        }
         
         earthFieldArrow.visible = params.showEarth;
 
@@ -1459,12 +1542,16 @@ const OrbitControls = THREE.OrbitControls;
     let fieldLines = [];
     let magneticSources = []; 
 
+    let flows = [];
+    let flowClock = null;
+
     const COLORS = { N: 0xff0000, S: 0x0000bb, Line: 0x222222 };
 
     
     function init() {
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0xffffff);
+        flowClock = new THREE.Clock();
 
         camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
         camera.position.set(15, 12, 20);
@@ -1598,6 +1685,7 @@ const OrbitControls = THREE.OrbitControls;
     function generateFieldLines() {
         fieldLines.forEach(l => scene.remove(l));
         fieldLines = [];
+        flows = [];
         if (!document.getElementById('showLines').checked) return;
 
         const count = parseInt(document.getElementById('lineCount').value);
@@ -1629,19 +1717,80 @@ const OrbitControls = THREE.OrbitControls;
         });
     }
 
+    // 沿路径滑动的箭头：让磁场方向沿磁感线流动
+    function makeFlowArrows(points, opts) {
+        opts = opts || {};
+        const count = opts.count || 2;
+        const color = (opts.color !== undefined) ? opts.color : COLORS.Line;
+        const len = opts.len || 0.8;
+        const headLen = opts.headLen || len * 0.55;
+        const headW = opts.headW || headLen * 0.72;
+        const speed = (opts.speed !== undefined) ? opts.speed : 0.14;
+        const phase = (opts.phase !== undefined) ? opts.phase : Math.random();
+        const grp = new THREE.Group();
+
+        const cum = [0];
+        for (let i = 1; i < points.length; i++) cum.push(cum[i - 1] + points[i].distanceTo(points[i - 1]));
+        const total = cum[cum.length - 1] || 1;
+
+        const _p = new THREE.Vector3();
+        const _d = new THREE.Vector3();
+        function sample(u) {
+            u = u - Math.floor(u);
+            const target = u * total;
+            let lo = 0, hi = cum.length - 1;
+            while (lo < hi) {
+                const mid = (lo + hi + 1) >> 1;
+                if (cum[mid] <= target) lo = mid; else hi = mid - 1;
+            }
+            const i0 = Math.min(lo, points.length - 2);
+            const i1 = i0 + 1;
+            const segLen = (cum[i1] - cum[i0]) || 1e-6;
+            const f = (target - cum[i0]) / segLen;
+            _p.copy(points[i0]).lerp(points[i1], f);
+            _d.copy(points[i1]).sub(points[i0]);
+            if (_d.lengthSq() < 1e-12) _d.set(0, 1, 0); else _d.normalize();
+            return { p: _p, d: _d };
+        }
+
+        const arrows = [];
+        for (let k = 0; k < count; k++) {
+            const a = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), len, color, headLen, headW);
+            a.userData.u0 = phase + k / count;
+            grp.add(a);
+            arrows.push(a);
+        }
+
+        const obj = { group: grp, arrows: arrows, reverse: false, speed: speed };
+        obj.update = function (time) {
+            for (let k = 0; k < arrows.length; k++) {
+                const a = arrows[k];
+                let u = a.userData.u0 + time * obj.speed;
+                if (obj.reverse) u = -u;
+                const r = sample(u);
+                a.position.copy(r.p);
+                a.setDirection(r.d);
+            }
+        };
+        obj.update(0);
+        return obj;
+    }
+
     function draw(pts) {
         const lineopacity = document.getElementById('lineopacity').value;
-        const _c = pts.length === 2 ? new THREE.LineCurve3(pts[0], pts[1]) : new THREE.CatmullRomCurve3(pts);
-        const line = new THREE.Mesh(new THREE.TubeGeometry(_c, Math.max(8, Math.min(pts.length*2, 160)), 0.035, 6, false), new THREE.MeshBasicMaterial({ color: COLORS.Line, transparent: true, opacity: lineopacity }));
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: COLORS.Line, transparent: true, opacity: lineopacity }));
         scene.add(line);
         fieldLines.push(line);
 
         if (pts.length > 10) {
-            const mid = Math.floor(pts.length * 0.5);
-            const dir = new THREE.Vector3().subVectors(pts[mid+1], pts[mid]).normalize();
-            const arrow = new THREE.ArrowHelper(dir, pts[mid], 1.05, COLORS.Line, 0.55, 0.42);
-            scene.add(arrow);
-            fieldLines.push(arrow);
+            const fl = makeFlowArrows(pts, {
+                count: 3, len: 0.85, headLen: 0.5, headW: 0.38,
+                color: COLORS.Line, speed: 0.12
+            });
+            scene.add(fl.group);
+            fieldLines.push(fl.group);
+            flows.push(fl);
         }
     }
 
@@ -1649,6 +1798,7 @@ const OrbitControls = THREE.OrbitControls;
         magnets.forEach(m => scene.remove(m));
         fieldLines.forEach(l => scene.remove(l));
         magnets = []; fieldLines = []; magneticSources = [];
+        flows = [];
 
         const type = document.getElementById('magnetType').value;
         if (type === 'bar') createBarMagnet(0, 0, 0);
@@ -1667,6 +1817,8 @@ const OrbitControls = THREE.OrbitControls;
 
     function animate() {
         requestAnimationFrame(animate);
+        const t = flowClock ? flowClock.getElapsedTime() : 0;
+        for (let i = 0; i < flows.length; i++) flows[i].update(t);
         controls.update();
         renderer.render(scene, camera);
     }
@@ -1754,6 +1906,8 @@ const OrbitControls = THREE.OrbitControls;
     let wireGroup = new THREE.Group();
     let fieldGroup = new THREE.Group();
     let labelGroup = new THREE.Group();
+    let flows = [];
+    let flowClock = null;
 
     const COLORS = {
         wire: 0x0000FF,
@@ -1767,10 +1921,10 @@ const OrbitControls = THREE.OrbitControls;
     function init() {
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0xffffff);
+        flowClock = new THREE.Clock();
 
         camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
         camera.position.set(20, 15, 25);
-
         renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setPixelRatio(window.devicePixelRatio);
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1800,6 +1954,7 @@ const OrbitControls = THREE.OrbitControls;
     }
 
     function clearAll() {
+        flows.length = 0;
         [wireGroup, fieldGroup, labelGroup].forEach(g => {
             while(g.children.length) g.remove(g.children[0]);
         });
@@ -1820,19 +1975,83 @@ const OrbitControls = THREE.OrbitControls;
         if (sectionMode) addCurrentSymbol();
     }
 
-    function drawPath(points, isArrow = true, arrowSize = 0.5) {
+    // 沿路径滑动的箭头：让方向标记"动起来"（电流沿导线、B 沿磁感线）
+    function makeFlowArrows(points, opts) {
+        opts = opts || {};
+        const count = opts.count || 2;
+        const color = (opts.color !== undefined) ? opts.color : COLORS.field;
+        const len = opts.len || 0.8;
+        const headLen = opts.headLen || len * 0.55;
+        const headW = opts.headW || headLen * 0.72;
+        const speed = (opts.speed !== undefined) ? opts.speed : 0.16;
+        const phase = (opts.phase !== undefined) ? opts.phase : Math.random();
+        const grp = new THREE.Group();
+
+        const cum = [0];
+        for (let i = 1; i < points.length; i++) cum.push(cum[i - 1] + points[i].distanceTo(points[i - 1]));
+        const total = cum[cum.length - 1] || 1;
+
+        const _p = new THREE.Vector3();
+        const _d = new THREE.Vector3();
+        function sample(u) {
+            u = u - Math.floor(u);
+            const target = u * total;
+            let lo = 0, hi = cum.length - 1;
+            while (lo < hi) {
+                const mid = (lo + hi + 1) >> 1;
+                if (cum[mid] <= target) lo = mid; else hi = mid - 1;
+            }
+            const i0 = Math.min(lo, points.length - 2);
+            const i1 = i0 + 1;
+            const segLen = (cum[i1] - cum[i0]) || 1e-6;
+            const f = (target - cum[i0]) / segLen;
+            _p.copy(points[i0]).lerp(points[i1], f);
+            _d.copy(points[i1]).sub(points[i0]);
+            if (_d.lengthSq() < 1e-12) _d.set(0, 1, 0); else _d.normalize();
+            return { p: _p, d: _d };
+        }
+
+        const arrows = [];
+        for (let k = 0; k < count; k++) {
+            const a = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), len, color, headLen, headW);
+            a.userData.u0 = phase + k / count;
+            grp.add(a);
+            arrows.push(a);
+        }
+
+        function update(time) {
+            for (let k = 0; k < arrows.length; k++) {
+                const a = arrows[k];
+                const r = sample(a.userData.u0 + time * speed);
+                a.position.copy(r.p);
+                a.setDirection(r.d);
+            }
+        }
+        update(0);
+        return { group: grp, update: update, arrows: arrows };
+    }
+
+    function drawPath(points, isArrow = true, arrowSize = 0.5, arrowCount = 0) {
         const group = new THREE.Group();
-        const _c = points.length === 2 ? new THREE.LineCurve3(points[0], points[1]) : new THREE.CatmullRomCurve3(points);
-        const line = new THREE.Mesh(new THREE.TubeGeometry(_c, Math.max(8, Math.min(points.length*2, 160)), 0.035, 6, false), new THREE.MeshBasicMaterial({ color: COLORS.field, transparent: true, opacity: 0.7 }));
+        const geometry = new THREE.BufferGeometry().setFromPoints(points);
+        const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: COLORS.field, transparent: true, opacity: 0.7 }));
         group.add(line);
 
         if (isArrow && points.length > 2) {
-            const mid = Math.floor(points.length * 0.5);
-            const p1 = points[mid];
-            const p2 = points[mid + 1] || points[0];
-            const dirVec = new THREE.Vector3().subVectors(p2, p1).normalize();
-            const arrow = new THREE.ArrowHelper(dirVec, p1, arrowSize*1.7, COLORS.field, arrowSize*1.05, arrowSize*0.8);
-            group.add(arrow);
+            let plen = 0;
+            for (let i = 1; i < points.length; i++) plen += points[i].distanceTo(points[i - 1]);
+            const count = arrowCount || Math.max(2, Math.min(4, Math.round(plen / 5)));
+            const len = Math.min(1.15, Math.max(0.5, arrowSize * 1.7));
+            const flow = makeFlowArrows(points, {
+                count: count,
+                len: len,
+                headLen: len * 0.55,
+                headW: len * 0.4,
+                color: COLORS.field,
+                speed: 0.18
+            });
+            group.add(flow.group);
+            flows.push(flow);
         }
         return group;
     }
@@ -1842,8 +2061,16 @@ const OrbitControls = THREE.OrbitControls;
         const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 18, 16), new THREE.MeshPhongMaterial({ color: COLORS.wire }));
         wireGroup.add(wire);
 
-        const arrowI = new THREE.ArrowHelper(new THREE.Vector3(0, dir, 0), new THREE.Vector3(0, -dir*5, 0), 10, COLORS.current, 2.2, 1.3);
-        wireGroup.add(arrowI);
+        // 电流方向的红色箭头沿导线滑动
+        const wirePts = [];
+        for (let i = 0; i <= 60; i++) wirePts.push(new THREE.Vector3(0, -8.6 + i * (17.2 / 60), 0));
+        if (dir < 0) wirePts.reverse();
+        const curFlow = makeFlowArrows(wirePts, {
+            count: 7, len: 1.3, headLen: 0.78, headW: 0.62,
+            color: COLORS.current, speed: 0.13
+        });
+        wireGroup.add(curFlow.group);
+        flows.push(curFlow);
         
 
         const radii = [1.2, 2.3, 4.0, 6.5, 10.0];
@@ -1867,11 +2094,16 @@ const OrbitControls = THREE.OrbitControls;
         torus.rotation.x = Math.PI/2;
         wireGroup.add(torus);
 
-        for(let a=0; a<Math.PI*2; a+=Math.PI/2) {
-            const p = new THREE.Vector3(Math.cos(a)*R, 0, Math.sin(a)*R);
-            const d = new THREE.Vector3(-Math.sin(a)*dir, 0, Math.cos(a)*dir);
-            wireGroup.add(new THREE.ArrowHelper(d, p, 2.2, COLORS.current, 0.95, 0.7));
-        }
+        // 电流方向的红色箭头沿环形导线滑动
+        const loopPts = [];
+        for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.05) loopPts.push(new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R));
+        if (dir < 0) loopPts.reverse();
+        const curFlow = makeFlowArrows(loopPts, {
+            count: 8, len: 1.8, headLen: 1.0, headW: 0.8,
+            color: COLORS.current, speed: 0.1
+        });
+        wireGroup.add(curFlow.group);
+        flows.push(curFlow);
 
         
         const loopRadii = [0.8, 1.5, 3.2]; 
@@ -1912,13 +2144,28 @@ const OrbitControls = THREE.OrbitControls;
             const y = (t - 0.5) * len;
             const z = radius * Math.sin(t * Math.PI * 2 * turns);
             spiralPts.push(new THREE.Vector3(x, y, z));
-            if(i % 25 === 0 && i < 430) {
-                const d = new THREE.Vector3(-Math.sin(t*Math.PI*2*turns)*dir, 0.12*dir, Math.cos(t*Math.PI*2*turns)*dir).normalize();
-                wireGroup.add(new THREE.ArrowHelper(d, new THREE.Vector3(x,y,z), 1.4, COLORS.current, 0.7, 0.5));
-            }
         }
         const curve = new THREE.CatmullRomCurve3(spiralPts);
         wireGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 400, 0.15, 8, false), new THREE.MeshPhongMaterial({color: COLORS.wire})));
+
+        // 电流方向的红色箭头沿螺线管导线滑动（路径略向外偏移，避免被线圈遮挡）
+        const solPts = [];
+        const rFlow = radius + 0.32;
+        for (let i = -100; i <= 550; i++) {
+            const t = i / 450;
+            solPts.push(new THREE.Vector3(
+                rFlow * Math.cos(t * Math.PI * 2 * turns),
+                (t - 0.5) * len,
+                rFlow * Math.sin(t * Math.PI * 2 * turns)
+            ));
+        }
+        if (dir < 0) solPts.reverse();
+        const curFlow = makeFlowArrows(solPts, {
+            count: 12, len: 1.15, headLen: 0.7, headW: 0.55,
+            color: COLORS.current, speed: 0.045
+        });
+        wireGroup.add(curFlow.group);
+        flows.push(curFlow);
 
         
         for (let i = 0; i < count; i++) {
@@ -1939,7 +2186,7 @@ const OrbitControls = THREE.OrbitControls;
                 pts.push(pts[0]);
                 
                 if(dir > 0) pts.reverse(); 
-                pivot.add(drawPath(pts, true, 0.45));
+                pivot.add(drawPath(pts, true, 0.45, 2));
             }
             pivot.rotation.y = angle;
             fieldGroup.add(pivot);
@@ -1975,6 +2222,8 @@ const OrbitControls = THREE.OrbitControls;
 
     function animate() {
         requestAnimationFrame(animate);
+        const t = flowClock ? flowClock.getElapsedTime() : 0;
+        for (let i = 0; i < flows.length; i++) flows[i].update(t);
         controls.update();
         renderer.render(scene, camera);
     }
