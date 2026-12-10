@@ -77,7 +77,8 @@
     <div class="legend"><i style="background:#ff3b3b"></i>红色箭头：电流 I　<i style="background:#cbe9ff"></i>淡蓝箭头：合磁场 B</div>
   </div>
   <div class="btns"><button id="btnTop">⤓ 俯视截面</button><button id="btnReset">⟲ 重置视角</button></div>
-  <p class="hint">左键拖动旋转 · 滚轮缩放 · 右键平移<br>键盘 1 / 2 / 3 切换导线数量</p>
+  <div class="btns"><button id="btnPos">⌖ 导线复位</button></div>
+  <p class="hint">直接拖动导线改变位置，磁感线与合场实时更新<br>空白处拖动旋转 · 滚轮缩放 · 键盘 1/2/3 切换导线，R 复位导线</p>
 </div>
 <div id="corner">安培定则：右手握住导线，拇指指电流，<br>四指环绕方向即磁感线方向</div>
 
@@ -1142,7 +1143,7 @@
 (function(){
   var V3 = THREE.Vector3;
   var COLORS = [0x4fc3ff, 0xffb74d, 0x8ce38d];
-  var state = { count:2, layout:'parallel', dirs:[1,-1,1], ringCount:4, showField:true, showVec:true, showMark:true, showNeedle:false };
+  var state = { count:2, layout:'parallel', dirs:[1,-1,1], ringCount:4, posCustom:[null,null,null], showField:true, showVec:true, showMark:true, showNeedle:false };
   var scene, camera, renderer, controls;
   var wireG, fieldG, vecG, markG;
   var wireDefs = [];
@@ -1162,10 +1163,11 @@
     controls.target.set(0,0,0);
     wireG = new THREE.Group(); fieldG = new THREE.Group(); vecG = new THREE.Group(); markG = new THREE.Group();
     scene.add(wireG); scene.add(fieldG); scene.add(vecG); scene.add(markG);
-    bindUI(); build();
+    bindUI(); bindDrag(); build();
     addEventListener('resize', onResize);
     addEventListener('keydown', function(e){
       if(e.key==='1'||e.key==='2'||e.key==='3') setCount(parseInt(e.key,10));
+      if(e.key==='r'||e.key==='R') resetPositions();
     });
   }
 
@@ -1175,7 +1177,18 @@
     renderer.setSize(innerWidth, innerHeight);
   }
 
-  function clearGroup(g){ while(g.children.length) g.remove(g.children[0]); }
+  function clearGroup(g){
+    while(g.children.length){
+      var c = g.children[0]; g.remove(c);
+      c.traverse(function(n){
+        if(n.geometry) n.geometry.dispose();
+        if(n.material){
+          var ms = Array.isArray(n.material) ? n.material : [n.material];
+          ms.forEach(function(m){ if(m.map) m.map.dispose(); m.dispose(); });
+        }
+      });
+    }
+  }
 
   function basisOf(axis){
     if(Math.abs(axis.y)>.5) return {u:new V3(0,0,1), v:new V3(1,0,0)}; // Z x X = Y
@@ -1195,6 +1208,7 @@
         else if(i===1){ axis=new V3(1,0,0); pos=new V3(0,-4.6,4.6); }
         else { axis=new V3(0,0,1); pos=new V3(5.2,4.6,0); }
       }
+      if(state.posCustom[i]) pos = state.posCustom[i].clone();
       arr.push({axis:axis, pos:pos, sign:state.dirs[i], color:COLORS[i],
                 name:'ABC'.charAt(i), b:basisOf(axis)});
     }
@@ -1256,12 +1270,19 @@
     clearGroup(wireG); clearGroup(fieldG); clearGroup(vecG); clearGroup(markG);
     wireDefs = makeWires();
 
-    wireDefs.forEach(function(w){
+    wireDefs.forEach(function(w, i){
       var cyl = new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,14,20),
         new THREE.MeshPhongMaterial({color:w.color, emissive:w.color, emissiveIntensity:.2}));
       cyl.quaternion.setFromUnitVectors(new V3(0,1,0), w.axis);
       cyl.position.copy(w.pos);
+      cyl.userData.wireIndex = i;
       wireG.add(cyl);
+      var pick = new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,14,12),
+        new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false}));
+      pick.quaternion.copy(cyl.quaternion);
+      pick.position.copy(w.pos);
+      pick.userData.wireIndex = i;
+      wireG.add(pick);
 
       var dir = w.axis.clone().multiplyScalar(w.sign);
       var org = w.pos.clone().addScaledVector(dir, -4.6);
@@ -1351,6 +1372,7 @@
     document.querySelectorAll('#segLayout button').forEach(function(b){
       b.onclick=function(){
         state.layout=b.dataset.v;
+        state.posCustom=[null,null,null];
         syncSeg('segLayout',b); renderDirs(); build();
       };
     });
@@ -1368,7 +1390,88 @@
     document.getElementById('btnReset').onclick=function(){
       camera.position.set(21,15,25); controls.target.set(0,0,0); controls.update();
     };
+    document.getElementById('btnPos').onclick=resetPositions;
     renderDirs();
+  }
+
+  function resetPositions(){
+    state.posCustom=[null,null,null];
+    build();
+  }
+  var rebuildPending = false;
+  function scheduleBuild(){
+    if(rebuildPending) return;
+    rebuildPending = true;
+    requestAnimationFrame(function(){ rebuildPending=false; build(); });
+  }
+  var raycaster = new THREE.Raycaster();
+  var ndc = new THREE.Vector2();
+  var dragPlane = new THREE.Plane();
+  var dragOffset = new V3();
+  var hitPoint = new V3();
+  var dragIndex = -1;
+
+  function setNDC(e){
+    var r = renderer.domElement.getBoundingClientRect();
+    ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  }
+  function pickWire(e){
+    setNDC(e);
+    raycaster.setFromCamera(ndc, camera);
+    var hits = raycaster.intersectObjects(wireG.children, false);
+    for(var i=0;i<hits.length;i++){
+      var idx = hits[i].object.userData.wireIndex;
+      if(idx !== undefined) return idx;
+    }
+    return -1;
+  }
+  function bindDrag(){
+    var el = renderer.domElement;
+    el.addEventListener('pointerdown', function(e){
+      if(e.button !== 0) return;
+      var idx = pickWire(e);
+      if(idx < 0) return;
+      dragIndex = idx;
+      var w = wireDefs[dragIndex];
+      dragPlane.setFromNormalAndCoplanarPoint(w.axis, w.pos);
+      if(raycaster.ray.intersectPlane(dragPlane, hitPoint)) dragOffset.copy(w.pos).sub(hitPoint);
+      else dragOffset.set(0,0,0);
+      controls.enabled = false;
+      el.style.cursor = 'grabbing';
+      e.stopImmediatePropagation(); e.preventDefault();
+      try{ el.setPointerCapture(e.pointerId); }catch(_){}
+    }, true);
+    el.addEventListener('pointermove', function(e){
+      if(dragIndex < 0){
+        el.style.cursor = pickWire(e) >= 0 ? 'grab' : 'default';
+        return;
+      }
+      e.stopImmediatePropagation(); e.preventDefault();
+      setNDC(e);
+      raycaster.setFromCamera(ndc, camera);
+      if(!raycaster.ray.intersectPlane(dragPlane, hitPoint)) return;
+      var w = wireDefs[dragIndex];
+      var np = hitPoint.clone().add(dragOffset);
+      var along = w.pos.dot(w.axis);
+      np.addScaledVector(w.axis, along - np.dot(w.axis));
+      np.x = Math.max(-11, Math.min(11, np.x));
+      np.y = Math.max(-11, Math.min(11, np.y));
+      np.z = Math.max(-11, Math.min(11, np.z));
+      state.posCustom[dragIndex] = np.clone();
+      w.pos.copy(np);
+      scheduleBuild();
+    }, true);
+    function endDrag(e){
+      if(dragIndex < 0) return;
+      e.stopImmediatePropagation();
+      dragIndex = -1;
+      controls.enabled = true;
+      el.style.cursor = 'default';
+      try{ el.releasePointerCapture(e.pointerId); }catch(_){}
+    }
+    el.addEventListener('pointerup', endDrag, true);
+    el.addEventListener('pointercancel', endDrag, true);
   }
 
   function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); }
