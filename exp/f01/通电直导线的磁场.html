@@ -32,6 +32,8 @@
   .seg button:hover{background:rgba(255,255,255,.11);}
   .seg button.on{background:linear-gradient(180deg,#3a7bff,#2f63e0);border-color:#5a90ff;color:#fff;
                  box-shadow:0 4px 14px rgba(58,123,255,.3);}
+  #segInk{flex-wrap:wrap;}
+  #segInk button{flex:1 1 30%;white-space:nowrap;font-size:12px;}
   .dir-row{display:flex;align-items:center;gap:7px;margin-bottom:7px;font-size:12.5px;color:#dce8fa;}
   .dir-row .dot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 8px currentColor;flex:none;}
   .dir-row .nm{flex:1;}
@@ -86,7 +88,7 @@
   <div class="sec">
     <span class="lab">课堂标注（切换后直接在画面上画）</span>
     <div class="seg" id="segInk">
-      <button data-v="none" class="on">✋ 交互</button><button data-v="free">✏ 书写</button><button data-v="line">╱ 直线</button><button data-v="ray">➜ 射线</button>
+      <button data-v="none" class="on">✋ 交互</button><button data-v="free">✏ 书写</button><button data-v="line">╱ 直线</button><button data-v="ray">➜ 射线</button><button data-v="eraser">🧽 橡皮</button>
     </div>
     <div class="seg" id="segInkColor" style="margin-top:6px;align-items:center;">
       <button class="cdot on" data-v="#ff4d4d" style="background:#ff4d4d"></button>
@@ -97,7 +99,7 @@
       <select class="ink-sel" id="inkWidth"><option value="2">细</option><option value="4" selected>中</option><option value="7">粗</option></select>
       <button id="inkUndo" style="flex:0 0 44px;">↩</button><button id="inkClear" style="flex:0 0 44px;">🗑</button>
     </div>
-    <p class="hint" style="margin-top:6px">点「✋ 交互」恢复操作；射线点两下：起点→终点</p>
+    <p class="hint" style="margin-top:6px">点「✋ 交互」恢复操作；橡皮擦点/拖笔画擦除；射线点两下：起点→终点</p>
   </div>
   <div class="btns"><button id="btnTop">⤓ 俯视截面</button><button id="btnReset">⟲ 重置视角</button></div>
   <div class="btns"><button id="btnPos">⌖ 导线复位</button></div>
@@ -1583,11 +1585,41 @@
     for(var i=0;i<strokes.length;i++) drawStroke(strokes[i]);
     if(cur) drawStroke(cur);
   }
+  function distSeg(p, a, b){
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var l2 = dx*dx + dy*dy;
+    if(l2 < 1e-6) return Math.hypot(p.x - a.x, p.y - a.y);
+    var t = ((p.x - a.x)*dx + (p.y - a.y)*dy) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p.x - (a.x + t*dx), p.y - (a.y + t*dy));
+  }
+  function hitTest(p){
+    for(var i = strokes.length - 1; i >= 0; i--){
+      var pts = strokes[i].points;
+      if(!pts || !pts.length) continue;
+      var tol = Math.max(11, strokes[i].width/2 + 8);
+      if(strokes[i].type === 'free'){
+        if(pts.length === 1){ if(Math.hypot(p.x-pts[0].x, p.y-pts[0].y) <= tol) return i; }
+        for(var j = 0; j < pts.length - 1; j++){
+          if(distSeg(p, pts[j], pts[j+1]) <= tol) return i;
+        }
+      }else if(pts.length >= 2){
+        if(distSeg(p, pts[0], pts[1]) <= tol) return i;
+      }
+    }
+    return -1;
+  }
+  function eraseAt(p){
+    var idx = hitTest(p);
+    if(idx < 0) return;
+    strokes.splice(idx, 1);
+    redraw();
+  }
   function setMode(m){
     mode = m;
     pending = false; cur = null; drawing = false;
     cv.style.pointerEvents = (m === 'none') ? 'none' : 'auto';
-    cv.style.cursor = (m === 'none') ? 'default' : 'crosshair';
+    cv.style.cursor = (m === 'none') ? 'default' : (m === 'eraser' ? 'cell' : 'crosshair');
     Array.prototype.forEach.call(document.querySelectorAll('#segInk button'), function(b){
       b.classList.toggle('on', b.dataset.v === m);
     });
@@ -1596,6 +1628,11 @@
     if(mode === 'none') return;
     e.preventDefault();
     var p = pos(e);
+    if(mode === 'eraser'){
+      drawing = true;
+      eraseAt(p);
+      return;
+    }
     if(mode === 'ray'){
       if(pending && cur){
         cur.points[1] = p;
@@ -1616,6 +1653,10 @@
     redraw();
   });
   cv.addEventListener('pointermove', function(e){
+    if(mode === 'eraser'){
+      if(drawing) eraseAt(pos(e));
+      return;
+    }
     if(!drawing || !cur) return;
     e.preventDefault();
     var p = pos(e);
@@ -1624,7 +1665,7 @@
     redraw();
   });
   function end(e){
-    if(mode === 'ray') return;
+    if(mode === 'ray' || mode === 'eraser'){ drawing = false; return; }
     if(!drawing) return;
     drawing = false;
     if(cur && (cur.type !== 'free' || cur.points.length > 1)) strokes.push(cur);
