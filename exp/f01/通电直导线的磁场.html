@@ -1143,6 +1143,7 @@
 (function(){
   var V3 = THREE.Vector3;
   var COLORS = [0x4fc3ff, 0xffb74d, 0x8ce38d];
+  var FIELD_COLORS = [0x4fc3ff, 0xffffff, 0x8ce38d];
   var state = { count:2, layout:'parallel', dirs:[1,-1,1], ringCount:4, posCustom:[null,null,null], showField:true, showVec:true, showMark:true, showNeedle:false };
   var scene, camera, renderer, controls;
   var wireG, fieldG, vecG, markG, flowG;
@@ -1307,11 +1308,15 @@
               .addScaledVector(w.b.u,Math.cos(a)*r).addScaledVector(w.b.v,Math.sin(a)*r));
           }
           if(w.sign<0) pts.reverse();
-          fieldG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(w.color,.5)));
+          var curve = new THREE.CatmullRomCurve3(pts.slice(0,-1), true);
+          fieldG.add(new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 80, .04, 6, true),
+            new THREE.MeshBasicMaterial({color:FIELD_COLORS[i], transparent:true, opacity:.55,
+              blending:THREE.AdditiveBlending, depthWrite:false})));
           if(ri===Math.floor(radii.length/2) && li===0){
             var k=Math.floor(pts.length*.25);
             var tang=pts[k+1].clone().sub(pts[k]).normalize();
-            fieldG.add(faintArrow(tang, pts[k], 1.15, w.color, .5, .34, .95));
+            fieldG.add(faintArrow(tang, pts[k], 1.15, FIELD_COLORS[i], .5, .34, .95));
           }
         });
       });
