@@ -74,7 +74,7 @@
     <label class="chk"><input type="checkbox" id="showVec" checked> 显示合磁场（截面箭头）</label>
     <label class="chk"><input type="checkbox" id="showMark" checked> 显示 ⊙ / ⊗ 电流符号</label>
     <label class="chk"><input type="checkbox" id="showNeedle"> 显示小磁针</label>
-    <div class="legend"><i style="background:#ff3b3b"></i>红色箭头：电流 I　<i style="background:#cbe9ff"></i>淡蓝箭头：合磁场 B</div>
+    <div class="legend"><i style="background:#ff3b3b"></i>红色流动箭头：电流 I　<i style="background:#cbe9ff"></i>淡蓝箭头：合磁场 B</div>
   </div>
   <div class="btns"><button id="btnTop">⤓ 俯视截面</button><button id="btnReset">⟲ 重置视角</button></div>
   <div class="btns"><button id="btnPos">⌖ 导线复位</button></div>
@@ -1145,8 +1145,9 @@
   var COLORS = [0x4fc3ff, 0xffb74d, 0x8ce38d];
   var state = { count:2, layout:'parallel', dirs:[1,-1,1], ringCount:4, posCustom:[null,null,null], showField:true, showVec:true, showMark:true, showNeedle:false };
   var scene, camera, renderer, controls;
-  var wireG, fieldG, vecG, markG;
+  var wireG, fieldG, vecG, markG, flowG;
   var wireDefs = [];
+  var flowParticles = [];
 
   init(); animate();
 
@@ -1161,8 +1162,8 @@
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.target.set(0,0,0);
-    wireG = new THREE.Group(); fieldG = new THREE.Group(); vecG = new THREE.Group(); markG = new THREE.Group();
-    scene.add(wireG); scene.add(fieldG); scene.add(vecG); scene.add(markG);
+    wireG = new THREE.Group(); fieldG = new THREE.Group(); vecG = new THREE.Group(); markG = new THREE.Group(); flowG = new THREE.Group();
+    scene.add(wireG); scene.add(fieldG); scene.add(vecG); scene.add(markG); scene.add(flowG);
     bindUI(); bindDrag(); build();
     addEventListener('resize', onResize);
     addEventListener('keydown', function(e){
@@ -1267,7 +1268,7 @@
   function hex(c){ return '#'+('000000'+c.toString(16)).slice(-6); }
 
   function build(){
-    clearGroup(wireG); clearGroup(fieldG); clearGroup(vecG); clearGroup(markG);
+    clearGroup(wireG); clearGroup(fieldG); clearGroup(vecG); clearGroup(markG); clearGroup(flowG); flowParticles = [];
     wireDefs = makeWires();
 
     wireDefs.forEach(function(w, i){
@@ -1285,8 +1286,14 @@
       wireG.add(pick);
 
       var dir = w.axis.clone().multiplyScalar(w.sign);
-      var org = w.pos.clone().addScaledVector(dir, -4.6);
-      wireG.add(faintArrow(dir, org, 9.2, 0xff3b3b, 1.7, .95, .95));
+      for(var fi=0; fi<8; fi++){
+        var arrow = new THREE.Mesh(new THREE.ConeGeometry(.34, .95, 12),
+          new THREE.MeshBasicMaterial({color:0xff4d4d, transparent:true, opacity:.9, depthWrite:false}));
+        arrow.quaternion.setFromUnitVectors(new V3(0,1,0), dir);
+        arrow.renderOrder = 5;
+        flowG.add(arrow);
+        flowParticles.push({mesh:arrow, wireIndex:i, offset:fi/8});
+      }
 
       var dense = (state.count===3 || state.layout==='vertical');
       var allR = dense ? [2.3,4.0,5.7,7.4,9.1,10.8] : [1.9,3.4,4.9,6.4,7.9,9.4];
@@ -1474,7 +1481,20 @@
     el.addEventListener('pointercancel', endDrag, true);
   }
 
-  function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); }
+  function animate(){
+    requestAnimationFrame(animate);
+    var t = performance.now()/1000;
+    flowParticles.forEach(function(p){
+      var w = wireDefs[p.wireIndex];
+      if(!w){ p.mesh.visible=false; return; }
+      var dir = w.axis.clone().multiplyScalar(w.sign);
+      var ph = (t/7 + p.offset) % 1;
+      p.mesh.position.copy(w.pos).addScaledVector(dir, -7 + 14*ph);
+      p.mesh.material.opacity = 0.18 + 0.82*Math.sin(Math.PI*ph);
+      p.mesh.visible = true;
+    });
+    controls.update(); renderer.render(scene,camera);
+  }
 })();
 </script>
 </body>
