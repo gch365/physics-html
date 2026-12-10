@@ -97,7 +97,7 @@
       <select class="ink-sel" id="inkWidth"><option value="2">细</option><option value="4" selected>中</option><option value="7">粗</option></select>
       <button id="inkUndo" style="flex:0 0 44px;">↩</button><button id="inkClear" style="flex:0 0 44px;">🗑</button>
     </div>
-    <p class="hint" style="margin-top:6px">画完点「✋ 交互」恢复旋转/拖导线；射线自动延伸到画面边缘并带箭头</p>
+    <p class="hint" style="margin-top:6px">点「✋ 交互」恢复操作；射线点两下：起点→终点</p>
   </div>
   <div class="btns"><button id="btnTop">⤓ 俯视截面</button><button id="btnReset">⟲ 重置视角</button></div>
   <div class="btns"><button id="btnPos">⌖ 导线复位</button></div>
@@ -1534,7 +1534,7 @@
   var cv = document.getElementById('ink');
   var ctx = cv.getContext('2d');
   var mode = 'none', color = '#ff4d4d', width = 4;
-  var strokes = [], cur = null, drawing = false;
+  var strokes = [], cur = null, drawing = false, pending = false;
   var dpr = Math.min(window.devicePixelRatio || 1, 2);
   window.__ink = { get strokes(){ return strokes; }, setMode: function(m){ setMode(m); } };
 
@@ -1547,15 +1547,6 @@
     redraw();
   }
   function pos(e){ var r = cv.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
-  function edgePoint(a, dx, dy){
-    var t = Infinity;
-    if(dx > 0) t = Math.min(t, (innerWidth - a.x)/dx);
-    else if(dx < 0) t = Math.min(t, -a.x/dx);
-    if(dy > 0) t = Math.min(t, (innerHeight - a.y)/dy);
-    else if(dy < 0) t = Math.min(t, -a.y/dy);
-    if(!isFinite(t)) t = 0;
-    return t;
-  }
   function drawStroke(s){
     var p = s.points;
     if(!p || !p.length) return;
@@ -1577,16 +1568,12 @@
       var dx = b.x-a.x, dy = b.y-a.y, len = Math.hypot(dx,dy);
       if(len < 1) return;
       dx /= len; dy /= len;
-      var t = edgePoint(a, dx, dy);
-      if(t < 8) return;
-      var ex = a.x+dx*t, ey = a.y+dy*t;
-      ctx.moveTo(a.x, a.y); ctx.lineTo(ex, ey);
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
       var ang = Math.atan2(dy, dx), ah = Math.min(18, Math.max(10, s.width*3));
-      var hx = a.x+dx*Math.max(12,t-26), hy = a.y+dy*Math.max(12,t-26);
-      ctx.moveTo(hx + Math.cos(ang)*10, hy + Math.sin(ang)*10);
-      ctx.lineTo(hx - ah*Math.cos(ang-.5), hy - ah*Math.sin(ang-.5));
-      ctx.moveTo(hx + Math.cos(ang)*10, hy + Math.sin(ang)*10);
-      ctx.lineTo(hx - ah*Math.cos(ang+.5), hy - ah*Math.sin(ang+.5));
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - ah*Math.cos(ang-.5), b.y - ah*Math.sin(ang-.5));
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - ah*Math.cos(ang+.5), b.y - ah*Math.sin(ang+.5));
     }
     ctx.stroke();
     ctx.shadowBlur = 0;
@@ -1598,6 +1585,7 @@
   }
   function setMode(m){
     mode = m;
+    pending = false; cur = null; drawing = false;
     cv.style.pointerEvents = (m === 'none') ? 'none' : 'auto';
     cv.style.cursor = (m === 'none') ? 'default' : 'crosshair';
     Array.prototype.forEach.call(document.querySelectorAll('#segInk button'), function(b){
@@ -1607,9 +1595,22 @@
   cv.addEventListener('pointerdown', function(e){
     if(mode === 'none') return;
     e.preventDefault();
+    var p = pos(e);
+    if(mode === 'ray'){
+      if(pending && cur){
+        cur.points[1] = p;
+        strokes.push(cur);
+        cur = null; pending = false; drawing = false;
+        redraw();
+        return;
+      }
+      pending = true; drawing = true;
+      cur = {type:'ray', color:color, width:width, points:[p,p]};
+      redraw();
+      return;
+    }
     try{ cv.setPointerCapture(e.pointerId); }catch(_){}
     drawing = true;
-    var p = pos(e);
     cur = {type:mode, color:color, width:width, points:[p]};
     if(mode !== 'free') cur.points.push(p);
     redraw();
@@ -1623,6 +1624,7 @@
     redraw();
   });
   function end(e){
+    if(mode === 'ray') return;
     if(!drawing) return;
     drawing = false;
     if(cur && (cur.type !== 'free' || cur.points.length > 1)) strokes.push(cur);
