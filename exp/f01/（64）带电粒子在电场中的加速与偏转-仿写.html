@@ -40,7 +40,7 @@
 <div class="wrap">
   <div class="stage">
     <h2>带电粒子在电场中的加速与偏转（示波管模型）</h2>
-    <p class="caption">粒子从左侧粒子源出发：先在<b>加速电场</b>（竖直极板）中被水平加速，再进入<b>偏转电场</b>（水平极板）受竖直偏转，离开后<b>匀速直线</b>打到右侧竖直荧光屏。滑块调参后用 RK4 实时数值求解 ODE。<b>位移从进入偏转板处 (0,0) 起算</b>，分水平 Δx、竖直 Δy 两分量。默认只显示粒子本体与装置；用右侧四个按钮叠加显示受力、速度矢量、轨迹与位移分量。</p>
+    <p class="caption">粒子从左侧粒子源出发：先在<b>加速电场</b>（竖直极板）中被水平加速，再进入<b>偏转电场</b>（水平极板）受竖直偏转，离开后<b>匀速直线</b>打到右侧竖直荧光屏。滑块调参后用 RK4 实时数值求解 ODE。<b>位移从进入偏转板处 (0,0) 起算</b>，分水平 Δx、竖直 Δy 两分量。默认只显示粒子本体与装置；用右侧五个按钮叠加显示受力、速度矢量、轨迹、位移分量与<b>反向延长线</b>（沿速度反向延长，与光轴交点恒为水平位移的中点：板内为 x/2，出板后固定为板长中点 L/2）。</p>
     <canvas id="cv" width="680" height="560"></canvas>
     <div class="legend">
       <span><i style="background:#006400"></i>极板</span>&nbsp;
@@ -49,7 +49,8 @@
       <span><i style="background:#fb8c00"></i>速度矢量</span>&nbsp;
       <span><i style="background:#1e88e5"></i>轨迹</span>&nbsp;
       <span><i style="background:#00897b"></i>位移 Δx</span>&nbsp;
-      <span><i style="background:#8e24aa"></i>位移 Δy</span>
+      <span><i style="background:#8e24aa"></i>位移 Δy</span>&nbsp;
+      <span><i style="background:#757575"></i>反向延长线</span>
     </div>
   </div>
 
@@ -80,6 +81,7 @@
       <button type="button" id="btnVel">② 速度矢量</button>
       <button type="button" id="btnTraj">③ 轨迹</button>
       <button type="button" id="btnDisp">④ 位移轨迹</button>
+      <button type="button" id="btnExt">⑤ 反向延长线</button>
     </div>
 
     <div class="btns">
@@ -134,7 +136,7 @@ const x0w = -s - d0;       // 粒子源横坐标 = -s-d0
 let traj=[], idxStop=0, stopReason='time', idx=0;
 let playing=false, lastTs=null, idxFrac=0;   // idxFrac：播放用小步进数（避免 0.1× 时取整卡住）
 // 四个叠加显示开关，默认全部关闭
-let showForce=false, showVel=false, showTraj=false, showDisp=false;
+let showForce=false, showVel=false, showTraj=false, showDisp=false, showExt=false;
 
 // ===== 物理：ODE 数值积分（RK4）=====
 // 状态 [x, y, Vx, Vy]，与 GGB 等价（已把 +aa/-aa 初值补偿消掉）
@@ -320,6 +322,22 @@ function draw(){
     }
   }
 
+  // ⑤ 反向延长线：过 P 沿速度反向延长，与光轴 y=0 的交点
+  // 物理结论：交点恒为「水平位移的中点」——板内 x/2；出板后速度不再改变，固定交于板长中点 L/2
+  if(showExt && p[0] > 1e-6 && Math.abs(p[3]) > 1e-6 && Math.abs(p[2]) > 1e-9){
+    const xInt = p[0] - p[1]*(p[2]/p[3]);        // 令 y=0 解出 x
+    const I = w2s(xInt, 0);
+    // 反向延长线：从 P 反向穿过交点，再沿同一直线略向外延伸 15%
+    const ex = xInt - (p[0]-xInt)*0.15;
+    const ey = -p[1]*0.15;
+    lineSeg(p[0], p[1], ex, ey, '#757575', 1.6, [7,5]);
+    // 交点标记
+    ctx.fillStyle='#757575'; ctx.beginPath(); ctx.arc(I[0],I[1],4.5,0,7); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=1.3; ctx.stroke();
+    // 交点标注（板内即为 x/2，出板后为 L/2）
+    label(xInt, 0.45, '交点=水平位移中点 ('+xInt.toFixed(2)+')', '#616161', 11);
+  }
+
   // 荧光屏落点 H（始终显示光斑；粒子到达时点亮）
   const hit=hitPoint();
   if(hit){
@@ -379,6 +397,7 @@ toggleBtn('btnForce', ()=>showForce, v=>showForce=v);
 toggleBtn('btnVel',    ()=>showVel,   v=>showVel=v);
 toggleBtn('btnTraj',   ()=>showTraj,  v=>showTraj=v);
 toggleBtn('btnDisp',   ()=>showDisp,  v=>showDisp=v);
+toggleBtn('btnExt',    ()=>showExt,   v=>showExt=v);
 
 const playBtn=document.getElementById('play');
 playBtn.addEventListener('click',()=>{
