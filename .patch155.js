@@ -273,15 +273,15 @@ var drawPlaceCursor = function(){
   ctx.fillStyle = qcol; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
   ctx.fillText(qc > 0 ? '+' : (qc < 0 ? '-' : '0'), c.x, c.y + 4);
   ctx.lineWidth = 1.2;
-  var sp = curV(), a = curT() * Math.PI / 180, L = Math.min(sp * 7, 95);
+  var sp = curV(), a = curT() * Math.PI / 180, L = Math.min(sp * 7, 95) * 1.5;
   if (sp > 0.05){
-    ctx.strokeStyle = '#00897B'; ctx.lineWidth = 2;
+    ctx.strokeStyle = '#00897B'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x + L * Math.cos(a), c.y + L * Math.sin(a)); ctx.stroke();
     ctx.fillStyle = '#00897B';
     ctx.beginPath();
     ctx.moveTo(c.x + L * Math.cos(a), c.y + L * Math.sin(a));
-    ctx.lineTo(c.x + L * Math.cos(a) - 9 * Math.cos(a) - 4.5 * Math.sin(a), c.y + L * Math.sin(a) - 9 * Math.sin(a) + 4.5 * Math.cos(a));
-    ctx.lineTo(c.x + L * Math.cos(a) - 9 * Math.cos(a) + 4.5 * Math.sin(a), c.y + L * Math.sin(a) - 9 * Math.sin(a) - 4.5 * Math.cos(a));
+    ctx.lineTo(c.x + L * Math.cos(a) - 13.5 * Math.cos(a) - 6.75 * Math.sin(a), c.y + L * Math.sin(a) - 13.5 * Math.sin(a) + 6.75 * Math.cos(a));
+    ctx.lineTo(c.x + L * Math.cos(a) - 13.5 * Math.cos(a) + 6.75 * Math.sin(a), c.y + L * Math.sin(a) - 13.5 * Math.sin(a) - 6.75 * Math.cos(a));
     ctx.closePath(); ctx.fill();
   }
   ctx.restore();
@@ -336,17 +336,17 @@ window.drawTestCharge = function(tc){
   if (origDraw) origDraw(tc);
   var sp = Math.hypot(tc.vx || 0, tc.vy || 0);
   if (sp < 0.05) return;
-  var L = Math.min(sp * 7, 95), a = Math.atan2(tc.vy, tc.vx);
+  var L = Math.min(sp * 7, 95) * 1.5, a = Math.atan2(tc.vy, tc.vx);
   var ex = tc.x + L * Math.cos(a), ey = tc.y + L * Math.sin(a);
   ctx.save();
-  ctx.strokeStyle = '#00897B'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#00897B'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(tc.x, tc.y); ctx.lineTo(ex, ey); ctx.stroke();
   ctx.translate(ex, ey); ctx.rotate(a);
   ctx.fillStyle = '#00897B';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-9, -4.5); ctx.lineTo(-9, 4.5); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-13.5, -6.75); ctx.lineTo(-13.5, 6.75); ctx.closePath(); ctx.fill();
   ctx.restore();
   ctx.save();
-  ctx.fillStyle = '#00695C'; ctx.font = 'bold 11px Arial'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#00695C'; ctx.font = 'bold 16.5px Arial'; ctx.textAlign = 'left';
   ctx.fillText('v=' + sp.toFixed(1), tc.x + 15, tc.y + 25);
   ctx.restore();
 };
