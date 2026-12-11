@@ -40,14 +40,16 @@
 <div class="wrap">
   <div class="stage">
     <h2>带电粒子在电场中的加速与偏转（示波管模型）</h2>
-    <p class="caption">粒子从左侧粒子源出发：先在<b>加速电场</b>（竖直极板）中被水平加速，再进入<b>偏转电场</b>（水平极板）受竖直偏转，离开后<b>匀速直线</b>打到右侧竖直荧光屏。滑块调参后用 RK4 实时数值求解 ODE。默认只显示粒子本体与 apparatus；用右侧四个按钮叠加显示受力、速度矢量、轨迹与位移轨迹。</p>
+    <p class="caption">粒子从左侧粒子源出发：先在<b>加速电场</b>（竖直极板）中被水平加速，再进入<b>偏转电场</b>（水平极板）受竖直偏转，离开后<b>匀速直线</b>打到右侧竖直荧光屏。滑块调参后用 RK4 实时数值求解 ODE。<b>位移从进入偏转板处 (0,0) 起算</b>，分水平 Δx、竖直 Δy 两分量。默认只显示粒子本体与装置；用右侧四个按钮叠加显示受力、速度矢量、轨迹与位移分量。</p>
     <canvas id="cv" width="680" height="560"></canvas>
     <div class="legend">
       <span><i style="background:#006400"></i>极板</span>&nbsp;
       <span><i style="background:#37474f"></i>荧光屏</span>&nbsp;
       <span><i style="background:#e53935"></i>粒子 P / 受力</span>&nbsp;
       <span><i style="background:#fb8c00"></i>速度矢量</span>&nbsp;
-      <span><i style="background:#1e88e5"></i>轨迹 / 位移</span>
+      <span><i style="background:#1e88e5"></i>轨迹</span>&nbsp;
+      <span><i style="background:#00897b"></i>位移 Δx</span>&nbsp;
+      <span><i style="background:#8e24aa"></i>位移 Δy</span>
     </div>
   </div>
 
@@ -68,6 +70,8 @@
       <input type="range" id="L" min="0.5" max="8" step="0.1" value="4"></div>
     <div class="ctl"><div class="lab"><b>仿真时长 T</b><span id="Tv">5.8</span></div>
       <input type="range" id="T" min="1" max="20" step="0.1" value="5.8"></div>
+    <div class="ctl"><div class="lab"><b>仿真速度</b><span id="spdv">1.0×</span></div>
+      <input type="range" id="spd" min="0.1" max="1" step="0.1" value="1"></div>
     <div class="ctl"><div class="lab"><b>进度 t</b><span id="tv">0.00</span></div>
       <input type="range" id="t" min="0" max="1" step="0.001" value="0"></div>
 
@@ -87,6 +91,8 @@
       <div><span class="k">当前坐标 (x, y) =</span> <span class="v" id="rxy">0.00, 0.00</span></div>
       <div><span class="k">速度大小 v =</span> <span class="v" id="rv">0.00</span></div>
       <div><span class="k">偏转角 φ =</span> <span class="v" id="rphi">0.0</span>°</div>
+      <div><span class="k">水平位移 Δx =</span> <span class="v" id="rdx">0.00</span></div>
+      <div><span class="k">竖直位移 Δy =</span> <span class="v" id="rdy">0.00</span></div>
       <div><span class="k">荧光屏偏转量 a =</span> <span class="v" id="ra">0.00</span></div>
       <div class="status stop" id="st">—</div>
     </div>
@@ -120,13 +126,13 @@ window.addEventListener('resize', ()=>{ resize(); draw(); });
 function w2s(x,y){ return [ox + x*scale, oy - y*scale]; }
 
 // ---- 参数 ----
-let q=1.8, m=1.4, U1=2.6, U2=1.1, d=2, d0=2, L=4, T=5.8;
+let q=1.8, m=1.4, U1=2.6, U2=1.1, d=2, d0=2, L=4, T=5.8, speed=1;
 const s=1;                 // 加速区右边界位置（固定）
 const x0w = -s - d0;       // 粒子源横坐标 = -s-d0
 
 // ---- 状态 ----
 let traj=[], idxStop=0, stopReason='time', idx=0;
-let playing=false, lastTs=null;
+let playing=false, lastTs=null, idxFrac=0;   // idxFrac：播放用小步进数（避免 0.1× 时取整卡住）
 // 四个叠加显示开关，默认全部关闭
 let showForce=false, showVel=false, showTraj=false, showDisp=false;
 
@@ -168,6 +174,7 @@ function recompute(){
   }
   if(idxStop<0){ idxStop=traj.length-1; stopReason='time'; }
   if(idx>idxStop) idx=idxStop;
+  idxFrac=idx;
 }
 
 // 当前点（含速度）
@@ -300,11 +307,17 @@ function draw(){
     arrow(Pp, Pv, '#8e24aa', 2);                                      // y 分量 v
   }
 
-  // ④ 位移轨迹：从粒子源 A 指向当前点 P 的位移矢量
-  if(showDisp){
-    arrow(A, Pp, '#1e88e5', 2);
-    const mx=(x0w+p[0])/2, my=(0+p[1])/2;
-    label(mx, my-0.25, 's', '#1e88e5', 12);
+  // ④ 位移分量：从进入偏转板处 O=(0,0) 起算，分水平 Δx、竖直 Δy
+  if(showDisp && p[0] > 1e-6){
+    const O = w2s(0,0);
+    const C = w2s(p[0],0);                     // 分量拐点（先水平后竖直）
+    arrow(O, Pp, '#1e88e5', 2);                // 合位移 s
+    arrow(O, C, '#00897b', 2);                 // 水平分量 Δx
+    label(p[0]/2, -0.28, 'Δx='+p[0].toFixed(2), '#00897b', 11);
+    if(Math.abs(p[1])>1e-6){
+      arrow(C, Pp, '#8e24aa', 2);              // 竖直分量 Δy
+      label(p[0]+0.15, p[1]/2, 'Δy='+p[1].toFixed(2), '#8e24aa', 11, 'left');
+    }
   }
 
   // 荧光屏落点 H（始终显示光斑；粒子到达时点亮）
@@ -322,9 +335,12 @@ function draw(){
   // 读数
   const v=Math.hypot(p[2],p[3]);
   const phi=Math.atan2(p[3],p[2])*180/Math.PI;
+  const entered = p[0] > 1e-6;                  // 是否已进入偏转板
   document.getElementById('rxy').textContent=p[0].toFixed(2)+', '+p[1].toFixed(2);
   document.getElementById('rv').textContent=v.toFixed(2);
   document.getElementById('rphi').textContent=phi.toFixed(1);
+  document.getElementById('rdx').textContent=entered?p[0].toFixed(2):'0.00';
+  document.getElementById('rdy').textContent=entered?p[1].toFixed(2):'0.00';
   document.getElementById('ra').textContent=hit?hit[1].toFixed(2):'—';
 
   const stEl=document.getElementById('st');
@@ -349,9 +365,10 @@ bind('d','dv', v=>d=v, v=>v.toFixed(1));
 bind('d0','d0v', v=>d0=v, v=>v.toFixed(1));
 bind('L','Lv', v=>L=v, v=>v.toFixed(1), true);   // 荧光屏位置随 L 变，需重算视窗
 bind('T','Tv', v=>T=v, v=>v.toFixed(1));
+bind('spd','spdv', v=>speed=v, v=>v.toFixed(1)+'×');
 
 const tEl=document.getElementById('t'), tV=document.getElementById('tv');
-tEl.addEventListener('input', ()=>{ idx=Math.round(parseFloat(tEl.value)*idxStop); tV.textContent=parseFloat(tEl.value).toFixed(2); draw(); });
+tEl.addEventListener('input', ()=>{ idx=Math.round(parseFloat(tEl.value)*idxStop); idxFrac=idx; tV.textContent=parseFloat(tEl.value).toFixed(2); draw(); });
 
 // 四个叠加显示按钮：点击切换，默认全部关闭
 function toggleBtn(id, get, set){
@@ -365,25 +382,26 @@ toggleBtn('btnDisp',   ()=>showDisp,  v=>showDisp=v);
 
 const playBtn=document.getElementById('play');
 playBtn.addEventListener('click',()=>{
-  if(idx>=idxStop){ idx=0; }            // 已到末端则从头播放
+  if(idx>=idxStop){ idx=0; idxFrac=0; } // 已到末端则从头播放
   playing=!playing;
   playBtn.textContent=playing?'⏸ 暂停':'▶ 启动';
   lastTs=null;
   if(playing) requestAnimationFrame(loop);
 });
 document.getElementById('reset').addEventListener('click',()=>{
-  playing=false; playBtn.textContent='▶ 启动'; idx=0; tEl.value=0; tV.textContent='0.00'; recompute(); draw();
+  playing=false; playBtn.textContent='▶ 启动'; idx=0; idxFrac=0; tEl.value=0; tV.textContent='0.00'; recompute(); draw();
 });
 
 function loop(ts){
   if(!playing) return;
   if(lastTs==null) lastTs=ts;
-  const dt=(ts-lastTs)/1000; lastTs=ts;
-  const stepPerFrame=Math.max(1, Math.round(2 + dt*120));   // 约 5 秒走完
-  idx=Math.min(idxStop, idx+stepPerFrame);
+  const dt=Math.min(0.1, (ts-lastTs)/1000); lastTs=ts;
+  const RATE=240;                                   // 1× 时每秒推进的仿真步数
+  idxFrac=Math.min(idxStop, idxFrac + RATE*speed*dt); // 速度倍率直接缩放步进（0.1×≈慢10倍）
+  idx=Math.floor(idxFrac);
   tEl.value=(idx/idxStop).toFixed(3); tV.textContent=(idx/idxStop).toFixed(2);
   draw();
-  if(idx>=idxStop){ playing=false; playBtn.textContent='▶ 启动'; return; }
+  if(idx>=idxStop){ idxFrac=idxStop; playing=false; playBtn.textContent='▶ 启动'; return; }
   requestAnimationFrame(loop);
 }
 
