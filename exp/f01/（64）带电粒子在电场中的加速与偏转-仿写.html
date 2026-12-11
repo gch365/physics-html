@@ -18,8 +18,11 @@
   .lab{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px; }
   .lab b{ font-weight:600; } .lab span{ color:var(--blue); font-variant-numeric:tabular-nums; }
   input[type=range]{ width:100%; }
-  .checks{ display:flex; flex-direction:column; gap:7px; margin:6px 0 14px; }
+  .checks{ display:flex; flex-direction:column; gap:7px; margin:6px 0 10px; }
   .checks label{ font-size:13.5px; display:flex; align-items:center; gap:7px; cursor:pointer; }
+  .toggles{ display:flex; flex-wrap:wrap; gap:7px; margin:6px 0 12px; }
+  .toggles button{ flex:1 1 46%; padding:8px 4px; font-size:13px; background:#fff; color:var(--blue); border:1px solid var(--blue); }
+  .toggles button.on{ background:var(--blue); color:#fff; box-shadow:0 0 0 2px rgba(21,101,192,.18) inset; }
   .btns{ display:flex; gap:8px; margin:6px 0 14px; }
   button{ flex:1; padding:9px 0; border:1px solid var(--blue); background:var(--blue); color:#fff; border-radius:8px; font-size:14px; cursor:pointer; }
   button.sec{ background:#fff; color:var(--blue); }
@@ -37,13 +40,14 @@
 <div class="wrap">
   <div class="stage">
     <h2>带电粒子在电场中的加速与偏转（示波管模型）</h2>
-    <p class="caption">粒子从左侧粒子源出发：先在<b>加速电场</b>（竖直极板）中被水平加速，再进入<b>偏转电场</b>（水平极板）受竖直偏转，离开后沿直线打到荧光屏 y=0。滑块调参后用 RK4 实时数值求解 ODE 并绘制轨迹 locus；「反向延长线」给出荧光屏落点 H，偏转量 a=x(H)。</p>
+    <p class="caption">粒子从左侧粒子源出发：先在<b>加速电场</b>（竖直极板）中被水平加速，再进入<b>偏转电场</b>（水平极板）受竖直偏转，离开后<b>匀速直线</b>打到右侧竖直荧光屏。滑块调参后用 RK4 实时数值求解 ODE。默认只显示粒子本体与 apparatus；用右侧四个按钮叠加显示受力、速度矢量、轨迹与位移轨迹。</p>
     <canvas id="cv" width="680" height="560"></canvas>
     <div class="legend">
       <span><i style="background:#006400"></i>极板</span>&nbsp;
-      <span><i style="background:#1e88e5"></i>轨迹 locus</span>&nbsp;
-      <span><i style="background:#e53935"></i>粒子 P / 速度</span>&nbsp;
-      <span><i style="background:#888"></i>荧光屏落点 H</span>
+      <span><i style="background:#37474f"></i>荧光屏</span>&nbsp;
+      <span><i style="background:#e53935"></i>粒子 P / 受力</span>&nbsp;
+      <span><i style="background:#fb8c00"></i>速度矢量</span>&nbsp;
+      <span><i style="background:#1e88e5"></i>轨迹 / 位移</span>
     </div>
   </div>
 
@@ -67,10 +71,11 @@
     <div class="ctl"><div class="lab"><b>进度 t</b><span id="tv">0.00</span></div>
       <input type="range" id="t" min="0" max="1" step="0.001" value="0"></div>
 
-    <div class="checks">
-      <label><input type="checkbox" id="traj" checked> 显示轨迹 locus</label>
-      <label><input type="checkbox" id="vel"> 显示速度矢量</label>
-      <label><input type="checkbox" id="ext"> 反向延长线（求落点 H）</label>
+    <div class="toggles">
+      <button type="button" id="btnForce">① 受力</button>
+      <button type="button" id="btnVel">② 速度矢量</button>
+      <button type="button" id="btnTraj">③ 轨迹</button>
+      <button type="button" id="btnDisp">④ 位移轨迹</button>
     </div>
 
     <div class="btns">
@@ -94,9 +99,13 @@ const ctx = cv.getContext('2d');
 let W=680, H=560;
 
 // ---- 世界坐标视窗（物理各向同性，统一比例）----
-const X0=-5.2, X1=8.2, Y0=-3.6, Y1=3.6;
+const X0=-5.2, Y0=-3.6, Y1=3.6;
+let X1=8.2;
 let scale=1, ox=0, oy=0;
+function screenX(){ return L + 2.2; }                 // 竖直荧光屏位置（偏转板右端之外）
+function wantX1(){ return Math.max(8.2, screenX()+1.0); }
 function resize(){
+  X1 = wantX1();
   const r = cv.getBoundingClientRect();
   const dx = window.devicePixelRatio||1;
   W = r.width; H = r.height || Math.round(r.width*0.82);
@@ -105,7 +114,7 @@ function resize(){
   const bw=X1-X0, bh=Y1-Y0;
   scale = Math.min(W/bw, H/bh);
   ox = (W - bw*scale)/2 - X0*scale;
-  oy = (H + bh*scale)/2 + Y0*scale;
+  oy = (H + bh*scale)/2 + Y0*scale - 200;   // 画面整体上移 200px
 }
 window.addEventListener('resize', ()=>{ resize(); draw(); });
 function w2s(x,y){ return [ox + x*scale, oy - y*scale]; }
@@ -118,7 +127,8 @@ const x0w = -s - d0;       // 粒子源横坐标 = -s-d0
 // ---- 状态 ----
 let traj=[], idxStop=0, stopReason='time', idx=0;
 let playing=false, lastTs=null;
-let showTraj=true, showVel=false, showExt=false;
+// 四个叠加显示开关，默认全部关闭
+let showForce=false, showVel=false, showTraj=false, showDisp=false;
 
 // ===== 物理：ODE 数值积分（RK4）=====
 // 状态 [x, y, Vx, Vy]，与 GGB 等价（已把 +aa/-aa 初值补偿消掉）
@@ -153,7 +163,7 @@ function recompute(){
     traj.push(st.slice());
     if(idxStop<0){
       if(st[0]>0 && st[0]<L && Math.abs(st[1]) > d/2 - 1e-9){ idxStop=i; stopReason='plate'; break; }
-      if(st[0] >= L){ idxStop=i; stopReason='exit'; break; }
+      if(st[0] >= screenX()){ idxStop=i; stopReason='screen'; break; }   // 打到竖直荧光屏
     }
   }
   if(idxStop<0){ idxStop=traj.length-1; stopReason='time'; }
@@ -162,12 +172,13 @@ function recompute(){
 
 // 当前点（含速度）
 function cur(){ return traj[Math.min(idx, traj.length-1)]; }
-// 荧光屏落点 H：过 P 沿速度方向（直线）与 y=0 交点
+// 竖直荧光屏落点 H：粒子匀速直线段末端（x=screenX）
 function hitPoint(){
   const p=cur();
-  if(Math.abs(p[3])<1e-9) return null;
-  const xH = p[0] - (p[1]/p[3])*p[2];
-  return [xH, 0];
+  if(Math.abs(p[2])<1e-9) return null;
+  const xs=screenX();
+  const yH = p[1] + (p[3]/p[2])*(xs - p[0]);
+  return [xs, yH];
 }
 
 // ---- 绘图辅助 ----
@@ -200,9 +211,9 @@ function draw(){
   const xA0=-s-d0, xA1=-s;
   const plateHalf=Math.max(1.3, d/2+0.3);
 
-  // 荧光屏 / 光轴 y=0
+  // 光轴 y=0（荧光屏落点相对它的竖直偏移）
   lineSeg(X0,0,X1,0,'#b8c2d0',1.5,[6,5]);
-  label(X1-0.2,0.25,'荧光屏 / 光轴 y=0','#64748b',12,'right');
+  label(X0+0.3,0.25,'光轴 y=0','#64748b',12,'left');
 
   // 加速区底色
   let a=w2s(xA0,-plateHalf), b=w2s(xA1,plateHalf);
@@ -231,22 +242,29 @@ function draw(){
   if(U2>=0){ label(-0.4, d/2+0.15,'＋','#c62828',18); label(-0.4,-d/2-0.15,'－','#1565c0',18); }
   else      { label(-0.4, d/2+0.15,'－','#1565c0',18); label(-0.4,-d/2-0.15,'＋','#c62828',18); }
 
+  // 竖直荧光屏（偏转板右侧，粒子匀速直线打在其上）
+  const xs=screenX();
+  const shHalf=Math.max(plateHalf+1.0, Math.abs(hitPoint()?hitPoint()[1]:0)+0.6);
+  lineSeg(xs,-shHalf,xs,shHalf,'#37474f',7);
+  lineSeg(xs-0.06,-shHalf,xs-0.06,shHalf,'#90a4ae',2);
+  label(xs, shHalf+0.35,'荧光屏','#37474f',12);
+
   // 粒子源 A
   const A=w2s(x0w,0);
   ctx.fillStyle='#444'; ctx.beginPath(); ctx.arc(A[0],A[1],4,0,7); ctx.fill();
   label(x0w,-0.3,'粒子源 A','#334155',12);
 
-  // 轨迹 locus：完整（淡）+ 已走过（亮）
+  // 轨迹 locus（③）：完整（淡）+ 已走过（亮）—— 默认关闭
   if(showTraj){
     ctx.strokeStyle='rgba(30,136,229,0.35)'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
     ctx.beginPath();
     traj.forEach((p,i)=>{ const s2=w2s(p[0],p[1]); i?ctx.lineTo(s2[0],s2[1]):ctx.moveTo(s2[0],s2[1]); });
     ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle='#1e88e5'; ctx.lineWidth=3;
+    ctx.beginPath();
+    for(let i=0;i<=idx;i++){ const s2=w2s(traj[i][0],traj[i][1]); i?ctx.lineTo(s2[0],s2[1]):ctx.moveTo(s2[0],s2[1]); }
+    ctx.stroke();
   }
-  ctx.strokeStyle='#1e88e5'; ctx.lineWidth=3;
-  ctx.beginPath();
-  for(let i=0;i<=idx;i++){ const s2=w2s(traj[i][0],traj[i][1]); i?ctx.lineTo(s2[0],s2[1]):ctx.moveTo(s2[0],s2[1]); }
-  ctx.stroke();
 
   // 当前点 P
   const p=cur();
@@ -259,9 +277,21 @@ function draw(){
   ctx.fillStyle=grad; ctx.beginPath(); ctx.arc(Pp[0],Pp[1],rad,0,7); ctx.fill();
   ctx.strokeStyle='#b71c1c'; ctx.lineWidth=1; ctx.stroke();
 
-  // 速度矢量（含分量）
+  // ① 受力矢量：电场对粒子的力 F=qE（加速区水平、偏转区竖直）
+  if(showForce){
+    const d0=deriv(p);
+    const ax=d0[2], ay=d0[3];
+    if(Math.hypot(ax,ay)>1e-9){
+      const fscale=0.55;                       // 显示缩放
+      const Ftip=w2s(p[0]+ax*fscale, p[1]+ay*fscale);
+      arrow(Pp, Ftip, '#e53935', 2.5);
+      label(p[0]+ax*fscale, p[1]+ay*fscale+0.15, 'F', '#e53935', 13);
+    }
+  }
+
+  // ② 速度矢量（含分量）
   if(showVel){
-    const vf=0.5; // 与 GGB 一致：矢量取真实速度的 1/2 显示
+    const vf=0.5; // 矢量取真实速度的 1/2 显示
     const Ptip=w2s(p[0]+p[2]*vf, p[1]+p[3]*vf);
     arrow(Pp, Ptip, '#e53935', 2.5);                                  // 合速度 w
     const Pu=w2s(p[0]+p[2]*vf, p[1]);
@@ -270,13 +300,23 @@ function draw(){
     arrow(Pp, Pv, '#8e24aa', 2);                                      // y 分量 v
   }
 
-  // 反向延长线（过 P 沿速度方向到荧光屏）
+  // ④ 位移轨迹：从粒子源 A 指向当前点 P 的位移矢量
+  if(showDisp){
+    arrow(A, Pp, '#1e88e5', 2);
+    const mx=(x0w+p[0])/2, my=(0+p[1])/2;
+    label(mx, my-0.25, 's', '#1e88e5', 12);
+  }
+
+  // 荧光屏落点 H（始终显示光斑；粒子到达时点亮）
   const hit=hitPoint();
-  if(showExt && hit){
+  if(hit){
     const Hp=w2s(hit[0],hit[1]);
-    lineSeg(p[0],p[1],hit[0],hit[1],'#888',1.5,[4,4]);
-    ctx.fillStyle='#888'; ctx.beginPath(); ctx.arc(Hp[0],Hp[1],4,0,7); ctx.fill();
-    label(hit[0], -0.3, 'H (a='+hit[0].toFixed(2)+')', '#555', 12);
+    const arrived = p[0] >= screenX()-1e-6;
+    ctx.fillStyle = arrived ? '#ffeb3b' : 'rgba(255,235,59,0.45)';
+    ctx.shadowColor = '#ffeb3b'; ctx.shadowBlur = arrived?16:6;
+    ctx.beginPath(); ctx.arc(Hp[0],Hp[1],5,0,7); ctx.fill();
+    ctx.shadowBlur=0;
+    label(hit[0]+0.25, hit[1], 'H(y='+hit[1].toFixed(2)+')', '#37474f', 11, 'left');
   }
 
   // 读数
@@ -285,19 +325,20 @@ function draw(){
   document.getElementById('rxy').textContent=p[0].toFixed(2)+', '+p[1].toFixed(2);
   document.getElementById('rv').textContent=v.toFixed(2);
   document.getElementById('rphi').textContent=phi.toFixed(1);
-  document.getElementById('ra').textContent=hit?hit[0].toFixed(2):'—';
+  document.getElementById('ra').textContent=hit?hit[1].toFixed(2):'—';
 
   const stEl=document.getElementById('st');
   if(playing){ stEl.className='status run'; stEl.textContent='▶ 模拟运行中…'; }
+  else if(idx<=0){ stEl.className='status stop'; stEl.textContent='● 就绪 · 点击「启动」观看'; }
   else if(stopReason==='plate'){ stEl.className='status hit'; stEl.textContent='⚠ 粒子撞到偏转板'; }
-  else if(stopReason==='exit'){ stEl.className='status stop'; stEl.textContent='● 已离开偏转区（用反向延长线求落点）'; }
+  else if(stopReason==='screen'){ stEl.className='status hit'; stEl.textContent='● 已打到荧光屏'; }
   else { stEl.className='status stop'; stEl.textContent='● 已达仿真时长'; }
 }
 
 // ---- 绑定 ----
-function bind(id, vid, fn, fmt){
+function bind(id, vid, fn, fmt, needResize){
   const el=document.getElementById(id), v=document.getElementById(vid);
-  const upd=()=>{ fn(parseFloat(el.value)); v.textContent=fmt(parseFloat(el.value)); recompute(); draw(); };
+  const upd=()=>{ fn(parseFloat(el.value)); v.textContent=fmt(parseFloat(el.value)); if(needResize) resize(); recompute(); draw(); };
   el.addEventListener('input', upd); upd();
 }
 bind('q','qv', v=>q=v, v=>v.toFixed(1));
@@ -306,15 +347,21 @@ bind('U1','U1v', v=>U1=v, v=>v.toFixed(1));
 bind('U2','U2v', v=>U2=v, v=>v.toFixed(1));
 bind('d','dv', v=>d=v, v=>v.toFixed(1));
 bind('d0','d0v', v=>d0=v, v=>v.toFixed(1));
-bind('L','Lv', v=>L=v, v=>v.toFixed(1));
+bind('L','Lv', v=>L=v, v=>v.toFixed(1), true);   // 荧光屏位置随 L 变，需重算视窗
 bind('T','Tv', v=>T=v, v=>v.toFixed(1));
 
 const tEl=document.getElementById('t'), tV=document.getElementById('tv');
 tEl.addEventListener('input', ()=>{ idx=Math.round(parseFloat(tEl.value)*idxStop); tV.textContent=parseFloat(tEl.value).toFixed(2); draw(); });
 
-document.getElementById('traj').addEventListener('change',e=>{ showTraj=e.target.checked; draw(); });
-document.getElementById('vel').addEventListener('change',e=>{ showVel=e.target.checked; draw(); });
-document.getElementById('ext').addEventListener('change',e=>{ showExt=e.target.checked; draw(); });
+// 四个叠加显示按钮：点击切换，默认全部关闭
+function toggleBtn(id, get, set){
+  const b=document.getElementById(id);
+  b.addEventListener('click',()=>{ set(!get()); b.classList.toggle('on', get()); draw(); });
+}
+toggleBtn('btnForce', ()=>showForce, v=>showForce=v);
+toggleBtn('btnVel',    ()=>showVel,   v=>showVel=v);
+toggleBtn('btnTraj',   ()=>showTraj,  v=>showTraj=v);
+toggleBtn('btnDisp',   ()=>showDisp,  v=>showDisp=v);
 
 const playBtn=document.getElementById('play');
 playBtn.addEventListener('click',()=>{
