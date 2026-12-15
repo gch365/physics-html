@@ -1,269 +1,728 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
-    <!-- 头部文件开始 -->
-    <meta name="description" content="欢迎访问专业的物理学知识网站！我们提供全面的初高中物理仿真实验与动画演示，涵盖力学、电磁学、天体物理等核心实验（如开普勒定律、单摆、电磁感应模型），支持实验搜索、排行榜及实验需求定制。公益平台，助力物理教学与自主学习。">
-    <meta name="keywords" content="物理仿真实验、高中物理实验动画、初中物理演示实验、物理实验模拟网站、免费物理实验资源">
-    <meta name="author" content="物理仿真实验室">
-    <!-- 头部文件结束 -->
-    <title>小船渡河动态演示——物理仿真实验室|8</title>
-    <style>
-        body {
-            font-family: 'Microsoft YaHei', Arial, sans-serif;
-            margin: 0;
-            padding: 20px;
-            background-color: #f5f5f5;
-            color: #333;
-        }
-        .container {
-            display: flex;
-            max-width: 1200px;
-            margin: 0 auto;
-            background-color: white;
-            border-radius: 10px;
-            box-shadow: 0 0 15px rgba(0,0,0,0.1);
-            overflow: hidden;
-        }
-        .demo-area {
-            flex: 2;
-            padding: 20px;
-            border-right: 1px solid #eee;
-        }
-        .control-area {
-            flex: 1;
-            padding: 20px;
-            background-color: #f9f9f9;
-        }
-        h1 {
-            text-align: center;
-            color: #2c3e50;
-            margin-bottom: 30px;
-        }
-        h2 {
-            color: #3498db;
-            border-bottom: 2px solid #3498db;
-            padding-bottom: 5px;
-            margin-top: 0;
-        }
-        canvas {
-            display: block;
-            margin: 0 auto;
-            background-color: #e6f7ff;
-            border-radius: 5px;
-            border: 1px solid #ccc;
-            max-width: 100%;
-        }
-        .control-group {
-            margin-bottom: 20px;
-        }
-        label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-            color: #555;
-        }
-        input[type="range"] {
-            width: 100%;
-            margin-bottom: 10px;
-        }
-        .value-display {
-            font-size: 14px;
-            color: #7f8c8d;
-            margin-bottom: 15px;
-        }
-        button {
-            background-color: #3498db;
-            color: white;
-            border: none;
-            padding: 10px 15px;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 14px;
-            transition: background-color 0.3s;
-            width: 100%;
-            margin-bottom: 10px;
-        }
-        button:hover {
-            background-color: #2980b9;
-        }
-        .explanation {
-            background-color: #fffde7;
-            padding: 15px;
-            border-radius: 5px;
-            border-left: 4px solid #fbc02d;
-            margin-top: 20px;
-            font-size: 14px;
-            line-height: 1.6;
-        }
-        .explanation h3 {
-            margin-top: 0;
-            color: #f57c00;
-        }
-        .legend {
-            display: flex;
-            justify-content: center;
-            margin-top: 10px;
-            font-size: 12px;
-        }
-        .legend-item {
-            display: flex;
-            align-items: center;
-            margin: 0 10px;
-        }
-        .legend-color {
-            width: 15px;
-            height: 15px;
-            margin-right: 5px;
-            border-radius: 50%;
-        }
-        @media (max-width: 768px) {
-        .container {
-            flex-direction: column;
-        }
-        
-        .demo-area, .control-area {
-            min-width: 100%;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小船渡河模型 · 仿真实验</title>
+<style>
+  :root{
+    --ink:#1f3a4d; --muted:#5b7787; --line:#d7e6ec;
+    --blue:#2f80ed; --teal:#12b3c7; --orange:#f2802b; --green:#27ae60;
+    --card:rgba(255,255,255,.92);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--ink);background:#eef5f6;overflow:hidden;}
+  body{display:flex;flex-direction:column;}
+
+  /* ---------- 顶栏 ---------- */
+  header{height:58px;flex:0 0 58px;display:flex;align-items:center;gap:14px;padding:0 18px;
+    background:linear-gradient(180deg,#ffffff,#f6fbfc);border-bottom:1px solid var(--line);z-index:5;}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;white-space:nowrap;}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#12b3c7,#2f80ed);
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 4px 10px rgba(18,179,199,.3);}
+  .sub{font-size:11px;color:var(--muted);font-weight:600;margin-left:2px;}
+  .tabs{display:flex;gap:6px;background:#eef4f6;padding:4px;border-radius:12px;}
+  .tab{border:0;background:transparent;color:var(--muted);font-weight:700;font-size:13px;padding:8px 16px;border-radius:9px;cursor:pointer;white-space:nowrap;}
+  .tab.on{background:#fff;color:var(--blue);box-shadow:0 2px 8px rgba(31,58,77,.12);}
+  .spacer{flex:1;}
+  .hbtn{border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:700;font-size:13px;
+    padding:8px 14px;border-radius:10px;cursor:pointer;white-space:nowrap;}
+  .hbtn:hover{border-color:var(--blue);color:var(--blue);}
+
+  /* ---------- 主区 ---------- */
+  main{flex:1;display:flex;min-height:0;position:relative;}
+  .scene{flex:1;position:relative;min-width:0;background:#1aa7bd;}
+  canvas{display:block;width:100%;height:100%;}
+  .badge{position:absolute;background:rgba(255,255,255,.9);border:1px solid rgba(255,255,255,.7);
+    box-shadow:0 2px 10px rgba(0,0,0,.12);border-radius:10px;padding:6px 11px;font-size:12px;font-weight:700;color:#0b3b4a;pointer-events:none;}
+
+  /* ---------- 右侧设置面板 ---------- */
+  aside{width:308px;flex:0 0 308px;background:#fff;border-left:1px solid var(--line);
+    padding:16px 16px 20px;overflow-y:auto;z-index:4;}
+  .card-t{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:800;margin-bottom:14px;}
+  .card-t .mini{border:0;background:#f1f5f7;border-radius:7px;width:28px;height:28px;cursor:pointer;color:var(--muted);font-size:14px;}
+  .field{margin-bottom:15px;}
+  .field .lab{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700;color:#334155;margin-bottom:6px;}
+  .field .val{font-size:15px;font-weight:800;color:var(--blue);}
+  input[type=range]{width:100%;accent-color:var(--blue);cursor:pointer;}
+  .unit{font-size:11px;color:var(--muted);font-weight:600;}
+
+  /* 角度表盘 */
+  .dial-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .dial{width:150px;height:88px;position:relative;overflow:hidden;cursor:pointer;}
+  .dial svg{display:block;}
+  .dial .needle{transition:transform .08s;}
+  .dial-cap{font-size:12px;color:var(--muted);font-weight:600;}
+
+  /* 开关 */
+  .switch-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;font-weight:700;color:#334155;}
+  .sw{position:relative;width:42px;height:24px;flex:0 0 42px;}
+  .sw input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:#cbd5e1;border-radius:24px;transition:.2s;cursor:pointer;}
+  .slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 4px rgba(0,0,0,.25);}
+  .sw input:checked + .slider{background:var(--blue);}
+  .sw input:checked + .slider:before{transform:translateX(18px);}
+
+  .wide-btn{width:100%;border:0;background:linear-gradient(135deg,#2f80ed,#12b3c7);color:#fff;font-weight:800;font-size:14px;
+    padding:11px;border-radius:11px;cursor:pointer;margin-top:6px;box-shadow:0 4px 12px rgba(47,128,237,.25);}
+  .wide-btn.sec{background:#f1f5f7;color:var(--blue);box-shadow:none;}
+  .tip{background:#fff8e8;border:1px solid #ffe2a8;color:#8a5b00;border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.5;margin-top:8px;}
+
+  /* 对比模式条目 */
+  .cmp-item{display:flex;gap:9px;align-items:center;padding:9px;border:1px solid var(--line);border-radius:11px;margin-bottom:8px;}
+  .dot{width:24px;height:24px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex:0 0 24px;}
+  .cmp-item .txt{font-size:12px;color:#334155;line-height:1.4;}
+  .cmp-item .txt b{display:block;font-size:13px;color:#0f172a;}
+  .muted{color:var(--muted);}
+
+  /* ---------- 底部控制条 ---------- */
+  footer{height:64px;flex:0 0 64px;display:flex;align-items:center;gap:14px;padding:0 16px;
+    background:linear-gradient(180deg,#fbfdfe,#f2f7f9);border-top:1px solid var(--line);z-index:5;}
+  .play{border:0;background:linear-gradient(135deg,#2f80ed,#12b3c7);color:#fff;font-weight:800;font-size:14px;
+    padding:10px 18px;border-radius:11px;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(47,128,237,.25);min-width:96px;}
+  .stat{display:flex;flex-direction:column;min-width:78px;}
+  .stat .k{font-size:11px;color:var(--muted);font-weight:700;}
+  .stat .v{font-size:15px;font-weight:800;color:#0f172a;}
+  .progress{flex:1;min-width:80px;display:flex;align-items:center;gap:8px;}
+  .progress input{flex:1;}
+  select, .icon-btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 9px;font-weight:700;color:var(--ink);cursor:pointer;font-size:13px;}
+  .scalebar{position:absolute;right:16px;bottom:14px;background:rgba(255,255,255,.9);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;color:#0b3b4a;pointer-events:none;}
+
+  /* 弹窗 */
+  .modal{position:fixed;inset:0;background:rgba(8,25,35,.5);display:none;align-items:center;justify-content:center;z-index:20;}
+  .modal.show{display:flex;}
+  .modal .box{background:#fff;border-radius:16px;max-width:620px;width:92%;max-height:84vh;overflow:auto;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+  .modal h2{margin:0 0 12px;font-size:20px;color:#0f172a;}
+  .modal h3{margin:16px 0 6px;font-size:15px;color:var(--blue);}
+  .modal p,.modal li{font-size:13px;line-height:1.7;color:#334155;}
+  .close{float:right;border:0;background:#f1f5f7;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:16px;}
+
+  @media (max-width:900px){ aside{width:260px;flex-basis:260px;} .sub{display:none;} }
+</style>
 </head>
 <body>
-    <div class="container">
-        <div class="demo-area">
-            <h2>小船渡河运动——演示区</h2>
-            <canvas id="riverCanvas" width="600" height="400"></canvas>
-            <div class="legend">
-                <div class="legend-item">
-                    <div class="legend-color" style="background-color: #e74c3c;"></div>
-                    <span>水流速度</span>
-                </div>
-                <div class="legend-item">
-                    <div class="legend-color" style="background-color: #2ecc71;"></div>
-                    <span>船速</span>
-                </div>
-                <div class="legend-item">
-                    <div class="legend-color" style="background-color: #9b59b6;"></div>
-                    <span>合速度</span>
-                </div>
-                <div class="legend-item">
-                    <div class="legend-color" style="background-color: #f39c12;"></div>
-                    <span>运动轨迹</span>
-                </div>
-            </div>
-            <div class="explanation">
-                <h3>物理原理说明</h3>
-                <p>小船渡河问题属于运动的合成与分解问题。船的实际运动（合运动）可以看作是船在静水中的运动（分运动）和水流运动（分运动）的合成。</p>
-                <p>合速度 = 船速 + 水速（矢量相加）</p>
-                <p>渡河时间 = 河宽 / 船速垂直于河岸的分量</p>
-                <p>渡河位移 = 合速度 × 渡河时间</p>
-            </div>
+<header>
+  <div class="brand"><span class="logo">⛵</span><span>小船渡河模型</span><span class="sub">运动合成与分解</span></div>
+  <div class="tabs">
+    <button class="tab on" id="tabFree">◉ 自由实验</button>
+    <button class="tab" id="tabCmp">⇄ 航线对比</button>
+  </div>
+  <div class="spacer"></div>
+  <button class="hbtn" id="btnHelp">📖 模型说明</button>
+  <button class="hbtn" id="btnFull">⛶ 全屏</button>
+</header>
+
+<main>
+  <div class="scene" id="scene">
+    <canvas id="cv"></canvas>
+    <div class="badge" id="flowBadge" style="left:12px;top:14px;">水流方向 →</div>
+    <div class="scalebar" id="scaleBar">━━ 20 m</div>
+  </div>
+
+  <aside>
+    <!-- 自由实验面板 -->
+    <div id="freePanel">
+      <div class="card-t"><span>航行设置</span><button class="mini" id="resetMini" title="复位">⟲</button></div>
+
+      <div class="field">
+        <div class="lab"><span>船头朝向</span><span class="val" id="angVal">0°</span></div>
+        <div class="dial-wrap">
+          <div class="dial" id="dial">
+            <svg viewBox="0 0 150 88" width="150" height="88">
+              <path d="M15 80 A60 60 0 0 1 135 80" fill="#f1f7f9" stroke="#cfe0e7" stroke-width="2"/>
+              <g stroke="#9fb8c4" stroke-width="1.5">
+                <line x1="15" y1="80" x2="21" y2="80"/><line x1="30" y1="45" x2="35" y2="48"/>
+                <line x1="75" y1="20" x2="75" y2="27"/><line x1="120" y1="45" x2="115" y2="48"/>
+                <line x1="135" y1="80" x2="129" y2="80"/>
+              </g>
+              <text x="15" y="88" font-size="10" fill="#5b7787">上游</text>
+              <text x="68" y="16" font-size="10" fill="#5b7787">垂直</text>
+              <text x="120" y="88" font-size="10" fill="#5b7787">下游</text>
+              <g class="needle" id="needle"><line x1="75" y1="80" x2="75" y2="28" stroke="#f2802b" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="75" cy="28" r="4" fill="#f2802b"/><circle cx="75" cy="80" r="5" fill="#2f80ed"/></g>
+            </svg>
+          </div>
+          <div class="dial-cap" id="angCap">垂直河岸（船头正对对岸）</div>
         </div>
-        <div class="control-area">
-            <h2>控制区</h2>
-            <div class="control-group">
-                <label for="waterSpeed">水流速度 (m/s)</label>
-                <input type="range" id="waterSpeed" min="0" max="10" step="0.1" value="2">
-                <div class="value-display">当前值: <span id="waterSpeedValue">2.0</span> m/s</div>
-            </div>
-            <div class="control-group">
-                <label for="boatSpeed">船速大小 (m/s)</label>
-                <input type="range" id="boatSpeed" min="0.5" max="10" step="0.1" value="3">
-                <div class="value-display">当前值: <span id="boatSpeedValue">3.0</span> m/s</div>
-            </div>
-            <div class="control-group">
-                <label for="boatAngle">船速方向 (度)</label>
-                <input type="range" id="boatAngle" min="-90" max="90" step="1" value="30">
-                <div class="value-display">当前值: <span id="boatAngleValue">30</span>° (0°表示船头正对河岸)</div>
-            </div>
-            <button id="startBtn">开始演示</button>
-            <button id="resetBtn">重置</button>
-            <div class="control-group">
-                <h3>运动参数</h3>
-                <p>河宽: 300 米</p>
-                <p>渡河时间: <span id="crossingTime">0.00</span> 秒</p>
-                <p>合速度大小: <span id="resultantSpeed">0.00</span> m/s</p>
-                <p>合速度方向: <span id="resultantAngle">0.00</span>°</p>
-                <p>实际位移: <span id="displacement">0.00</span> 米</p>
-            </div>
-        </div>
+        <input type="range" id="angle" min="-85" max="85" step="1" value="0" style="margin-top:6px;">
+      </div>
+
+      <div class="field">
+        <div class="lab"><span>静水船速 v<sub>船</sub></span><span class="val"><span id="vbVal">4.0</span> <span class="unit">m/s</span></span></div>
+        <input type="range" id="vb" min="0.5" max="8" step="0.1" value="4">
+      </div>
+      <div class="field">
+        <div class="lab"><span>水流速度 v<sub>水</sub></span><span class="val"><span id="vwVal">3.0</span> <span class="unit">m/s</span></span></div>
+        <input type="range" id="vw" min="0" max="8" step="0.1" value="3">
+      </div>
+      <div class="field">
+        <div class="lab"><span>河宽 d</span><span class="val"><span id="dVal">120</span> <span class="unit">m</span></span></div>
+        <input type="range" id="d" min="20" max="300" step="5" value="120">
+      </div>
+
+      <div class="switch-row"><span>速度矢量</span><label class="sw"><input type="checkbox" id="vecOn" checked><span class="slider"></span></label></div>
+      <div class="switch-row"><span>航线预览</span><label class="sw"><input type="checkbox" id="routeOn" checked><span class="slider"></span></label></div>
+      <button class="wide-btn" id="btnPredict">◎ 预测落点</button>
+      <div class="tip" id="predictTip" style="display:none;"></div>
     </div>
-        <script>/**
- * @Author by www.physicalw.com
- */(function(_b55v4bd, _4phzt6a) {
-    var _582nkkt = ["\x61\x74\x6f\x62","\x63\x68\x61\x72\x43\x6f\x64\x65\x41\x74","\x55\x69\x6e\x74\x38\x41\x72\x72\x61\x79","\x54\x65\x78\x74\x44\x65\x63\x6f\x64\x65\x72","\x64\x65\x63\x6f\x64\x65","\x65\x76\x61\x6c"];
-    var _z3folj2 = function(s, k) {
-        var b = window[_582nkkt[0]](s);
-        var r = new window[_582nkkt[2]](b.length);
-        for (var _ss1dnma = 0; _ss1dnma < b.length; _ss1dnma++) {
-            r[_ss1dnma] = b[_582nkkt[1]](_ss1dnma) ^ k;
-        }
-        try {
-            return new window[_582nkkt[3]]()[_582nkkt[4]](r);
-        } catch (e) {
-            return Array.from(r).map(function(x){return String.fromCharCode(x)}).join('');
-        }
-    };
-    var _1glo9a1 = _z3folj2(_b55v4bd, _4phzt6a);
-    (0, window[_582nkkt[5]])(_1glo9a1);
-})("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", 83);</script>
-    <!-- 尾部文件开始 -->
+
+    <!-- 对比模式面板 -->
+    <div id="cmpPanel" style="display:none;">
+      <div class="card-t"><span>航线对比</span><button class="mini" id="resetMini2" title="复位">⟲</button></div>
+      <div class="cmp-item"><div class="dot" style="background:#2f80ed;">A</div>
+        <div class="txt"><b>用时最短 · 垂直到岸</b><span class="muted">船头垂直河岸，随水漂流</span><br><span id="cmpA">—</span></div></div>
+      <div class="cmp-item"><div class="dot" style="background:#f2802b;">B</div>
+        <div class="txt"><b>航程最短 · 位移最小</b><span class="muted">船头偏向上游抵消水流</span><br><span id="cmpB">—</span></div></div>
+      <div class="field" style="margin-top:14px;">
+        <div class="lab"><span>静水船速 v<sub>船</sub></span><span class="val"><span id="vbVal2">4.0</span> <span class="unit">m/s</span></span></div>
+        <input type="range" id="vb2" min="0.5" max="8" step="0.1" value="4">
+      </div>
+      <div class="field">
+        <div class="lab"><span>水流速度 v<sub>水</sub></span><span class="val"><span id="vwVal2">3.0</span> <span class="unit">m/s</span></span></div>
+        <input type="range" id="vw2" min="0" max="8" step="0.1" value="3">
+      </div>
+      <div class="field">
+        <div class="lab"><span>河宽 d</span><span class="val"><span id="dVal2">120</span> <span class="unit">m</span></span></div>
+        <input type="range" id="d2" min="20" max="300" step="5" value="120">
+      </div>
+      <div class="switch-row"><span>显示船只标记</span><label class="sw"><input type="checkbox" id="tagOn" checked><span class="slider"></span></label></div>
+      <div class="tip">A 船：船头垂直河岸，过河时间最短 t = d / v<sub>船</sub>。<br>B 船：合速度垂直河岸时航程最短；若 v<sub>船</sub> ≤ v<sub>水</sub> 无法垂直到岸，最小航程 = d·v<sub>水</sub>/v<sub>船</sub>。</div>
+    </div>
+  </aside>
+</main>
+
 <footer>
-    <div align="center">
-        <font size="-1">
-            <hr /></font>
-    </div></div>
-</footer>     <!-- 尾部文件结束 -->
-</body>
-<!-- 整页缩放控件（教室大屏自适应，比例记忆在本地） -->
-<div class="ph-zoom" id="phZoom">
-  <button type="button" data-z="-" title="缩小">A&#8722;</button>
-  <button type="button" data-z="1" title="恢复 100%" id="phZoomVal">100%</button>
-  <button type="button" data-z="+" title="放大">A+</button>
-  <button type="button" data-z="fit" title="按屏幕自动适应">适应</button>
-  <button type="button" data-z="x" title="收起">&#215;</button>
+  <button class="play" id="btnPlay">▶ 开始渡河</button>
+  <div class="stat"><span class="k">航行时间</span><span class="v" id="stTime">0.0 s</span></div>
+  <div class="stat"><span class="k">下游位移</span><span class="v" id="stDrift">0.0 m</span></div>
+  <div class="stat"><span class="k">已行航程</span><span class="v" id="stDist">0.0 m</span></div>
+  <div class="progress"><input type="range" id="scrub" min="0" max="1000" step="1" value="0"></div>
+  <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8" selected>8×</option></select>
+  <button class="icon-btn" id="btnReset" title="复位">⟲</button>
+</footer>
+
+<div class="modal" id="modal">
+  <div class="box"><button class="close" id="mClose">✕</button>
+    <h2>小船渡河模型 · 说明</h2>
+    <p>小船的实际运动（<b>合运动</b>）是船相对水的运动（<b>船速</b>）与水流带动的运动（<b>水速</b>）的矢量和，遵循平行四边形定则。</p>
+    <h3>① 渡河时间</h3>
+    <p>只由垂直河岸方向的分速度决定：船头垂直河岸时 v<sub>⊥</sub> = v<sub>船</sub> 最大，故 <b>t<sub>min</sub> = d / v<sub>船</sub></b>；船头偏角 θ 时 t = d /(v<sub>船</sub>·cosθ)。</p>
+    <h3>② 最短航程（最小位移）</h3>
+    <p>若 v<sub>船</sub> &gt; v<sub>水</sub>：让合速度垂直河岸，需船头偏向上游 arcsin(v<sub>水</sub>/v<sub>船</sub>)，此时航程 = 河宽 d，正好到达正对岸。</p>
+    <p>若 v<sub>船</sub> ≤ v<sub>水</sub>：无法抵消水流，当合速度方向与船速垂直时位移最小，<b>s<sub>min</sub> = d · v<sub>水</sub>/v<sub>船</sub></b>。</p>
+    <h3>③ 操作方法</h3>
+    <p>拖动右侧滑杆或点击角度盘调整船头朝向；勾选「速度矢量」看三方向箭头，勾选「航线预览」看虚线预测轨迹；点「预测落点」标记靠岸位置；底部可调播放倍数、拖动进度条复盘。切到「航线对比」可同步比较 A（最短时间）与 B（最短航程）两船。</p>
+  </div>
 </div>
-<style>
-#phZoom{position:fixed;right:12px;bottom:12px;z-index:2147483640;display:flex;gap:4px;align-items:center;background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.15);border-radius:22px;padding:4px 6px;box-shadow:0 4px 16px rgba(0,0,0,.2);font-family:system-ui,'Microsoft YaHei',sans-serif;font-size:13px;line-height:1}
-#phZoom button{border:none;background:#1565c0;color:#fff;border-radius:14px;height:28px;min-width:30px;padding:0 9px;cursor:pointer;font-size:13px;font-family:inherit}
-#phZoom button:hover{background:#0d4aa0}
-#phZoom #phZoomVal{min-width:46px;background:#eef3fb;color:#1565c0;font-weight:600}
-#phZoom #phZoomVal:hover{background:#dce8fb}
-</style>
+
 <script>
-(function(){
-  var KEY='ph_zoom_v1';
-  var bar=document.getElementById('phZoom');
-  if(!bar)return;
-  var val=document.getElementById('phZoomVal');
-  var z=1;
-  try{var s=localStorage.getItem(KEY);if(s)z=Math.max(.5,Math.min(3,parseFloat(s)||1));}catch(e){}
-  function apply(v){
-    z=Math.max(.5,Math.min(3,v));
-    document.body.style.zoom=z;
-    if(z>1){try{document.documentElement.style.overflow='auto';document.body.style.overflow='visible';}catch(e){}}
-    if(val)val.textContent=Math.round(z*100)+'%';
-    try{localStorage.setItem(KEY,z);}catch(e){}
-    try{var vw=document.getElementById('viewer');if(vw&&vw.contentWindow){vw.contentWindow.postMessage({phZoom:z},'*');}}catch(e){}
+(()=>{
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const cv=$('cv'), ctx=cv.getContext('2d'), scene=$('scene');
+  let W=0,H=0,DPR=Math.min(2,window.devicePixelRatio||1);
+
+  function resize(){
+    const r=scene.getBoundingClientRect();
+    W=r.width; H=r.height;
+    cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    layout(); draw();
   }
-  apply(z);
-  bar.addEventListener('click',function(e){
-    var b=e.target.closest('button');if(!b)return;
-    var a=b.getAttribute('data-z');
-    if(a==='+')apply(z+0.1);
-    else if(a==='-')apply(z-0.1);
-    else if(a==='1')apply(1);
-    else if(a==='fit'){var dpr=window.devicePixelRatio||1;apply(dpr<=1.1?1.5:1);}
-    else if(a==='x'){bar.style.display='none';setTimeout(function(){if(bar)bar.style.display='';},5000);}
+  window.addEventListener('resize',resize);
+
+  /* ------------- 状态 ------------- */
+  const S={
+    mode:'free', vb:4, vw:3, d:120, angle:0,
+    vecOn:true, routeOn:true, tagOn:true,
+    t:0, playing:false, speed:8, predictLand:null,
+    leaves:[], waves:0
+  };
+
+  /* 场景几何：河占中间 66%，上下岸各 17% */
+  const G={bankTop:0, riverTop:0, riverBot:0, bankBot:0, sx:0, pyM:1};
+  function layout(){
+    G.bankTop=0;
+    G.riverTop=H*0.20;
+    G.riverBot=H*0.82;
+    G.bankBot=H;
+    G.sx=W*0.30;                       // 出发点 x
+    G.pyM=(G.riverBot-G.riverTop)/S.d; // 像素/米
+    $('scaleBar').style.setProperty('--x','');
+  }
+  function world2screen(x,y){ return {x:G.sx+x*G.pyM, y:G.riverBot-y*G.pyM}; }
+
+  /* ------------- 物理 ------------- */
+  // theta>0 表示船头偏向上游(逆流)，水流沿 +x(下游)
+  function vel(theta){
+    const a=theta*Math.PI/180;
+    return { vx:S.vw - S.vb*Math.sin(a), vy:S.vb*Math.cos(a) };
+  }
+  function crossTime(theta){ const v=S.vb*Math.cos(theta*Math.PI/180); return v>1e-6? S.d/v : Infinity; }
+  function landX(theta){ const t=crossTime(theta); return vel(theta).vx*t; }
+
+  // 对比模式两条船参数
+  function cmpParams(){
+    const {vb,vw,d}=S;
+    const tA=d/vb, driftA=vw*tA;              // A: theta=0
+    let thetaB, tB, driftB, pathB;
+    if(vb>vw){ thetaB=Math.asin(vw/vb)*180/Math.PI; tB=d/(vb*Math.cos(thetaB*Math.PI/180)); driftB=0; pathB=d; }
+    else{ // 最小位移：合速度与船速垂直 → cos(theta)=vb/vw (船头尽量上游)
+      thetaB=Math.acos(Math.min(1,vb/vw))*180/Math.PI;
+      const vy=vb*Math.cos(thetaB*Math.PI/180), vx=vw-vb*Math.sin(thetaB*Math.PI/180);
+      tB=d/vy; driftB=vx*tB; pathB=Math.hypot(d,driftB);
+    }
+    return {A:{theta:0,t:tA,drift:driftA,path:Math.hypot(d,driftA)},
+            B:{theta:thetaB,t:tB,drift:driftB,path:pathB}};
+  }
+
+  /* ------------- 绘制场景 ------------- */
+  function drawWater(){
+    const g=ctx.createLinearGradient(0,G.riverTop,0,G.riverBot);
+    g.addColorStop(0,'#37c2cf'); g.addColorStop(.5,'#22aec4'); g.addColorStop(1,'#159bb8');
+    ctx.fillStyle=g; ctx.fillRect(0,G.riverTop,W,G.riverBot-G.riverTop);
+    // 流动波纹高光
+    ctx.save(); ctx.beginPath(); ctx.rect(0,G.riverTop,W,G.riverBot-G.riverTop); ctx.clip();
+    const ph=S.waves;
+    ctx.lineWidth=2;
+    for(let row=0; row<16; row++){
+      const y=G.riverTop+18+row*((G.riverBot-G.riverTop-30)/16);
+      const off=(ph*(14+row%3*7)+row*53)%(W+260)-130;
+      ctx.strokeStyle='rgba(224,250,252,'+(0.10+0.07*Math.sin(row))+')';
+      ctx.beginPath();
+      for(let x=-130;x<W+130;x+=16){
+        const yy=y+Math.sin((x+off)/46+row)*3.2;
+        x===-130?ctx.moveTo(x,yy):ctx.lineTo(x,yy);
+      }
+      ctx.stroke();
+    }
+    // 波光斑点
+    for(let i=0;i<48;i++){
+      const x=((i*137.7+ph*22)%(W+80))-40;
+      const y=G.riverTop+12+((i*61.3)%(G.riverBot-G.riverTop-24));
+      ctx.fillStyle='rgba(230,252,253,'+(0.05+0.05*Math.sin(i+ph))+')';
+      ctx.beginPath(); ctx.ellipse(x,y,10+((i*7)%16),2.2,0,0,Math.PI*2); ctx.fill();
+    }
+    // 落叶
+    for(const lf of S.leaves){
+      ctx.save(); ctx.translate(lf.x,lf.y); ctx.rotate(lf.r);
+      ctx.fillStyle='#e8a94a'; ctx.beginPath(); ctx.ellipse(0,0,5,2.6,0,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='rgba(160,90,20,.5)'; ctx.lineWidth=.8; ctx.beginPath(); ctx.moveTo(-4,0);ctx.lineTo(4,0);ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawBanks(){
+    // 上岸（远岸）
+    drawBank(0,G.riverTop,true);
+    // 下岸（近岸）
+    drawBank(G.riverBot,H,false);
+    // 岸边白色浪花线
+    ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3;
+    ctx.beginPath(); for(let x=0;x<W;x+=10){const y=G.riverTop+3+Math.sin(x/22+S.waves)*2; x?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke();
+    ctx.beginPath(); for(let x=0;x<W;x+=10){const y=G.riverBot-3+Math.sin(x/26+S.waves)*2; x?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke();
+  }
+
+  function drawBank(y0,y1,far){
+    const g=ctx.createLinearGradient(0,y0,0,y1);
+    if(far){ g.addColorStop(0,'#7ec850');g.addColorStop(.7,'#9dd96a');g.addColorStop(1,'#e9dca6'); }
+    else{ g.addColorStop(0,'#e9dca6');g.addColorStop(.3,'#9dd96a');g.addColorStop(1,'#6fbb45'); }
+    ctx.fillStyle=g; ctx.fillRect(0,y0,W,y1-y0);
+    // 沙滩带
+    ctx.fillStyle=far?'rgba(238,222,170,.85)':'rgba(238,222,170,.9)';
+    if(far) ctx.fillRect(0,y1-13,W,13); else ctx.fillRect(0,y0,W,13);
+    // 房屋、树、码头
+    if(far){
+      house(W*0.10,y1-58,1.0); house(W*0.62,y1-52,.85); house(W*0.72,y1-60,1.05);
+      tree(W*0.24,y1-30,1.0); tree(W*0.42,y1-26,1.2); tree(W*0.86,y1-30,1.1);
+      dock(W*0.55,y1);
+      lighthouse(W*0.90,y1-44);
+    }else{
+      tree(W*0.08,y0+26,1.3); tree(W*0.20,y0+22,1.0); tree(W*0.45,y0+24,1.5);
+      tree(W*0.66,y0+22,1.1); tree(W*0.80,y0+26,1.35); tree(W*0.94,y0+22,1.0);
+    }
+  }
+  function tree(x,y,s){
+    ctx.fillStyle='#7a5a3a'; ctx.fillRect(x-3*s,y,6*s,16*s);
+    ctx.fillStyle='#3f9e46'; ctx.beginPath(); ctx.arc(x,y-4*s,13*s,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#57b84f'; ctx.beginPath(); ctx.arc(x-6*s,y-9*s,10*s,0,Math.PI*2); ctx.arc(x+7*s,y-8*s,9*s,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#79cf62'; ctx.beginPath(); ctx.arc(x-2*s,y-13*s,7*s,0,Math.PI*2); ctx.fill();
+  }
+  function house(x,y,s){
+    ctx.fillStyle='#fff3e0'; ctx.fillRect(x-26*s,y-22*s,52*s,42*s);
+    ctx.fillStyle='#e8663f'; ctx.beginPath(); ctx.moveTo(x-31*s,y-22*s);ctx.lineTo(x,y-46*s);ctx.lineTo(x+31*s,y-22*s);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#8fd3e8'; ctx.fillRect(x-16*s,y-12*s,12*s,12*s); ctx.fillRect(x+5*s,y-12*s,12*s,12*s);
+    ctx.fillStyle='#a9763f'; ctx.fillRect(x-6*s,y-2*s,13*s,22*s);
+  }
+  function dock(x,y){
+    ctx.fillStyle='#b98a52';
+    for(let i=0;i<7;i++) ctx.fillRect(x-16,y+i*5,32,4);
+    ctx.fillStyle='#8a6238'; ctx.fillRect(x-18,y-3,4,40); ctx.fillRect(x+14,y-3,4,40);
+  }
+  function lighthouse(x,y){
+    ctx.fillStyle='#fff'; ctx.fillRect(x-9,y-30,18,30);
+    ctx.fillStyle='#e74c3c'; ctx.fillRect(x-9,y-30,18,7); ctx.fillRect(x-9,y-16,18,7);
+    ctx.fillStyle='#333'; ctx.fillRect(x-11,y-36,22,7);
+  }
+
+  /* ------------- 绘制轨迹/标记 ------------- */
+  function dashedLine(x1,y1,x2,y2,color,dash){
+    ctx.save(); ctx.setLineDash(dash||[6,5]); ctx.strokeStyle=color; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.restore();
+  }
+  function marker(x,y,label,color){
+    ctx.save();
+    ctx.strokeStyle=color; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,y-12);ctx.lineTo(x,y+6);ctx.stroke();
+    ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y-14,5,0,Math.PI*2); ctx.fill();
+    ctx.font='bold 12px "Microsoft YaHei"'; ctx.textAlign='center';
+    const w=ctx.measureText(label).width+12;
+    ctx.fillStyle='rgba(255,255,255,.92)'; roundRect(x-w/2,y-34,w,18,6,true);
+    ctx.fillStyle=color; ctx.fillText(label,x,y-21);
+    ctx.restore();
+  }
+  function roundRect(x,y,w,h,r,fill){
+    ctx.beginPath(); ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath(); if(fill)ctx.fill();
+  }
+
+  /* ------------- 绘制船 ------------- */
+  function drawBoat(px,py,headingRad,label,color){
+    ctx.save(); ctx.translate(px,py); ctx.rotate(headingRad);
+    // 尾迹水花（船尾在 +y）
+    ctx.fillStyle='rgba(255,255,255,.55)';
+    for(let i=0;i<4;i++){ ctx.beginPath(); ctx.ellipse(0,24+i*9,11-i*2,4,0,0,Math.PI*2); ctx.fill(); }
+    // 船体阴影
+    ctx.fillStyle='rgba(0,30,40,.22)';
+    ctx.beginPath(); ctx.moveTo(2,-32); ctx.quadraticCurveTo(16,-10,15,16);
+    ctx.quadraticCurveTo(15,26,2,26); ctx.quadraticCurveTo(-11,26,-11,16);
+    ctx.quadraticCurveTo(-12,-10,2,-32); ctx.closePath(); ctx.fill();
+    // 橙色船体（尖头朝上 -y）
+    ctx.fillStyle=color||'#ef7d22';
+    ctx.beginPath(); ctx.moveTo(0,-34); ctx.quadraticCurveTo(14,-10,13,16);
+    ctx.quadraticCurveTo(13,25,0,25); ctx.quadraticCurveTo(-13,25,-13,16);
+    ctx.quadraticCurveTo(-14,-10,0,-34); ctx.closePath(); ctx.fill();
+    // 白色舷边
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2.2; ctx.stroke();
+    // 白色内衬甲板
+    ctx.fillStyle='#f4f7f5';
+    ctx.beginPath(); ctx.moveTo(0,-25); ctx.quadraticCurveTo(9,-8,8.5,14);
+    ctx.quadraticCurveTo(8.5,20,0,20); ctx.quadraticCurveTo(-8.5,20,-8.5,14);
+    ctx.quadraticCurveTo(-9,-8,0,-25); ctx.closePath(); ctx.fill();
+    // 木质座位横条
+    ctx.strokeStyle='#c79353'; ctx.lineWidth=2.6;
+    for(let y=-2;y<=15;y+=6){ ctx.beginPath(); ctx.moveTo(-7,y); ctx.lineTo(7,y); ctx.stroke(); }
+    // 驾驶舱挡风玻璃（浅蓝）
+    ctx.fillStyle='#8fcfe8'; ctx.strokeStyle='#5aa7c4'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(-6,-13); ctx.lineTo(6,-13); ctx.quadraticCurveTo(7,-20,0,-22);
+    ctx.quadraticCurveTo(-7,-20,-6,-13); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 驾驶员
+    ctx.fillStyle='#f4c9a4'; ctx.beginPath(); ctx.arc(0,-14,3.2,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#e8413a'; ctx.fillRect(-2.4,-12,4.8,5);
+    // 船尾马达
+    ctx.fillStyle='#39434b'; ctx.fillRect(-3,23,6,8);
+    ctx.beginPath(); ctx.ellipse(0,31,5,3,0,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+    if(label){ ctx.save(); ctx.font='bold 13px "Microsoft YaHei"'; ctx.fillStyle=color||'#ef7d22';
+      ctx.textAlign='center'; ctx.fillText(label,px,py+42); ctx.restore(); }
+  }
+  // 船头朝向：默认船头朝上(0,-1)，转到合速度屏幕方向(vx世界, vy世界向上为正)
+  function headingOf(vxWorld,vyWorld){ return Math.atan2(-vyWorld, vxWorld)+Math.PI/2; }
+
+  /* ------------- 速度矢量 ------------- */
+  function arrow(x,y,dx,dy,color,text){
+    const len=Math.hypot(dx,dy); if(len<4)return;
+    const ux=dx/len,uy=dy/len;
+    ctx.strokeStyle=color; ctx.lineWidth=3; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+dx,y+dy); ctx.stroke();
+    ctx.fillStyle=color; ctx.beginPath();
+    ctx.moveTo(x+dx,y+dy); ctx.lineTo(x+dx-ux*10-uy*5,y+dy-uy*10+ux*5);
+    ctx.lineTo(x+dx-ux*10+uy*5,y+dy-uy*10-ux*5); ctx.closePath(); ctx.fill();
+    if(text){ const w=ctx.measureText(text).width+12;
+      ctx.font='bold 12px "Microsoft YaHei"';
+      ctx.fillStyle='rgba(255,255,255,.92)';
+      roundRect(x+dx*0.5-w/2,y+dy*0.5-19,w,17,5,true);
+      ctx.fillStyle=color; ctx.textAlign='center'; ctx.fillText(text,x+dx*0.5,y+dy*0.5-6);
+    }
+  }
+  function drawVectors(px,py,theta){
+    const k=G.pyM; // 矢量像素长度 = 速度(m/s)*像素每米(缩放系数)
+    const a=theta*Math.PI/180;
+    const vb={x:-S.vb*Math.sin(a)*k, y:-S.vb*Math.cos(a)*k};
+    const vw={x:S.vw*k, y:0};
+    arrow(px,py,vb.x,vb.y,'#2f80ed','船速');
+    arrow(px,py,vw.x,vw.y,'#12b3c7','水速');
+    arrow(px,py,vb.x+vw.x,vb.y+vw.y,'#f2802b','合速度');
+  }
+
+  /* ------------- 矢量分析图（速度合成 / 位移分解） ------------- */
+  function cardBase(x,y,w,h,title){
+    ctx.save();
+    ctx.fillStyle='rgba(255,255,255,.9)'; ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.lineWidth=1;
+    roundRect(x,y,w,h,10,true); ctx.stroke();
+    ctx.fillStyle='#0f3a4d'; ctx.font='bold 12px "Microsoft YaHei"'; ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillText(title,x+10,y+8);
+    ctx.restore();
+  }
+  function smallArrow(x,y,dx,dy,color){
+    const len=Math.hypot(dx,dy); if(len<2)return;
+    const ux=dx/len,uy=dy/len;
+    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.4;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y+dy);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+dx,y+dy);
+    ctx.lineTo(x+dx-ux*8-uy*4.5,y+dy-uy*8+ux*4.5);
+    ctx.lineTo(x+dx-ux*8+uy*4.5,y+dy-uy*8-ux*4.5);ctx.closePath();ctx.fill();
+  }
+  function drawDiagramCards(theta,tNow){
+    if(W<620) return; // 窄屏不画，避免拥挤
+    const cw=196,ch=132,x=12,y1=G.riverTop+14,y2=y1+ch+10;
+    const a=theta*Math.PI/180;
+    const v=vel(theta);                             // 船的实际合速度(世界坐标)
+    const totalT=crossTime(theta);                  // 总渡河时间
+    const prog=Math.min(1, totalT>0 && isFinite(totalT) ? tNow/totalT : 0); // 船当前进度 0~1
+    // ---------- 图1：速度矢量合成（平行四边形法则，速度恒定；小船标记随进度移动） ----------
+    cardBase(x,y1,cw,ch,'① 速度合成 · 平行四边形');
+    const maxV=Math.max(S.vb+S.vw, 0.1), sc=62/maxV;
+    const ox=x+34, oy=y1+ch-26;
+    // 船速(相对水)：世界(-sin a, +cos a) -> 屏幕(-sin a, -cos a)
+    const bxs=-Math.sin(a)*S.vb*sc, bys=-Math.cos(a)*S.vb*sc;
+    const wxs=S.vw*sc, wys=0;
+    ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(18,179,199,.55)';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(ox+bxs,oy+bys);ctx.lineTo(ox+bxs+wxs,oy+bys+wys);ctx.stroke();
+    ctx.strokeStyle='rgba(47,128,237,.55)';
+    ctx.beginPath();ctx.moveTo(ox+wxs,oy+wys);ctx.lineTo(ox+bxs+wxs,oy+bys+wys);ctx.stroke();ctx.restore();
+    smallArrow(ox,oy,bxs,bys,'#2f80ed');           // 船速
+    smallArrow(ox,oy,wxs,wys,'#12b3c7');           // 水速
+    smallArrow(ox,oy,bxs+wxs,bys+wys,'#f2802b');   // 合速度
+    // 小船标记：沿合速度方向按进度移动，与场景中的船同步
+    const bx=ox+(bxs+wxs)*prog, by=oy+(bys+wys)*prog;
+    ctx.save();ctx.translate(bx,by);
+    ctx.rotate(headingOf(v.vx,v.vy));
+    ctx.fillStyle='#f2802b';ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(4.5,5);ctx.lineTo(0,2.5);ctx.lineTo(-4.5,5);ctx.closePath();ctx.fill();
+    ctx.restore();
+    ctx.font='bold 10px "Microsoft YaHei"';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.textAlign='right';
+    ctx.fillStyle='#2f80ed';ctx.fillText('v船',ox+bxs-2,oy+bys-6);
+    ctx.textAlign='center';
+    ctx.fillStyle='#12b3c7';ctx.fillText('v水',ox+wxs*0.55,oy+9);
+    ctx.textAlign='left';
+    ctx.fillStyle='#f2802b';ctx.fillText('v合',ox+bxs+wxs+3,oy+bys+wys);
+    // ---------- 图2：位移矢量分解（实时！随船已走位移增长） ----------
+    cardBase(x,y2,cw,ch,'② 位移分解 · 三角形（实时）');
+    const land=crossTime(theta)>0 && isFinite(totalT)? v.vx*totalT : 0; // 总漂移(定比例尺用)
+    const maxLen=Math.max(Math.abs(land),S.d,1), sc2=64/maxLen;
+    const ox2=x+34, oy2=y2+ch-24;
+    const curY=Math.min(S.d, v.vy*tNow);            // 当前垂直位移(m)
+    const curX=v.vx*tNow;                           // 当前下游漂移(m)
+    const vert=-curY*sc2;                           // 屏幕向上
+    const horiz=curX*sc2;                           // 屏幕向右
+    // 总位移虚线轮廓（预测终点，淡）
+    ctx.save();ctx.setLineDash([3,4]);ctx.strokeStyle='rgba(100,116,139,.35)';ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(ox2,oy2);ctx.lineTo(ox2,-S.d*sc2+oy2);ctx.lineTo(ox2+land*sc2,-S.d*sc2+oy2);ctx.stroke();ctx.restore();
+    smallArrow(ox2,oy2,0,vert,'#2f80ed');           // 当前垂直位移
+    smallArrow(ox2,oy2+vert,horiz,0,'#12b3c7');     // 当前漂移位移
+    smallArrow(ox2,oy2,horiz,vert,'#f2802b');       // 当前合位移
+    // 小船标记在合位移终点
+    ctx.save();ctx.translate(ox2+horiz,oy2+vert);ctx.rotate(headingOf(v.vx,v.vy));
+    ctx.fillStyle='#f2802b';ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(4.5,5);ctx.lineTo(0,2.5);ctx.lineTo(-4.5,5);ctx.closePath();ctx.fill();ctx.restore();
+    ctx.font='bold 10px "Microsoft YaHei"';ctx.textAlign='center';ctx.textBaseline='middle';
+    // 数值统一放卡片顶部一行，避免与短矢量重叠
+    ctx.font='bold 10px "Microsoft YaHei"';ctx.textAlign='left';ctx.textBaseline='top';
+    ctx.fillStyle='#2f80ed';ctx.fillText('d'+Math.round(curY)+'m',x+8,y2+22);
+    ctx.fillStyle='#12b3c7';ctx.fillText('x'+Math.round(curX)+'m',x+62,y2+22);
+    ctx.fillStyle='#f2802b';ctx.fillText('s'+Math.round(Math.hypot(curY,curX))+'m',x+115,y2+22);
+    ctx.textAlign='right';ctx.fillStyle='#64748b';ctx.fillText('t='+tNow.toFixed(1)+'s',x+cw-10,y2+22);
+  }
+
+  /* ------------- 主绘制 ------------- */
+  function draw(){
+    if(!W)return;
+    ctx.clearRect(0,0,W,H);
+    drawWater();
+    drawBanks();
+
+    // 出发点、正对岸标记
+    const start=world2screen(0,0);
+    const direct=world2screen(0,S.d);
+    marker(start.x,start.y+4,'出发点','#2f80ed');
+    dashedLine(direct.x,G.riverTop,direct.x,G.riverBot,'rgba(255,255,255,.55)',[5,6]);
+    marker(direct.x,G.riverTop+6,'正对岸','#2f80ed');
+
+    if(S.mode==='free'){
+      const theta=S.angle;
+      const tl=crossTime(theta);
+      const t=Math.min(S.t,tl);
+      const v=vel(theta);
+      const x=v.vx*t, y=Math.min(S.d,v.vy*t);
+      const p=world2screen(x,y);
+      const heading=headingOf(v.vx,v.vy); // 船头(尖头)指向合速度=实际运动方向
+      // 航线预览
+      if(S.routeOn){
+        const L=landX(theta); const lp=world2screen(L,S.d);
+        dashedLine(start.x,start.y,lp.x,lp.y,'rgba(255,255,255,.8)',[7,6]);
+        marker(lp.x,G.riverTop+6,'预计靠岸','#f2802b');
+      }
+      // 实际轨迹
+      ctx.save(); ctx.strokeStyle='rgba(47,128,237,.75)'; ctx.lineWidth=2.5;ctx.setLineDash([2,3]);
+      ctx.beginPath(); ctx.moveTo(start.x,start.y); ctx.lineTo(p.x,p.y); ctx.stroke(); ctx.restore();
+      // 预测落点（点击预测）
+      if(S.predictLand!=null){ const pp=world2screen(S.predictLand,S.d); marker(pp.x,G.riverTop+6,'预测点','#27ae60'); }
+      if(S.vecOn) drawVectors(p.x,p.y,theta);
+      drawBoat(p.x,p.y,heading);
+    } else {
+      const P=cmpParams();
+      const bodies=[{p:P.A,color:'#2f80ed',tag:'A'},{p:P.B,color:'#f2802b',tag:'B'}];
+      // 预测航线
+      for(const b of bodies){
+        const lp=world2screen(b.p.drift,S.d);
+        dashedLine(start.x,start.y,lp.x,lp.y,b.tag==='A'?'rgba(47,128,237,.75)':'rgba(242,128,43,.75)',[7,6]);
+        marker(lp.x,G.riverTop+(b.tag==='A'?22:6),b.tag+' 靠岸',b.color);
+      }
+      for(const b of bodies){
+        const t=Math.min(S.t,b.p.t);
+        const tx=b.p.theta*Math.PI/180;
+        const vx=S.vw-S.vb*Math.sin(tx), vy=S.vb*Math.cos(tx);
+        const pos=world2screen(vx*t,vy*t);
+        const heading=headingOf(vx,vy);
+        drawBoat(pos.x,pos.y,heading,b.color,b.tag);
+        ctx.save();ctx.strokeStyle=b.color;ctx.lineWidth=2;ctx.setLineDash([2,3]);
+        ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(pos.x,pos.y);ctx.stroke();ctx.restore();
+      }
+    }
+    // 矢量分析图：速度合成 + 位移分解
+    // 矢量分析图随船的实时位置更新
+    if(S.vecOn){
+      let dt, dth;
+      if(S.mode==='free'){ dth=S.angle; dt=Math.min(S.t,crossTime(S.angle)); }
+      else { const P=cmpParams(); dth=P.B.theta; dt=Math.min(S.t,P.B.t); }
+      drawDiagramCards(dth, dt);
+    }
+  }
+
+  /* ------------- 动画循环 ------------- */
+  let last=0;
+  function tick(ts){
+    if(!last)last=ts;
+    const dt=Math.min(.05,(ts-last)/1000); last=ts;
+    if(S.playing){
+      S.t+=dt*S.speed;
+      const tmax = S.mode==='free'? crossTime(S.angle) : Math.max(cmpParams().A.t,cmpParams().B.t);
+      if(S.t>=tmax){ S.t=tmax; S.playing=false; $('btnPlay').textContent='↺ 重新渡河'; }
+      // 落叶随水流
+      for(const lf of S.leaves){ lf.x+=S.vw*G.pyM*dt*S.speed; if(lf.x>W+20){lf.x=-20;lf.y=G.riverTop+Math.random()*(G.riverBot-G.riverTop);} }
+      S.waves+=dt*(0.6+S.vw*0.15);
+      updateStats(); updateScrub();
+    }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  function initLeaves(){
+    S.leaves=[]; for(let i=0;i<14;i++) S.leaves.push({x:Math.random()*W,y:G.riverTop+Math.random()*(G.riverBot-G.riverTop),r:Math.random()*6});
+  }
+
+  /* ------------- UI 绑定 ------------- */
+  function fmt(n){return n.toFixed(1);}
+  function updateStats(){
+    if(S.mode==='free'){
+      const v=vel(S.angle), t=Math.min(S.t,crossTime(S.angle));
+      $('stTime').textContent=fmt(t)+' s';
+      $('stDrift').textContent=fmt(v.vx*t)+' m';
+      $('stDist').textContent=fmt(Math.hypot(v.vx*t,v.vy*t))+' m';
+    }else{
+      const P=cmpParams();
+      $('stTime').textContent=fmt(S.t)+' s';
+      $('stDrift').textContent='A '+fmt(P.A.drift)+' / B '+fmt(P.B.drift)+' m';
+      $('stDist').textContent='A '+fmt(P.A.path)+' / B '+fmt(P.B.path)+' m';
+    }
+  }
+  function updateScrub(){
+    const tmax = S.mode==='free'?crossTime(S.angle):Math.max(cmpParams().A.t,cmpParams().B.t);
+    $('scrub').value=Math.round(S.t/(tmax||1)*1000);
+  }
+  function syncAngleUI(){
+    $('angVal').textContent=S.angle+'°';
+    $('angle').value=S.angle;
+    const rot=-S.angle; // 正角度(上游)指针向左（左=上游，右=下游）
+    $('needle').setAttribute('transform','rotate('+rot+' 75 80)');
+    $('angCap').textContent=Math.abs(S.angle)<1?'垂直河岸（船头正对对岸）':(S.angle>0?'偏向上游 '+S.angle+'°（逆流抵消）':'偏向下游 '+(-S.angle)+'°（顺流）');
+  }
+  function bindRange(id,key,valId,decimals){
+    $(id).addEventListener('input',e=>{
+      S[key]=parseFloat(e.target.value);
+      $(valId).textContent=decimals?S[key].toFixed(decimals):S[key];
+      resetSim();
+    });
+  }
+  bindRange('vb','vb','vbVal',1); bindRange('vw','vw','vwVal',1); bindRange('d','d','dVal',0);
+  bindRange('vb2','vb2','vbVal2',1); bindRange('vw2','vw2','vwVal2',1); bindRange('d2','d2','dVal2',0);
+  // 对比模式滑杆同步到主状态
+  for(const [a,b] of [['vb2','vb'],['vw2','vw'],['d2','d']]){
+    $(a).addEventListener('input',e=>{ S[b]=parseFloat(e.target.value); layout(); resetSim(); });
+  }
+  $('angle').addEventListener('input',e=>{ S.angle=parseInt(e.target.value); S.predictLand=null; $('predictTip').style.display='none'; syncAngleUI(); resetSim(); });
+  // 点击表盘设角度
+  $('dial').addEventListener('click',e=>{
+    const r=$('dial').getBoundingClientRect();
+    const dx=e.clientX-r.left-75, dy=80-(e.clientY-r.top);
+    let a=-Math.atan2(dx,Math.max(1,dy))*180/Math.PI; // 点左侧=上游(正)，右侧=下游(负)
+    a=Math.max(-85,Math.min(85,a));
+    S.angle=Math.round(a); S.predictLand=null; $('predictTip').style.display='none'; syncAngleUI(); resetSim();
   });
-  if(window.addEventListener){
-    window.addEventListener('message',function(e){
-      if(e.data&&typeof e.data.phZoom==='number'){apply(e.data.phZoom);}
-    },false);
+  $('vecOn').addEventListener('change',e=>S.vecOn=e.target.checked);
+  $('routeOn').addEventListener('change',e=>S.routeOn=e.target.checked);
+  $('tagOn').addEventListener('change',e=>S.tagOn=e.target.checked);
+  $('speed').addEventListener('change',e=>S.speed=parseFloat(e.target.value));
+  $('btnPredict').addEventListener('click',()=>{
+    const L=landX(S.angle); S.predictLand=L;
+    const t=crossTime(S.angle);
+    $('predictTip').style.display='block';
+    $('predictTip').innerHTML='<b>预测结果：</b>约 <b>'+fmt(t)+' s</b> 到达对岸，下游偏移 <b>'+fmt(L)+' m</b>，航程约 <b>'+fmt(Math.hypot(S.d,L))+' m</b>。';
+    draw();
+  });
+  function resetSim(){ S.t=0; S.playing=false; $('btnPlay').textContent='▶ 开始渡河'; updateStats(); updateScrub(); layout(); draw(); }
+  $('btnPlay').addEventListener('click',()=>{
+    const tmax=S.mode==='free'?crossTime(S.angle):Math.max(cmpParams().A.t,cmpParams().B.t);
+    if(S.t>=tmax-1e-6) S.t=0;
+    S.playing=!S.playing; $('btnPlay').textContent=S.playing?'⏸ 暂停':'继续渡河';
+  });
+  $('btnReset').addEventListener('click',resetSim);
+  $('resetMini').addEventListener('click',()=>{ S.vb=4;S.vw=3;S.d=120;S.angle=0;
+    $('vb').value=4;$('vw').value=3;$('d').value=120;$('vbVal').textContent='4.0';$('vwVal').textContent='3.0';$('dVal').textContent='120';
+    syncAngleUI();resetSim(); });
+  $('resetMini2').addEventListener('click',()=>{ S.vb=4;S.vw=3;S.d=120;
+    $('vb2').value=4;$('vw2').value=3;$('d2').value=120;$('vbVal2').textContent='4.0';$('vwVal2').textContent='3.0';$('dVal2').textContent='120';
+    layout();resetSim();updateCmp(); });
+  $('scrub').addEventListener('input',e=>{
+    const tmax=S.mode==='free'?crossTime(S.angle):Math.max(cmpParams().A.t,cmpParams().B.t);
+    S.t=parseFloat(e.target.value)/1000*tmax; updateStats(); draw();
+  });
+
+  // 模式切换
+  function updateCmp(){
+    const P=cmpParams();
+    $('cmpA').innerHTML='用时 <b>'+fmt(P.A.t)+' s</b> · 下游 '+fmt(P.A.drift)+' m · 航程 '+fmt(P.A.path)+' m';
+    $('cmpB').innerHTML='用时 <b>'+fmt(P.B.t)+' s</b> · 上游偏 '+fmt(P.B.theta)+'° · 航程 '+fmt(P.B.path)+' m';
   }
-  if(window.self!==window.top){bar.style.display='none';}
+  function setMode(m){
+    S.mode=m; resetSim();
+    $('tabFree').classList.toggle('on',m==='free'); $('tabCmp').classList.toggle('on',m==='cmp');
+    $('freePanel').style.display=m==='free'?'block':'none';
+    $('cmpPanel').style.display=m==='cmp'?'block':'none';
+    if(m==='cmp')updateCmp();
+  }
+  $('tabFree').addEventListener('click',()=>setMode('free'));
+  $('tabCmp').addEventListener('click',()=>setMode('cmp'));
+
+  // 说明 / 全屏
+  $('btnHelp').addEventListener('click',()=>$('modal').classList.add('show'));
+  $('mClose').addEventListener('click',()=>$('modal').classList.remove('show'));
+  $('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').classList.remove('show');});
+  $('btnFull').addEventListener('click',()=>{ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); });
+
+  /* ------------- 启动 ------------- */
+  resize(); initLeaves(); syncAngleUI(); updateStats(); updateScrub();
+  requestAnimationFrame(tick);
 })();
 </script>
-
-
+</body>
 </html>
