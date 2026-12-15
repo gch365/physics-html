@@ -352,13 +352,16 @@ function draw(){
 
   // ① 受力矢量：电场对粒子的力 F=qE（加速区水平、偏转区竖直）
   if(showForce){
-    const d0=deriv(p);
+    // 到屏停止后，把离开偏转板前的受力矢量保留为历史标注，不随停止而消失
+    const outside = p[0] > L + 1e-6;
+    const ref = outside ? [L-1e-6, p[1], p[2], p[3]] : p;
+    const d0=deriv(ref);
     const ax=d0[2], ay=d0[3];
     if(Math.hypot(ax,ay)>1e-9){
       const fscale=0.55;                       // 显示缩放
       const Ftip=w2s(p[0]+ax*fscale, p[1]+ay*fscale);
       arrow(Pp, Ftip, '#e53935', 2.5);
-      label(p[0]+ax*fscale, p[1]+ay*fscale+0.15, 'F', '#e53935', 13);
+      label(p[0]+ax*fscale, p[1]+ay*fscale+0.15, outside?'F（出板前）':'F', '#e53935', 13);
     }
   }
 
@@ -436,7 +439,7 @@ function draw(){
   if(playing){ stEl.className='status run'; stEl.textContent='▶ 模拟运行中…'; }
   else if(idx<=0){ stEl.className='status stop'; stEl.textContent='● 就绪 · 点击「启动」观看'; }
   else if(stopReason==='plate'){ stEl.className='status hit'; stEl.textContent='⚠ 粒子撞到偏转板'; }
-  else if(stopReason==='screen'){ stEl.className='status hit'; stEl.textContent='● 已打到荧光屏'; }
+  else if(stopReason==='screen'){ stEl.className='status hit'; stEl.textContent='● 已打到荧光屏（标注保留）'; }
   else { stEl.className='status stop'; stEl.textContent='● 已达仿真时长'; }
   placeDrawPanel();
 }
