@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>班级通知助手</title>
+  <title>班级通知</title>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -15,14 +15,13 @@
       box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-bottom: 14px;
     }
     h1 { font-size: 20px; margin: 4px 0 2px; text-align: center; }
-    .sub { text-align: center; color: #999; font-size: 12px; margin-bottom: 14px; }
     label { font-size: 13px; color: #555; display: block; margin: 12px 0 4px; }
-    input, textarea, select {
+    input, textarea {
       width: 100%; padding: 12px; border: 1px solid #dcdcdc; border-radius: 10px;
       font-size: 16px; outline: none; background: #fff; color: #222;
     }
     textarea { resize: vertical; min-height: 96px; }
-    input:focus, textarea:focus, select:focus { border-color: #07c160; }
+    input:focus, textarea:focus { border-color: #07c160; }
     button {
       width: 100%; padding: 13px; border: none; border-radius: 10px;
       font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 12px;
@@ -30,1395 +29,274 @@
     }
     button.ghost { background: #eef; color: #4b0082; }
     button:active { opacity: .85; }
-    .row { display: flex; gap: 8px; align-items: center; }
+    .row { display: flex; gap: 8px; }
     .row > * { flex: 1; }
     .status { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
     .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
     .dot.on { background: #07c160; }
-    .dot.off { background: #e74c3c; }
+    .dot.off { background: #bbb; }
     .meta { font-size: 11px; color: #999; margin-top: 4px; word-break: break-all; }
     .notice {
       background: #fafafa; border-radius: 10px; padding: 12px; font-size: 14px;
       white-space: pre-wrap; word-break: break-all; min-height: 40px; line-height: 1.6;
     }
     .hint { font-size: 12px; color: #999; margin-top: 8px; }
-    .err { color: #e74c3c; font-size: 13px; margin-top: 8px; }
-    .hidden { display: none; }
-    .remove-btn {
-      flex: 0 0 64px; margin-top: 0; background: #fff0f0; color: #e74c3c; border: 1px solid #f3c9c9;
-      -webkit-touch-callout: none; user-select: none;
+    .err { color: #e74c3c; font-size: 13px; margin: 8px 0; }
+    .hidden { display: none !important; }
+
+    /* 多班级切换卡片 */
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab {
+      flex: 1 1 0; min-width: 0; background: #fff; border: 1px solid #e6e6f0;
+      border-radius: 12px; padding: 11px 8px; text-align: center; font-size: 14px;
+      color: #555; box-shadow: 0 2px 10px rgba(0,0,0,.05); cursor: pointer;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
-    /* 班级切换卡片条 */
-    .sw-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-    .sw-card {
-      flex: 1 1 calc(50% - 8px); min-width: 120px; box-sizing: border-box;
-      padding: 10px 12px; border-radius: 12px; border: 2px solid #e3e6ea;
-      background: #fff; cursor: pointer; display: flex; align-items: center;
-      justify-content: space-between; gap: 6px; -webkit-tap-highlight-color: transparent;
-    }
-    .sw-card.active { border-color: #07c160; background: #eafff1; }
-    .sw-name { font-size: 15px; font-weight: 600; color: #222; }
-    .sub-bar { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
-    .sub-bar strong { font-size: 17px; }
-    .sub-bar button { width: auto; flex: 0 0 auto; margin-top: 0; padding: 8px 14px; }
-    /* 作业通报名单（四列网格） */
-    .bulletin-list {
-      max-height: 260px; overflow-y: auto; border: 1px solid #eee; border-radius: 10px;
-      padding: 8px; margin-top: 8px; background: #fafafa;
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 8px;
-    }
-    .bi-item {
-      display: flex; align-items: center; gap: 5px; font-size: 13px; padding: 4px 2px;
-      border-bottom: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-    }
-    .bi-item input { width: 16px; height: 16px; flex: 0 0 auto; }
-    @media (max-width: 420px) { .bulletin-list { grid-template-columns: repeat(3, 1fr); } }
-    .sel-row { display: flex; gap: 8px; margin-top: 8px; }
-    .sel-row > * { flex: 1; }
-    .file-row { margin-top: 8px; font-size: 13px; color: #555; }
-    /* 网络U盘：收起态整条紫色按钮，与绿色按钮同款样式 */
-    #udiskCard > summary {
-      list-style: none; -webkit-appearance: none;
-      background: #7c3aed; color: #fff;
-      padding: 13px; border-radius: 10px;
-      font-size: 16px; font-weight: 600; text-align: center; line-height: 1.4;
-      cursor: pointer;
-    }
-    #udiskCard > summary::-webkit-details-marker { display: none; }
-    #udiskCard > summary:active { opacity: .85; }
-    /* 最近记录：本机历史，蓝色收起条与紫色网络U盘区分 */
-    #historyCard > summary {
-      list-style: none; -webkit-appearance: none;
-      background: #1677ff; color: #fff;
-      padding: 13px; border-radius: 10px;
-      font-size: 16px; font-weight: 600; text-align: center; line-height: 1.4;
-      cursor: pointer;
-    }
-    #historyCard > summary::-webkit-details-marker { display: none; }
-    #historyCard > summary:active { opacity: .85; }
-    .hist-item {
-      border: 1px solid #e8e8e8; border-radius: 10px; padding: 10px 12px;
-      margin-top: 8px; cursor: pointer; background: #fafcff;
-    }
-    .hist-item:active { background: #f0f5ff; }
-    .hist-meta { font-size: 12px; color: #888; }
-    .hist-text { font-size: 14px; line-height: 1.5; margin-top: 4px; color: #222; white-space: pre-wrap; word-break: break-all; }
-    .hist-text.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    .tab.active { background: #eef; border-color: #4b0082; color: #4b0082; font-weight: 700; }
+    .tab.add { border-style: dashed; color: #8a8aa0; flex: 0 0 30%; padding: 7px 6px; font-size: 12px; }
   </style>
 </head>
 <body>
-  <!-- ===== 主页面 ===== -->
-  <div id="mainView">
-    <h1>班级通知助手</h1>
-    <div class="sub">微信内（或者用手机浏览器）打开 · 无需安装</div>
+  <h1>班级通知助手</h1>
 
-    <!-- 班级切换卡片条（点击切换当前班级） -->
-    <div class="card" id="classSwitcher"></div>
-
-    <!-- 当前班级详情面板 -->
-    <div id="currentPanel"></div>
-
-    <!-- 网络U盘：上传课件/文件到教室端（分块直传，无大小上限） -->
-    <details class="card" id="udiskCard">
-      <summary>📤 传文件到教室（教室电脑文件下载在 D:\wulikejian）</summary>
-      <div class="hint" style="margin-top:8px;line-height:1.7">
-        建议大文件（几十 MB 以上）用电脑浏览器上传，微信文件先下载到手机再上传。
-      </div>
-      <div id="udiskWxHint" class="hint" style="display:none;margin-top:8px;padding:10px 12px;background:#f6ffed;border:1px solid #b7eb8f;border-radius:10px;line-height:1.8;color:#389e0d"></div>
-      <div class="file-row">选择文件（可多选）：
-        <input type="file" id="udiskFiles" multiple onchange="udiskStatus('')" />
-      </div>
-      <div id="udiskStatus" class="hint"></div>
-      <div id="udiskProgWrap" style="display:none;margin-top:8px">
-        <div style="background:#e3e6ea;border-radius:8px;height:10px;overflow:hidden">
-          <div id="udiskProg" style="height:100%;width:0;background:#07c160;transition:width .2s"></div>
-        </div>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="ghost" style="flex:1" onclick="udiskUpload()">开始上传</button>
-        <button class="ghost" style="flex:0 0 82px;background:#fff0f0;color:#e74c3c" onclick="udiskCancel()">取消</button>
-        <button class="ghost" style="flex:0 0 82px" onclick="udiskRefresh()">刷新列表</button>
-      </div>
-      <div id="udiskList" class="hint" style="margin-top:8px"></div>
-    </details>
-
-    <!-- 一键通报入口（进入二级页面） -->
-    <div class="card" style="text-align:center">
-      <button onclick="showBulletinView()">📢 作业通报</button>
+  <!-- 班级码入口：首次进入后自动移到底端并隐藏 -->
+  <div class="card" id="codeCard">
+    <label>输入 6 位班级码进入</label>
+    <div class="row">
+      <input id="codeInput" placeholder="6 位班级码" maxlength="6" />
+      <button class="ghost" style="flex:0 0 100px;margin-top:0" onclick="byCode()">进入</button>
     </div>
-
-    <!-- 最近记录：本机最近 3 条通知（含被覆盖的旧通知） -->
-    <details class="card" id="historyCard">
-      <summary>🕘 最近通知记录（本机 3 条）</summary>
-      <div class="hint" style="margin-top:8px;line-height:1.7">
-        只存在这台设备的浏览器里，可回看被新通知覆盖掉的旧内容。点一条展开全文；班级还在时会自动回填到输入框。
-      </div>
-      <div id="historyList"></div>
-      <button class="ghost" style="flex:0 0 auto;width:auto;margin-top:10px;background:#fff0f0;color:#e74c3c" onclick="clearHistory()">清空记录</button>
-    </details>
-
-    <!-- 教室端程序下载：教室电脑没装或打不开时，从这里重新下载安装 -->
-    <div class="card">
-      <div style="font-size:15px;font-weight:600">📥 教室端程序下载</div>
-      <div class="hint" style="margin-top:6px">
-        教室电脑上没有点名程序、或程序打不开时，请用<b>教室电脑的浏览器</b>打开本页再下载。
-        手机或微信里下载的是 Windows 程序，装不上。解压后双击
-        <b>classroom_rollcall.exe</b> 即可，首次运行在设置窗口填写班级码。
-      </div>
-      <a id="appDownloadLink" href="#" target="_blank" rel="noopener"
-         style="display:block;text-align:center;text-decoration:none;background:#4b0082;color:#fff;padding:13px;border-radius:10px;font-size:16px;font-weight:600;margin-top:12px">📥 下载 v1.0.46 安装包（约 7.7 MB）</a>
-      <div class="hint" style="margin-top:8px">正在准备下载链接…</div>
-
-      <details style="margin-top:12px">
-        <summary style="cursor:pointer;font-size:14px;font-weight:600;color:#4b0082;outline:none">📖 使用说明（安装 / 首次使用 / 通知 / 作业栏）</summary>
-        <div class="hint" style="margin-top:8px;line-height:1.8">
-          <b>【安装】</b>把压缩包里的文件全部解压到同一个文件夹（例如 <b>D:\教室点名\</b>），双击 <b>classroom_rollcall.exe</b> 运行。压缩包不含任何学生名单文件；班级名单与课表由程序在「创建班级」时从私有仓库按班拉取，这台电脑需要能上网。<br><br>
-          <b>【首次使用】</b><br>
-          ① 打开「系统设置」→「基本设置 → 班级管理」，填写学校、年级、班号，点「➕ 创建班级」。<br>
-          ② 创建后程序立刻拉取「这一个班」的名单与课表，界面显示「已从私有仓库拉取本班：XX 名学生、XX 节课」；本机只保存已创建班级的数据，不会出现全校名单。<br>
-          ③ 云端没有该届数据时班级仍会创建成功（空名单），到「学生名单」「课表设置」自行粘贴导入。<br>
-          ④ 每个教室默认最多创建 2 个班级，确实需要更多请联系管理员解锁。<br>
-          ⑤ 创建时断网或提示拉取失败，联网后点「☁ 从云端补全当前班」即可重试。<br>
-          ⑥「系统设置 → Web 与仓库 → 云端班级名单」可查看仓库与只读令牌；只读令牌由管理员统一配置，请勿改成可读写令牌，也不要外传。<br><br>
-          <b>【通知弹屏与秒级推送】</b><br>
-          ① 平时用手机或浏览器打开本页发通知，网页已内置实时推送，保存后各教室 1~2 秒内自动拉取。请确认本页「⚡ 实时推送」显示<b>已连接</b>；若显示「未开启」，点「保存并连接」，否则教室只能等轮询。<br>
-          ② 一般通知会在教室电脑开机后自动显示；正文输入「重要通知：XX」时，教室电脑会<b>全屏显示(重要通知:XX)</b>，并用电脑语音播报三遍；上课、周休、上课前 30 秒不弹。<br>
-          ③ 弹卡不会自动消失，点卡片其它位置也没用，只有右下角「关闭」（或按 Esc）能关掉；切换到上课时由程序按作息自动收起。<br>
-          ④ 课间 / 放学后还会在通知横幅下方显示「下一节课：科目 (时间)」预告条；无通知时预告条直接占横幅原来的位置。预告条已与横幅合并为同一个窗口，拖动、缩放、点一下关闭都会一起操作，上课前 30 秒同步收回。<br><br>
-          <b>【桌面作业栏】</b>右下角三个按钮：电源 = 彻底关闭、铅笔 = 编辑作业 / 值日、红色 ✕ = 本次隐藏。彻底关闭需输入确认码 <b>123</b>，关闭后重启程序也不会自动打开，要到「系统设置 → 基本 → 桌面作业栏」重新勾选。点作业栏任意位置（含铅笔按钮）可直接打开「班级桌面大屏设置」面板，一个窗口内含「今日作业 / 班干部值周 / 卫生值日」三页。通知横幅与侧边条都可按住拖动，滚轮可缩放；「下一节课」预告条已并入通知横幅，随横幅一起操作。<br><br>
-          <b>【其它】</b>首次运行若被 Windows SmartScreen 拦截，点「更多信息」→「仍要运行」。<b>desktop_board.exe</b> 是桌面大屏独立进程，主程序会自动拉起，无需手动双击。
-        </div>
-      </details>
-    </div>
-
-    <!-- 实时通道状态：仅一行小字，不显示密钥；连点 5 次或 Ctrl+Shift+K 才展开配置 -->
-    <div id="pushMini" class="hint" style="text-align:center;margin:0 0 10px;user-select:none;cursor:default" onclick="pushMiniTap()">○ 实时通道初始化中…</div>
-
-    <!-- 实时推送（GoEasy PubSub）：密钥已内置，配置面板默认隐藏 -->
-    <div class="card" id="pushCard" style="display:none">
-      <div class="row">
-        <strong style="flex:1;font-size:16px">⚡ 实时推送</strong>
-        <span class="status" id="pushBadge"><span class="dot off"></span>未开启</span>
-      </div>
-      <div class="hint">发布密钥已内置在本页，不显示；保存通知 / 作业通报 / 删除班级会立即唤醒教室大屏。</div>
-      <div id="pushCfgArea" style="display:none">
-        <label>更换 Common Key（留空 = 使用内置密钥）</label>
-        <input id="pushKey" type="password" placeholder="已内置，无需填写" autocomplete="new-password" />
-        <label>应用区域（须与控制台创建应用时选的区域一致）</label>
-        <select id="pushHost">
-          <option value="hangzhou.goeasy.io">杭州（国内）</option>
-          <option value="singapore.goeasy.io">新加坡</option>
-        </select>
-        <div class="row" style="margin-top:8px">
-          <button class="ghost" style="flex:1" onclick="savePushConfig()">保存并连接</button>
-          <button class="ghost" style="flex:0 0 90px;background:#fff0f0;color:#e74c3c" onclick="clearPushConfig()">关闭推送</button>
-        </div>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="ghost" style="flex:1" onclick="togglePushCfg()">配置 / 查看</button>
-        <button class="ghost" style="flex:0 0 90px" onclick="testPush()">发测试</button>
-        <button class="ghost" style="flex:0 0 72px" onclick="hidePushCard()">收起</button>
-      </div>
-      <div id="pushMsg" class="hint"></div>
-    </div>
-
-    <!-- 底部：输入班级码添加（始终在界面最下方） -->
-    <div class="card" id="addBox">
-      <label>输入 6 位班级码添加班级</label>
-      <div class="row">
-        <input id="codeInput" placeholder="6 位班级码" maxlength="6" />
-        <button class="ghost" style="flex:0 0 100px;margin-top:0" onclick="byCode()">添加</button>
-      </div>
-      <div id="globalErr" class="err"></div>
-      <div id="verInfo" class="hint" style="text-align:center;margin-top:8px;font-size:12px;opacity:.8"></div>
-    </div>
+    <div id="codeHint" class="hint">最多可加入 3 个班级</div>
   </div>
 
-  <!-- ===== 二级页面：作业通报（默认隐藏） ===== -->
-  <div id="bulletinView" class="hidden">
-    <div class="sub-bar">
-      <button class="ghost" onclick="hideBulletinView()">← 返回</button>
-      <strong>📢 作业通报</strong>
+  <!-- 已加入班级卡片（切换用） -->
+  <div id="classTabs" class="tabs hidden"></div>
+  <div id="globalErr" class="err"></div>
+
+  <!-- 班级详情：选好班级才显示 -->
+  <div id="classBox" class="card hidden">
+    <div class="row" style="align-items:center">
+      <strong id="clsName" style="font-size:17px"></strong>
+      <span id="statusBadge" class="status"></span>
     </div>
-    <div class="card">
-      <div class="meta">导入学生名单，勾选后一键发送“以下XXX同学XX”到所选班级</div>
+    <div id="diag" class="meta"></div>
 
-      <label>选择班级</label>
-      <select id="bulletinClass" onchange="onBulletinClassChange()"></select>
+    <label>当前通知</label>
+    <div id="noticeBox" class="notice">（暂无通知）</div>
 
-      <div id="bulletinImportArea">
-        <label>导入学生名单（每行一个，或逗号/空格分隔；可直接粘贴 Excel 列）</label>
-        <textarea id="bulletinInput" placeholder="张三&#10;李四&#10;王五"></textarea>
-        <div class="file-row">或从文件导入（.txt / .csv，每行一个姓名）：
-          <input type="file" id="bulletinFile" accept=".txt,.csv" onchange="importRosterFile()" />
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button class="ghost" style="flex:1" onclick="importRoster()">导入名单</button>
-          <button class="ghost" style="flex:1" onclick="importCloudRoster()">☁ 云端名单</button>
-        </div>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="ghost" style="flex:1" onclick="selectAllBulletin(true)">全选</button>
-        <button class="ghost" style="flex:1" onclick="selectAllBulletin(false)">全不选</button>
-      </div>
-      <div id="bulletinCount" class="meta" style="text-align:right;margin-top:8px"></div>
-
-      <div id="bulletinList" class="bulletin-list"><div class="hint">暂无名单，请先导入</div></div>
-
-      <label>通报事由（如：未交作业 / 迟到，可留空）</label>
-      <input id="bulletinReason" placeholder="未交作业" />
-
-      <label>显示时长（到点后教室端自动清除，默认 12 小时）</label>
-      <select id="bulletinDur">
-        <option value="1">1 小时</option>
-        <option value="4">4 小时</option>
-        <option value="8">8 小时</option>
-        <option value="12" selected>12 小时（默认）</option>
-        <option value="24">24 小时</option>
-        <option value="0">永久</option>
-      </select>
-
-      <button onclick="sendBulletin()">一键发送通报</button>
-      <div id="bulletinStatus" class="hint"></div>
-      <div id="reimportBtn" class="row" style="margin-top:8px; display:none">
-        <button class="ghost" style="flex:1" onclick="showImportArea()">✏️ 重新导入名单</button>
-        <button class="ghost" style="flex:1" onclick="importCloudRoster()">☁ 云端更新名单</button>
-      </div>
-    </div>
+    <label>编辑通知（保存即覆盖原内容）</label>
+    <textarea id="msgInput" placeholder="输入通知内容；清空后保存即可删除原通知"></textarea>
+    <button onclick="submitNotice()">保存通知</button>
+    <div id="submitHint" class="hint"></div>
   </div>
 
   <script>
     // ====== 固定配置 ======
     const OWNER = 'gzzxgch', REPO = 'kejian', BRANCH = 'master', PREFIX = 'tongzhi/';
     const ONLINE_TIMEOUT = 240; // 与云端一致（秒）
-    // 通知显示时长选项：[小时数, 文案]，0 = 永久（默认 12 小时）
-    const DURATION_OPTIONS = [[1, '1 小时'], [4, '4 小时'], [8, '8 小时'], [12, '12 小时（默认）'], [24, '24 小时'], [0, '永久']];
-    // 布置作业的学科下拉（小学科：语数英）
-    const HOMEWORK_SUBJECTS = ['语文', '数学', '英语', '物理', '化学', '生物', '政治', '历史', '地理'];
+    // 内置默认令牌（kejian 仓库专用写令牌），普通用户无需关心；如要更换可改本常量后重新发布。
+    const DEFAULT_GITEE_TOKEN = 'daa833a723ac968d1bc9c3c1c3606fc7';
+    const TOKEN = DEFAULT_GITEE_TOKEN;
+    const MAX_CLASSES = 3;                 // 最多加入班级数
+    const LS_KEY = 'notify_joined_classes'; // 已加入班级记忆
 
-    // ====== 云函数代理（网页零密钥）======
-    // Gitee 令牌 / GoEasy 发布 key 只存微信云开发云数据库，网页不接触任何真实密钥。
-    // 这里只有：云函数公网地址 + 应用密钥（APP_KEY 泄露也仅能调代理，可随时更换）。
-    const PROXY_URL = 'https://cloud1-d4g5u2k3ief134812.service.tcloudbase.com/notice_proxy';
-    const APP_KEY = 'Px9j7x4zqsq4IJOUvYMngqFMI8Kc67p6';
-    // 统一代理调用：所有敏感操作走云函数，密钥不出云端
-    async function proxy(action, params) {
-      const body = Object.assign({ action: action, appKey: APP_KEY }, params || {});
-      const r = await fetch(PROXY_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      let j;
-      try { j = await r.json(); }
-      catch (e) { throw new Error('代理返回非 JSON（HTTP ' + r.status + '）'); }
-      if (!r.ok || j.ok === false) throw new Error(j.msg || ('代理 HTTP ' + r.status));
-      return j.data;
-    }
-    // 兼容旧代码里对 TOKEN 的引用（仅用于判断"是否配置"，真实令牌已不在网页）
-    const TOKEN = '__PROXY__';
-    // 代理调用（二进制体版）：大块内容走 application/octet-stream。
-    // CloudBase HTTP 网关文本体限 100KB、二进制体限 6MB（EXCEED_MAX_PAYLOAD_SIZE），
-    // 分块上传的内容放 body 原始字节，参数放 URL query。
-    async function proxyBin(action, params, bytes) {
-      const qs = new URLSearchParams(Object.assign({ action: action, appKey: APP_KEY }, params || {}));
-      const r = await fetch(PROXY_URL + '?' + qs.toString(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: bytes
-      });
-      let j;
-      try { j = await r.json(); }
-      catch (e) { throw new Error('代理返回非 JSON（HTTP ' + r.status + '）'); }
-      if (!r.ok || j.ok === false) throw new Error(j.msg || ('代理 HTTP ' + r.status));
-      return j.data;
-    }
+    let joined = [];    // 已加入班级文件名列表，如 ["2025级09班.txt"]
+    let current = null; // { fileName }
+    let timer = null;
 
-    // 教室端安装包下载：走云存储临时链接（云函数签发），绕开 HTTP 网关 6MB 响应体限制。
-    // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
-    const APP_VER = '1.0.46';
-    // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2026.12.15';
-    (function showVerInfo() {
-      const el = document.getElementById('verInfo');
-      if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
-    })();
-    (async function setupAppDownload() {
-      const a = document.getElementById('appDownloadLink');
-      if (!a) return;
-      const fileName = `classroom_rollcall_v${APP_VER}.zip`;
-      const hint = a.nextElementSibling;
-      if (a.textContent) a.textContent = `📥 下载 v${APP_VER} 安装包（约 7.7 MB）`;
-      try {
-        const r = await proxy('download_url', { version: APP_VER });
-        if (!r || !r.url) throw new Error('获取下载链接失败');
-        a.href = r.url;
-        a.setAttribute('download', fileName);
-        a.removeAttribute('target');
-        if (hint) hint.textContent = `文件名 ${fileName}；链接约 30 分钟有效，过期刷新本页重试。`;
-      } catch (e) {
-        a.href = '#';
-        if (hint) hint.textContent = '下载链接准备失败：' + (e && e.message ? e.message : e);
-      }
-    })();
-
-    // ====== GoEasy PubSub 实时推送（密钥内置，源码与界面均不显示明文）======
-    // 架构：Gitee 文件仍是唯一数据源；PubSub 只发一条很小的「唤醒信号」，
-    //       教室端收到后先秒显，再回拉 Gitee 校正。消息丢了还有 20 秒轮询兜底。
-    // ====== 实时推送（GoEasy 发布走云函数代理，网页零密钥）======
-    // 架构：Gitee 文件仍是唯一数据源；PubSub 只发一条很小的「唤醒信号」，
-    //       教室端收到后先秒显，再回拉 Gitee 校正。消息丢了还有轮询兜底。
-    // GoEasy 发布 key 只存云端；网页通过 notice_proxy 的 goeasy_publish 发广播。
-    // 在线状态（presence）依赖浏览器端 WebSocket 长连接，代理化后不可用，
-    //       回落到 Gitee 心跳文件（最长 4 分钟延迟）——功能保留，非秒级。
-    const PUSH_CHANNEL = 'gzzx_class_notice_v1';   // 所有班级共用一个广播频道，消息内用 f 字段区分班级
-    let pushReady = false;                        // 代理可用即视为"实时通道就绪"
-
-    function pushBadge(txt, on) {
-      const el = document.getElementById('pushBadge');
-      if (el) el.innerHTML = `<span class="dot ${on ? 'on' : 'off'}"></span>${txt}`;
-      const mini = document.getElementById('pushMini');
-      if (mini) {
-        mini.textContent = on ? '● 实时通道已就绪' : (txt === '已关闭' ? '○ 实时通道已关闭' : '○ ' + txt);
-        mini.style.color = on ? '#2e9e5b' : '#999';
-      }
+    function apiUrl(path) {
+      return `https://gitee.com/api/v5/repos/${OWNER}/${REPO}/contents/${path.split('/').map(encodeURIComponent).join('/')}?access_token=${encodeURIComponent(TOKEN)}`;
     }
-    function pushMsg(txt) {
-      const el = document.getElementById('pushMsg'); if (el) el.textContent = txt || '';
-      const mini = document.getElementById('pushMini'); if (mini) mini.title = txt || '';
-    }
-
-    // 配置面板：密钥已托管云端，输入框不再需要；保留面板仅作状态说明
-    let _tapCount = 0, _tapAt = 0;
-    function pushMiniTap() {
-      const now = Date.now();
-      _tapCount = (now - _tapAt < 1200) ? _tapCount + 1 : 1;
-      _tapAt = now;
-      if (_tapCount >= 5) { _tapCount = 0; showPushCard(); }
-    }
-    function showPushCard() {
-      const c = document.getElementById('pushCard'); if (c) c.style.display = 'block';
-      const box = document.getElementById('pushCfgArea'); if (box) box.style.display = 'none';
-      const k = document.getElementById('pushKey'); if (k) k.placeholder = '密钥已托管云端，无需填写';
-      const h = document.getElementById('pushHost'); if (h) h.value = '云端托管';
-    }
-    function hidePushCard() {
-      const c = document.getElementById('pushCard'); if (c) c.style.display = 'none';
-      const box = document.getElementById('pushCfgArea'); if (box) box.style.display = 'none';
-    }
-    document.addEventListener('keydown', function (e) {
-      if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) {
-        e.preventDefault();
-        const c = document.getElementById('pushCard');
-        if (c && c.style.display === 'none') showPushCard(); else hidePushCard();
-      }
-    });
-    function togglePushCfg() {
-      const box = document.getElementById('pushCfgArea');
-      if (!box) return;
-      const show = box.style.display === 'none';
-      box.style.display = show ? 'block' : 'none';
-    }
-    function savePushConfig() { hidePushCard(); }
-    function clearPushConfig() { hidePushCard(); }
-
-    // 初始化：无需 SDK / 密钥，直接标记就绪
-    function initPush() {
-      pushReady = true;
-      pushBadge('已就绪（云端代理）', true);
-      pushMsg('实时通道已就绪：保存通知后会经云端立即唤醒教室大屏；密钥仅存云端。');
-    }
-
-    // 写 Gitee 成功后调用：经云函数发唤醒信号（顺带带正文，便于教室端秒显）
-    function publishNotice(fileName, text, action, okText) {
-      if (!pushReady) return;   // 静默降级为轮询
-      const payload = JSON.stringify({ f: fileName, a: action || 'update', text: text || '', t: Date.now() });
-      proxy('goeasy_publish', { channel: PUSH_CHANNEL, message: payload })
-        .then(function () {
-          pushMsg(okText || ('⚡ 已实时推送（' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) + '）'));
-        })
-        .catch(function (e) {
-          pushMsg('⚡ 推送失败：' + (e && e.message) + '；通知已保存，教室端会在轮询时刷新');
-        });
-    }
-    // 测试信号：教室端只刷新，不改变通知内容
-    function testPush() {
-      if (!pushReady) { pushMsg('代理未就绪，请刷新页面重试'); return; }
-      const f = loaded.length ? loaded[0].fileName : '';
-      publishNotice(f, '', 'ping', '✅ 测试信号已发出：教室端应立即刷新一次（通知内容不变）');
-    }
-
-    // ====== 教室电脑在线状态：GoEasy presence 实时判定（经云函数代理轮询） ======
-    // 桥接页早已以 id=pc-{班级码}、data={name,type:'pc'} 加入频道 presence；
-    // 这里每 30 秒调一次代理 presence_list（云函数端调 GoEasy REST herenow，
-    // BC key 不出云函数），拿到在线教室名单。名单里的班级秒级判在线；
-    // 不在名单的班级仍会逐班读 Gitee 心跳兜底（覆盖桥接未启动的旧版/新装机器），
-    // 心跳 4 分钟内判在线，避免 presence 名单不全时误报离线。
-    const presencePcs = new Map();  // 'pc-班级码' -> 显示名
-    let presenceAt = 0;             // 最近一次成功轮询的时间戳
-    let _presenceTimer = null;
-    function presenceFresh() { return Date.now() - presenceAt <= 90000; }
-    function schedulePresenceRefresh() {
-      if (_presenceTimer) clearTimeout(_presenceTimer);
-      _presenceTimer = setTimeout(refreshAll, 30000);
-    }
-    async function pollPresence() {
-      if (document.hidden) return;  // 后台标签页暂停轮询，省 GoEasy 消息量（hereNow 每次 1 条）
-      try {
-        const r = await proxy('presence_list');
-        if (r && Array.isArray(r.pcs)) {
-          presencePcs.clear();
-          for (const p of r.pcs) presencePcs.set(p.id, p.name || '');
-          presenceAt = Date.now();
-          refreshSwitcherDots();
-          const c = loaded.find(x => x.code === currentCode);
-          if (c) refreshOne(c);
-        }
-      } catch (e) { /* 失败静默：presence 过期后各判定点自动回落 Gitee 心跳 */ }
-    }
-    function refreshPcPresence() { pollPresence(); }
-    function subscribePcPresence() { /* 走 REST 轮询，无需长连接订阅 */ }
-    function pcPresenceOnline(fileName) {
-      if (!presenceFresh()) return false;
-      return presencePcs.has('pc-' + String(fileName).replace('.txt', ''));
-    }
-    let loaded = []; // [{ code, fileName, name }]
-    let currentCode = null; // 当前选中的班级码（卡片式切换）
-    const LS_KEY = 'notify_loaded_classes';
-
-    // base64 编解码（UTF-8 安全，Gitee contents 接口用）
     function b64encodeUtf8(s) { return btoa(unescape(encodeURIComponent(s))); }
     function b64decodeUtf8(b) { return decodeURIComponent(escape(atob(b))); }
-    // HTML 转义：班级名/文件名注入 innerHTML 前必须转义（零密钥版曾误删，导致有班级时初始化中断）
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
-    // 全局错误提示（零密钥版误删，导致 byCode 一调用就 ReferenceError、班级加不上）
     function setErr(msg) { document.getElementById('globalErr').textContent = msg || ''; }
+    function shortName(f) { return String(f).replace(/\.txt$/, ''); }
 
-    // ====== Gitee 文件操作（全部经云函数代理，令牌不出云端）======
-    // 保留原函数签名，业务层零改动。代理返回原始 contents 对象或原生错误。
-    async function giteeContents(path, classData) {
-      return await proxy('contents_get', { path: path, classData: !!classData });
-    }
-    async function giteeReadText(path, classData) {
+    // ====== 班级记忆（localStorage） ======
+    function loadJoined() {
       try {
-        const d = await giteeContents(path, classData);
+        const a = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+        return Array.isArray(a) ? a.slice(0, MAX_CLASSES) : [];
+      } catch (e) { return []; }
+    }
+    function saveJoined() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(joined)); } catch (e) {}
+    }
+
+    // 读取 Gitee 文件/目录
+    async function giteeContents(path) {
+      const r = await fetch(apiUrl(path));
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    }
+    async function giteeReadText(path) {
+      try {
+        const d = await giteeContents(path);
         return (d && d.content) ? b64decodeUtf8(d.content) : '';
       } catch (e) { return ''; }
     }
-    // 写入 Gitee 文件：不存在 → POST 创建；已存在 → PUT 更新（必须带 sha）
+    // 写入（自动取 sha 以支持更新/创建）
     async function giteePut(path, content, message, isBinary) {
+      let sha = null;
+      try { const cur = await giteeContents(path); if (cur && cur.sha) sha = cur.sha; } catch (e) {}
       const body = {
-        path: path,
+        access_token: TOKEN,
         content: isBinary ? content : b64encodeUtf8(content),
-        message: message || 'update'
+        message: message || 'update',
+        branch: BRANCH
       };
-      // 只有「对象且带 sha」才算文件已存在；200 [] 表示不存在
-      let sha = null;
-      try {
-        const cur = await giteeContents(path);
-        if (cur && !Array.isArray(cur) && cur.sha) sha = cur.sha;
-      } catch (e) {
-        if (!/404/.test(String(e.message))) throw e;
-      }
       if (sha) body.sha = sha;
-      try {
-        return await proxy('contents_put', body);
-      } catch (e) {
-        // 竞态兜底：期间文件被创建/删除，重取一次 sha 再试
-        if (/400|409/.test(e.message)) {
-          let sha2 = null;
-          try {
-            const cur = await giteeContents(path);
-            if (cur && !Array.isArray(cur) && cur.sha) sha2 = cur.sha;
-          } catch (e2) { if (!/404/.test(String(e2.message))) throw e; }
-          const body2 = Object.assign({}, body);
-          if (sha2) body2.sha = sha2; else delete body2.sha;
-          return await proxy('contents_put', body2);
-        }
-        throw e;
-      }
-    }
-    // ====== 最近通知记录：本机 localStorage，仅留最近 3 条 ======
-    // 通知文件是覆盖写的，旧内容一保存就没了；这里在保存成功后额外留一份，
-    // 只存正文/班级/时间/类型，不含任何密钥；换设备或清浏览器缓存不会保留。
-    const HISTORY_KEY = 'notify_history_v1';
-    const HISTORY_MAX = 3;
-    let historyOpenIdx = -1;
-
-    function historyLoad() {
-      try {
-        const a = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-        return Array.isArray(a) ? a.slice(0, HISTORY_MAX) : [];
-      } catch (e) { return []; }
-    }
-    function historySave(list) {
-      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX))); }
-      catch (e) { /* 隐私模式/空间不足：静默忽略，不影响发通知 */ }
-    }
-    function historyAdd(fileName, text, kind) {
-      const content = String(text || '').trim();
-      if (!content) return;
-      const base = String(fileName || '').replace(/\.txt$/, '');
-      const c = loaded.find(x => x.fileName === fileName || String(x.fileName).replace(/\.txt$/, '') === base);
-      const list = historyLoad();
-      list.unshift({
-        t: Date.now(),
-        name: c ? c.name : base,
-        code: c ? c.code : '',
-        text: content,
-        kind: kind || '通知'
+      const r = await fetch(apiUrl(path), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
       });
-      historySave(list);
-      historyOpenIdx = -1;
-      renderHistory();
-    }
-    function fmtHistoryTime(t) {
-      const d = new Date(t), p = n => ('0' + n).slice(-2);
-      return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-    }
-    function renderHistory() {
-      const box = document.getElementById('historyList');
-      if (!box) return;
-      const list = historyLoad();
-      if (!list.length) {
-        box.innerHTML = '<div class="hint" style="margin-top:8px">暂无记录。保存一次通知后，这里会留下最近 3 条。</div>';
-        return;
-      }
-      box.innerHTML = list.map((h, i) => {
-        const meta = escapeHtml(fmtHistoryTime(h.t) + ' · ' + (h.name || '') + ' · ' + (h.kind || '通知'));
-        const txt = escapeHtml(h.text || '');
-        const open = i === historyOpenIdx;
-        return '<div class="hist-item" onclick="toggleHistoryItem(' + i + ')">' +
-          '<div class="hist-meta">' + meta + '</div>' +
-          '<div class="hist-text' + (open ? '' : ' clamp') + '">' + txt + '</div>' +
-          (open ? '<div class="hint" style="margin-top:6px">' +
-            (h.code ? '已回填到该班输入框，可修改后重新保存' : '该班级已移除，仅可查看') + '</div>' : '') +
-          '</div>';
-      }).join('');
-    }
-    function toggleHistoryItem(i) {
-      historyOpenIdx = (historyOpenIdx === i) ? -1 : i;
-      renderHistory();
-      if (historyOpenIdx !== i) return;
-      const h = historyLoad()[i];
-      const c = h && h.code ? loaded.find(x => x.code === h.code) : null;
-      if (!c) return;
-      currentCode = c.code;
-      renderClasses();
-      const ta = document.querySelector('#msg-' + c.code);
-      if (ta) {
-        ta.value = h.text || '';
-        ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }
-    function clearHistory() {
-      if (!confirm('清空本机的最近记录？（不影响已发出的通知）')) return;
-      historySave([]);
-      historyOpenIdx = -1;
-      renderHistory();
+      if (!r.ok) { const t = await r.text(); throw new Error('HTTP ' + r.status + ' ' + t.slice(0, 150)); }
+      return await r.json();
     }
 
-    // 保存通知（v1.0.10 双通道）：
-    // ① {班名}.json —— {"notice": 正文, "scheduled": 定时通知}，新版教室端每轮只拉这一个
-    // ② {班名}.txt —— 过渡期兼容旧教室端的兜底双写。
-    async function saveNoticeFiles(fileName, text, message) {
-      const base = String(fileName || '').replace(/\.txt$/, '');
-      const jsonPath = PREFIX + base + '.json';
-      let scheduled = '';
-      try {
-        const cur = await giteeContents(jsonPath);
-        if (cur && cur.content) {
-          const v = JSON.parse(b64decodeUtf8(cur.content));
-          if (v && typeof v.scheduled === 'string') scheduled = v.scheduled;
-        }
-      } catch (e) { /* JSON 尚不存在：从零创建 */ }
-      await giteePut(jsonPath, JSON.stringify({ notice: text, scheduled: scheduled }), message || 'notify save');
-      historyAdd(fileName, text, /bulletin/.test(message || '') ? '通报' : '通知');
-      try {
-        await giteePut(PREFIX + fileName, text, (message || 'notify save') + ' (legacy txt)');
-      } catch (e) { /* 旧 txt 双写失败不阻塞主流程 */ }
-    }
-
-    // 写通知显示时长元数据：{base}_notice_meta.json = {"published_at": ISO时间, "duration_hours": 小时}
-    // 教室端读取后按发布时间+时长判断是否过期；无 meta 或 duration=0 视为永久（向后兼容）
-    async function saveNoticeMeta(fileName, hours) {
-      const base = String(fileName || '').replace(/\.txt$/, '');
-      const meta = { published_at: new Date().toISOString(), duration_hours: Number(hours) || 0 };
-      await giteePut(PREFIX + base + '_notice_meta.json', JSON.stringify(meta), 'notice duration meta');
-    }
-
-    // 布置作业：写 {base}_homework.json（JSON 数组，按学科覆盖，保留其它学科）
-    // 教室端拉取后合并进「今日作业」栏；随后 ping 唤醒教室端立即拉取。
-    async function submitHomework(code) {
-      const c = loaded.find(x => x.code === code); if (!c) return;
-      const hint = document.querySelector('#hwSubmit-' + code);
-      const subject = document.querySelector('#hwSub-' + code).value;
-      const content = (document.querySelector('#hwContent-' + code).value || '').trim();
-      if (!content) { hint.textContent = '请先输入作业内容'; return; }
-      hint.textContent = '发送中…';
-      const base = String(c.fileName || '').replace(/\.txt$/, '');
-      const path = PREFIX + base + '_homework.json';
-      try {
-        let items = [];
-        try {
-          const raw = await giteeReadText(path);
-          if (raw) { const v = JSON.parse(raw); if (Array.isArray(v)) items = v; }
-        } catch (e) { /* 文件不存在：从零创建 */ }
-        const rec = { subject: subject, content: content, updated_at: new Date().toISOString() };
-        const idx = items.findIndex(x => x && x.subject === subject);
-        if (idx >= 0) items[idx] = rec; else items.push(rec);
-        await giteePut(path, JSON.stringify(items), 'homework update');
-        document.querySelector('#hwContent-' + code).value = '';
-        hint.textContent = '✅ 已发送「' + subject + '」作业到教室作业栏';
-        publishNotice(c.fileName, '', 'ping');   // 唤醒教室端立即拉取
-      } catch (e) {
-        hint.textContent = '❌ 发送失败：' + e.message;
-      }
-    }
-
-    // 删除 Gitee 文件（需先取 sha）；文件本就不存在(404)时静默忽略
-    async function giteeDelete(path) {
-      let sha = null;
-      try {
-        const cur = await giteeContents(path);
-        if (cur && cur.sha) sha = cur.sha;
-      } catch (e) {
-        if (String(e.message).indexOf('404') >= 0) return; // 已不存在，视为已删
-        throw e;
-      }
-      if (!sha) return;
-      await proxy('contents_delete', { path: path, sha: sha, message: 'delete ' + path });
-    }
-
-    // ====== 网络U盘：分块上传（经云函数代理，格式与教室端 download_chunked 对齐）======
-    // uploads/<文件名>.manifest.json  {"chunks":N,"size":总字节,"originalName":"...","sha256":"..."}
-    // uploads/<文件名>.chunks/00000.bin …（manifest 最后写，教室端永远不会看到传一半的文件）
-    // 块大小 4MB：走 octet-stream 二进制体（网关二进制限 6MB，文本体仅 100KB 不可用）
-    const UDISK_DIR = 'uploads/';
-    const UDISK_CHUNK = 4 * 1024 * 1024;
-    let _udiskAbort = false;
-    // 微信内使用提示：网页的 <input type="file"> 由微信内核直接调系统文件管理器，
-    // 无法读取微信聊天私有目录 —— 网页端做不到"直接选聊天文件"，只能引导先另存，
-    // 或改用小程序 wx.chooseMessageFile（两端都能直选聊天文件）。
-    (function udiskWxHintInit() {
-      const ua = navigator.userAgent || '';
-      if (!/MicroMessenger/i.test(ua)) return;
-      const el = document.getElementById('udiskWxHint');
-      if (!el) return;
-      const isIOS = /iPhone|iPad|iPod/i.test(ua);
-      let tip;
-      if (isIOS) {
-        tip = '📱 网页拿不到微信聊天文件（点"选择文件"会打开系统"文件"App）。请先：<b>在微信聊天里点开文件 → 右上角「…」→「用其他应用打开」→「存储到"文件"</b>，再回本页从「文件」App 选取。';
-      } else {
-        tip = '🤖 网页拿不到微信聊天文件（点"选择文件"会打开系统文件管理器）。要传聊天里的文件：微信中点开文件 →「…」→ 用其他应用打开 / 另存到手机，再回本页从保存的目录选取。';
-      }
-      tip += '<br>💡 <b>更省事：用小程序「教室通知助手」</b>，可直接从微信聊天记录里多选文件上传。';
-      el.innerHTML = tip;
-      el.style.display = 'block';
-    })();
-    // 文件名净化：去路径分隔符与仓库不友好字符，保留中文
-    function udiskSafeName(name) {
-      let n = String(name || '').split(/[\\/]/).pop().trim()
-        .replace(/[:*?"<>|#%&{}$!`+=]/g, '_');
-      if (!n) n = 'file.bin';
-      return n.slice(0, 80);
-    }
-    function udiskStatus(msg) {
-      const el = document.getElementById('udiskStatus');
-      if (el) el.textContent = msg || '';
-    }
-    function udiskProg(pct) {
-      const w = document.getElementById('udiskProgWrap');
-      const b = document.getElementById('udiskProg');
-      if (!w || !b) return;
-      if (pct == null) { w.style.display = 'none'; b.style.width = '0'; return; }
-      w.style.display = 'block';
-      b.style.width = Math.max(0, Math.min(100, pct)) + '%';
-    }
-    function fmtSize(n) {
-      return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB';
-    }
-    async function sha256Hex(buf) {
-      const d = await crypto.subtle.digest('SHA-256', buf);
-      return Array.from(new Uint8Array(d)).map(x => x.toString(16).padStart(2, '0')).join('');
-    }
-    // 写二进制文件（分块用）：内容走二进制体，绕开网关 100KB 文本体限制
-    async function giteePutBinary(path, bytes, message) {
-      const params = { path: path, message: message || 'update' };
-      try {
-        const cur = await giteeContents(path);
-        if (cur && !Array.isArray(cur) && cur.sha) params.sha = cur.sha;
-      } catch (e) {
-        if (!/404/.test(String(e.message))) throw e;
-      }
-      try {
-        return await proxyBin('contents_put', params, bytes);
-      } catch (e) {
-        // 竞态兜底：期间文件被创建/删除，重取一次 sha 再试
-        if (/400|409/.test(e.message)) {
-          try {
-            const cur = await giteeContents(path);
-            if (cur && !Array.isArray(cur) && cur.sha) params.sha = cur.sha; else delete params.sha;
-            return await proxyBin('contents_put', params, bytes);
-          } catch (e2) { throw e; }
-        }
-        throw e;
-      }
-    }
-    async function udiskUploadOne(file) {
-      const name = udiskSafeName(file.name);
-      const base = UDISK_DIR + name;
-      if (!window.crypto || !crypto.subtle) throw new Error('浏览器不支持 SHA256（需 https 页面）');
-      const buf = await file.arrayBuffer();
-      const digest = await sha256Hex(buf);
-      const size = buf.byteLength;
-      // 幂等：远端同名且 SHA256/大小一致 → 跳过
-      try {
-        const cur = await giteeContents(base + '.manifest.json');
-        if (cur && cur.content) {
-          const old = JSON.parse(b64decodeUtf8(cur.content));
-          if (old && old.sha256 === digest && Number(old.size) === size) {
-            return '⏭ ' + name + '（云端已是最新，跳过）';
-          }
-        }
-      } catch (e) { /* 不存在：继续上传 */ }
-      const bytes = new Uint8Array(buf);
-      const n = Math.max(1, Math.ceil(size / UDISK_CHUNK));
-      for (let i = 0; i < n; i++) {
-        if (_udiskAbort) throw new Error('已取消');
-        const blk = bytes.subarray(i * UDISK_CHUNK, Math.min(size, (i + 1) * UDISK_CHUNK));
-        await giteePutBinary(base + '.chunks/' + String(i).padStart(5, '0') + '.bin',
-          blk, 'udisk chunk ' + (i + 1) + '/' + n + ': ' + name);
-        udiskProg(((i + 1) / (n + 1)) * 100);
-        udiskStatus('⬆ ' + name + '：块 ' + (i + 1) + '/' + n + ' 已上传…');
-      }
-      if (_udiskAbort) throw new Error('已取消');
-      const manifest = { chunks: n, size: size, originalName: name, sha256: digest };
-      await giteePut(base + '.manifest.json', JSON.stringify(manifest), 'udisk manifest: ' + name);
-      return '✅ ' + name + '（' + fmtSize(size) + '，' + n + ' 块）';
-    }
-    async function udiskUpload() {
-      const input = document.getElementById('udiskFiles');
-      const files = Array.from((input && input.files) || []);
-      if (!files.length) { udiskStatus('请先选择文件'); return; }
-      _udiskAbort = false;
-      const done = [];
-      try {
-        for (let k = 0; k < files.length; k++) {
-          udiskStatus('准备上传 ' + (k + 1) + '/' + files.length + '：' + files[k].name);
-          done.push(await udiskUploadOne(files[k]));
-        }
-        // 上传完 manifest 才通知：教室端收到 files 信号后立即唤醒同步线程下载
-        publishNotice('', '', 'files', '⚡ 已通知教室机立即下载');
-        udiskStatus(done.join('　') + '　·　已实时通知教室端下载（GoEasy 不可用时约 5 分钟内自动拉取）');
-        udiskProg(null);
-        input.value = '';
-        udiskRefresh();
-      } catch (e) {
-        udiskStatus((_udiskAbort ? '⏹ 已取消。' : '❌ 上传失败：' + (e && e.message ? e.message : e)) +
-          '　' + done.join('　'));
-        udiskProg(null);
-      }
-    }
-    function udiskCancel() { _udiskAbort = true; }
-    // U盘文件列表（manifest 分块组 + 零散普通文件）
-    async function udiskRefresh() {
-      const box = document.getElementById('udiskList');
-      if (!box) return;
-      box.textContent = '读取中…';
-      try {
-        const items = await giteeContents('uploads');
-        if (!Array.isArray(items) || !items.length) { box.textContent = '（U盘为空）'; return; }
-        const manifests = {}, others = [];
-        for (const it of items) {
-          if (it.type === 'dir' || String(it.path).indexOf('.chunks/') >= 0) continue;
-          const nm = String(it.name);
-          if (nm.endsWith('.manifest.json')) manifests[nm.slice(0, -14)] = it;
-          else others.push(it);
-        }
-        const rows = [];
-        for (const base of Object.keys(manifests).sort()) {
-          let info = base;
-          try {
-            const m = JSON.parse(b64decodeUtf8(manifests[base].content || ''));
-            info = (m.originalName || base) + ' · ' + fmtSize(Number(m.size) || 0) +
-              ' · ' + (m.chunks || '?') + ' 块';
-          } catch (e) { /* manifest 解析失败：显示原名 */ }
-          const del = base.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-          rows.push(`<div class="file-row">📄 ${escapeHtml(info)}
-            <button class="ghost" style="display:inline-block;width:auto;margin-top:0;padding:3px 10px;font-size:12px;background:#fff0f0;color:#e74c3c" onclick="udiskDeleteFile('${del}')">删除</button></div>`);
-        }
-        for (const o of others) {
-          rows.push(`<div class="file-row">📄 ${escapeHtml(o.name)} · ${fmtSize(o.size || 0)}</div>`);
-        }
-        box.innerHTML = rows.join('');
-      } catch (e) {
-        box.textContent = '读取失败：' + e.message;
-      }
-    }
-    // 删除一个分块组：先删 manifest（教室端立即不可见），再尽力删除分块碎片
-    async function udiskDeleteFile(base) {
-      if (!confirm('确定删除「' + base + '」？教室端也会停止同步该文件')) return;
-      try {
-        await giteeDelete(UDISK_DIR + base + '.manifest.json');
-        try {
-          const items = await giteeContents(UDISK_DIR + base + '.chunks');
-          if (Array.isArray(items)) {
-            for (const it of items) { try { await giteeDelete(it.path); } catch (e) {} }
-          }
-        } catch (e) { /* 无分块目录 */ }
-        udiskRefresh();
-      } catch (e) { alert('删除失败：' + e.message); }
-    }
-
+    // 心跳解析（+08:00，避免时区 bug）
     function parseHeartbeat(text) {
-      if (!text) return null;
       const m = text.trim().match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
       if (!m) return null;
-      const dt = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+08:00`);
-      if (isNaN(dt.getTime())) return null;   // 非法日期（如月份超界）按无心跳处理
-      return dt;
+      return new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+08:00`);
     }
     function onlineState(text) {
       const dt = parseHeartbeat(text);
-      if (!dt) return { online: false, diffSec: null, last: null, noHb: true };
-      let diff = Math.floor((Date.now() - dt.getTime()) / 1000);
-      if (diff < 0) diff = 0;   // 教室时钟略快时视为刚刚在线，避免显示负秒数
-      return { online: diff < ONLINE_TIMEOUT, diffSec: diff, last: text.trim(), noHb: false };
+      if (!dt) return { online: false, diffSec: null, last: null };
+      const diff = Math.floor((Date.now() - dt.getTime()) / 1000);
+      return { online: diff < ONLINE_TIMEOUT, diffSec: diff, last: text.trim() };
     }
 
-    // 本地持久化（记住已添加班级）——localStorage 只作加速缓存，云端才是真相源
-    function saveLoaded() {
-      try {
-        const arr = loaded.map(c => ({ code: c.code, fileName: c.fileName, name: c.name }));
-        localStorage.setItem(LS_KEY, JSON.stringify(arr));
-      } catch (e) {}
+    // ====== 入口卡片：移到底端 + 隐藏 ======
+    function tuckEntry() {
+      const card = document.getElementById('codeCard');
+      card.classList.add('hidden');
+      document.body.appendChild(card); // 置于页面底端
     }
-    function loadSaved() {
-      try {
-        const a = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
-        if (Array.isArray(a)) loaded = a;
-      } catch (e) { loaded = []; }
-    }
-
-    // ====== 班级列表云端同步（换设备 / 清缓存都不丢班级）======
-    // 云端文件 tongzhi/_saved_classes.json 存 [{code,fileName,name}]。
-    // 添加/删除时双写；启动时以云端为准恢复，本地独有的（离线添加）合并回去。
-    const CLASSES_CLOUD = PREFIX + '_saved_classes.json';
-    function syncClassesCloud() {
-      const arr = loaded.map(c => ({ code: c.code, fileName: c.fileName, name: c.name }));
-      return giteePut(CLASSES_CLOUD, JSON.stringify(arr), 'sync saved classes').catch(() => {});
-    }
-    async function loadClassesCloud() {
-      try {
-        const raw = await giteeReadText(CLASSES_CLOUD);
-        if (!raw) {
-          // 云端还没有列表文件：把当前本地列表推上去作为初始版本
-          if (loaded.length) await syncClassesCloud();
-          return;
-        }
-        const cloud = JSON.parse(raw);
-        if (!Array.isArray(cloud)) return;
-        const localOnly = loaded.filter(x => !cloud.some(c => c.code === x.code));
-        loaded = cloud.concat(localOnly);
-        if (localOnly.length) await syncClassesCloud();
-        saveLoaded();
-        if (!currentCode || !loaded.some(c => c.code === currentCode)) {
-          currentCode = loaded.length ? loaded[0].code : null;
-        }
-        renderClasses();
-      } catch (e) { /* 云端拉取失败：保留本地列表，不阻塞使用 */ }
+    function showEntry() {
+      const card = document.getElementById('codeCard');
+      document.body.appendChild(card); // 确保持于底端
+      card.classList.remove('hidden');
+      card.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      document.getElementById('codeInput').focus();
     }
 
-    // 通过班级码添加班级（删除后可再次输入同一班级码重建卡片）
+    // ====== 班级卡片 ======
+    function renderTabs() {
+      const box = document.getElementById('classTabs');
+      box.innerHTML = '';
+      if (!joined.length) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      joined.forEach(f => {
+        const d = document.createElement('div');
+        d.className = 'tab' + (current && current.fileName === f ? ' active' : '');
+        d.textContent = shortName(f);
+        d.onclick = () => selectClass(f);
+        box.appendChild(d);
+      });
+      if (joined.length < MAX_CLASSES) {
+        const a = document.createElement('div');
+        a.className = 'tab add';
+        a.textContent = '＋ 添加班级';
+        a.onclick = showEntry;
+        box.appendChild(a);
+      }
+    }
+
+    function selectClass(fileName) {
+      current = { fileName };
+      renderTabs();
+      document.getElementById('classBox').classList.remove('hidden');
+      document.getElementById('clsName').textContent = shortName(fileName);
+      document.getElementById('submitHint').textContent = '';
+      // 进入时把当前通知预填到编辑框（供修改）
+      giteeReadText(PREFIX + current.fileName).then(note => {
+        document.getElementById('msgInput').value = note.trim();
+      });
+      refresh();
+      if (timer) clearInterval(timer);
+      timer = setInterval(refresh, 20000);
+    }
+
+    async function refresh() {
+      if (!current) return;
+      try {
+        const [hbRaw, noteRaw] = await Promise.all([
+          giteeContents(PREFIX + current.fileName.replace('.txt', '') + '_heartbeat.txt').catch(() => null),
+          giteeContents(PREFIX + current.fileName).catch(() => null)
+        ]);
+        const badge = document.getElementById('statusBadge');
+        let hbText = (hbRaw && hbRaw.content) ? b64decodeUtf8(hbRaw.content) : '';
+        const st = onlineState(hbText);
+        badge.innerHTML = `<span class="dot ${st.online ? 'on' : 'off'}"></span>${st.online ? '在线' : '离线'}`;
+        document.getElementById('diag').textContent =
+          `诊断：最后心跳 ${st.last || '—'}（${st.diffSec != null ? st.diffSec + ' 秒前' : '—'}）`;
+
+        let note = (noteRaw && noteRaw.content) ? b64decodeUtf8(noteRaw.content) : '';
+        document.getElementById('noticeBox').textContent = note.trim() ? note : '（暂无通知）';
+      } catch (e) {
+        setErr('刷新失败：' + e.message);
+      }
+    }
+
+    // 保存通知：直接覆盖原文件（清空即删除原内容）
+    async function submitNotice() {
+      setErr('');
+      const hint = document.getElementById('submitHint');
+      hint.textContent = '保存中…';
+      const text = document.getElementById('msgInput').value;
+      try {
+        await giteePut(PREFIX + current.fileName, text, 'notify update');
+        hint.textContent = '已保存（覆盖原内容）';
+        refresh();
+      } catch (e) {
+        hint.textContent = '保存失败：' + e.message;
+      }
+    }
+
+    // 班级码查询并加入
     async function byCode() {
       setErr('');
+      document.getElementById('codeHint').textContent = '';
       const code = document.getElementById('codeInput').value.trim();
       if (!code) { setErr('请输入班级码'); return; }
-      if (loaded.some(c => c.code === code)) { setErr('该班级已在列表中'); return; }
       try {
         const raw = await giteeReadText(PREFIX + 'class_codes.json');
         const map = raw ? JSON.parse(raw) : {};
         const entry = map[code];
         if (!entry) { setErr('班级码无效'); return; }
         const fileName = typeof entry === 'string' ? entry : entry.fileName;
-        const name = (entry && entry.displayName) ? entry.displayName : fileName.replace('.txt', '');
-        loaded.push({ code, fileName, name });
-        saveLoaded();
-        syncClassesCloud();   // 云端同步：换设备/清缓存后仍能恢复
+        if (!joined.includes(fileName)) {
+          if (joined.length >= MAX_CLASSES) { setErr('最多只能加入 ' + MAX_CLASSES + ' 个班级'); return; }
+          joined.push(fileName);
+          saveJoined();
+        }
         document.getElementById('codeInput').value = '';
-        currentCode = code;
-        renderClasses();
+        selectClass(fileName);
+        tuckEntry(); // 进入后：入口置于底端并隐藏
       } catch (e) { setErr('查询失败：' + e.message); }
     }
 
-    // 移除班级卡片：同时删除仓库中的通知文件与心跳文件
-    // （注意：不删除 class_codes.json 里的班级码映射，便于再次输入班级码重建卡片）
-    async function removeClass(code) {
-      const c = loaded.find(x => x.code === code);
-      if (!c) return;
-      setErr('删除中…');
-      try {
-        const notePath = PREFIX + c.fileName;
-        const jsonPath = PREFIX + c.fileName.replace('.txt', '') + '.json';
-        const hbPath = PREFIX + c.fileName.replace('.txt', '') + '_heartbeat.txt';
-        await Promise.all([
-          giteeDelete(notePath).catch(() => {}),
-          giteeDelete(jsonPath).catch(() => {}),
-          giteeDelete(hbPath).catch(() => {})
-        ]);
-        loaded = loaded.filter(x => x.code !== code);
-        if (currentCode === code) currentCode = loaded.length ? loaded[0].code : null;
-        saveLoaded();
-        syncClassesCloud();   // 云端同步：删除也写入，避免下次又被恢复回来
-        renderClasses();
-        setErr('');
-        publishNotice(c.fileName, '', 'delete');   // 实时通知教室端清空该班通知
-      } catch (e) {
-        setErr('删除失败：' + e.message);
-      }
-    }
-
-    // 长按删除（手机 touch / 桌面 mouse 均可；按住约 600ms 触发确认）
-    let _lpTimer = null;
-    function lpStart(code) {
-      _lpTimer = setTimeout(() => {
-        _lpTimer = null;
-        const c = loaded.find(x => x.code === code);
-        const nm = c ? c.name : code;
-        if (confirm('确定删除班级「' + nm + '」？\n将同时删除仓库中的通知文件和心跳文件')) removeClass(code);
-      }, 600);
-    }
-    function lpCancel() { if (_lpTimer) { clearTimeout(_lpTimer); _lpTimer = null; } }
-
-    // 点击切换卡片 → 设为当前班级并重新渲染
-    function setCurrent(code) {
-      currentCode = code;
-      renderClasses();
-    }
-
-    // ====== 主页面渲染 ======
-    // 顶层渲染：保证 currentCode 有效，再渲染切换条 + 当前详情 + 通报下拉
-    function renderClasses() {
-      if (!currentCode || !loaded.some(c => c.code === currentCode)) {
-        currentCode = loaded.length ? loaded[0].code : null;
-      }
-      renderSwitcher();
-      renderCurrentPanel();
-      rebuildBulletinClassSelect();
-      // 切换/重建卡片后，圆点一律按心跳重新判定，避免被重置成红点
-      refreshSwitcherDots();
-    }
-
-    // 顶部班级切换卡片条
-    function renderSwitcher() {
-      const sw = document.getElementById('classSwitcher');
-      if (!loaded.length) {
-        sw.innerHTML = '<div class="hint" style="text-align:center;padding:8px 0">请在底部输入班级码添加班级</div>';
-        return;
-      }
-      sw.innerHTML = '<div class="sw-grid">' + loaded.map(c => {
-        const active = (c.code === currentCode) ? ' active' : '';
-        return `<div class="sw-card${active}" onclick="setCurrent('${c.code}')">
-          <div class="sw-name">${escapeHtml(c.name)}</div>
-          <span class="dot off" id="sw-dot-${c.code}"></span>
-        </div>`;
-      }).join('') + '</div>';
-    }
-
-    // 当前班级详情面板（复用 cardHtml 渲染该班级的完整卡片）
-    function renderCurrentPanel() {
-      const panel = document.getElementById('currentPanel');
-      const c = loaded.find(x => x.code === currentCode);
-      if (!c) {
-        panel.innerHTML = '<div class="card"><div class="hint" style="text-align:center;padding:8px 0">请选择上方班级，或先添加班级</div></div>';
-        return;
-      }
-      panel.innerHTML = cardHtml(c);
-      refreshOne(c);
-    }
-
-    // 作业通报：根据已添加班级刷新“选择班级”下拉
-    function rebuildBulletinClassSelect() {
-      const sel = document.getElementById('bulletinClass');
-      if (!sel) return;
-      sel.innerHTML = loaded.map(c => `<option value="${escapeHtml(c.fileName)}">${escapeHtml(c.name)}</option>`).join('');
-      const c = loaded.find(x => x.code === currentCode);
-      if (c) sel.value = c.fileName;
-    }
-
-    // 作业通报：解析名单文本（每行 / 逗号 / 顿号 / 空格分隔）
-    function parseNames(text) {
-      const out = [];
-      (text || '').split(/[\n,，、\s]+/).forEach(s => {
-        s = (s || '').trim();
-        if (s) out.push(s);
-      });
-      return out;
-    }
-
-    // 作业通报：渲染可勾选名单
-    // 作业通报：本地缓存名单（按班级分别缓存，电脑/手机通用，localStorage）
-    function rosterKey(fileName) {
-      return 'bulletin_roster_v1_' + (fileName || 'default');
-    }
-    function currentRosterFile() {
-      const sel = document.getElementById('bulletinClass');
-      return sel ? sel.value : '';
-    }
-    function persistRoster() {
-      try {
-        const fn = currentRosterFile();
-        const arr = Array.from(document.querySelectorAll('#bulletinList .bi-cb'))
-          .map(cb => ({ n: cb.value, c: cb.checked ? 1 : 0 }));
-        localStorage.setItem(rosterKey(fn), JSON.stringify(arr));
-      } catch (e) { /* 隐私模式等异常忽略 */ }
-    }
-    function loadRoster(fileName) {
-      try {
-        const s = localStorage.getItem(rosterKey(fileName));
-        if (!s) return null;
-        const arr = JSON.parse(s);
-        if (!Array.isArray(arr) || !arr.length) return null;
-        return arr; // [{n, c}]
-      } catch (e) { return null; }
-    }
-
-    function renderBulletinList(names, states) {
-      const box = document.getElementById('bulletinList');
-      const cnt = document.getElementById('bulletinCount');
-      if (!names || !names.length) {
-        box.innerHTML = '<div class="hint">暂无名单，请先导入</div>';
-        if (cnt) cnt.textContent = '';
-        return;
-      }
-      const sm = (states instanceof Map) ? states : null;
-      box.innerHTML = names.map(n =>
-        `<label class="bi-item"><input type="checkbox" class="bi-cb" value="${escapeHtml(n)}" ${sm ? (sm.get(n) ? 'checked' : '') : 'checked'}> ${escapeHtml(n)}</label>`
-      ).join('');
-      if (cnt) cnt.textContent = `共 ${names.length} 人`;
-    }
-
-    function selectAllBulletin(v) {
-      document.querySelectorAll('#bulletinList .bi-cb').forEach(cb => { cb.checked = v; });
-      persistRoster();
-    }
-
-    // 作业通报：导入名单（自动去重 + 按名字拼音排序）
-    function importRoster() {
-      const raw = document.getElementById('bulletinInput').value || '';
-      let names = parseNames(raw);
-      if (!names.length) { setBulletinStatus('没有解析到姓名，请检查输入'); return; }
-      // 去重（保留顺序）
-      const seen = new Set();
-      names = names.filter(n => seen.has(n) ? false : (seen.add(n), true));
-      // 自动按名字排序（拼音序）
-      try { names.sort((a, b) => new Intl.Collator('zh-Hans-CN').compare(a, b)); }
-      catch (e) { names.sort(); }
-      renderBulletinList(names);
-      persistRoster();
-      // 导入成功后隐藏导入区，仅保留「重新导入」入口
-      const area = document.getElementById('bulletinImportArea');
-      const rb = document.getElementById('reimportBtn');
-      if (area) area.style.display = 'none';
-      if (rb) rb.style.display = 'flex';
-      setBulletinStatus('已按名字排序导入 ' + names.length + ' 人（已缓存到本机，随班级切换）');
-    }
-
-    // 作业通报：从文件导入名单
-    function importRosterFile() {
-      const f = document.getElementById('bulletinFile').files[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        document.getElementById('bulletinInput').value = e.target.result || '';
-        importRoster();
-      };
-      reader.onerror = function () { setBulletinStatus('文件读取失败'); };
-      reader.readAsText(f, 'utf-8');
-    }
-
-    // 作业通报：组合“以下XXX同学XX”并写入所选班级的通知文件
-    function sendBulletin() {
-      const sel = document.getElementById('bulletinClass');
-      const fileName = sel ? sel.value : '';
-      if (!fileName) { setBulletinStatus('请先在上方选择班级'); return; }
-      const cbs = Array.from(document.querySelectorAll('#bulletinList .bi-cb'))
-        .filter(cb => cb.checked).map(cb => cb.value);
-      if (!cbs.length) { setBulletinStatus('请先勾选至少一名学生'); return; }
-      const reason = (document.getElementById('bulletinReason').value || '').trim();
-      const names = cbs.join('、');
-      const text = `以下 ${names} 同学${reason ? ' ' + reason : ''}`;
-      const durSel = document.getElementById('bulletinDur');
-      const hours = durSel ? durSel.value : 12;
-      setBulletinStatus('发送中…');
-      saveNoticeFiles(fileName, text, 'bulletin send')
-        .then(() => saveNoticeMeta(fileName, hours))
-        .then(() => {
-          setBulletinStatus('✅ 已发送通报：' + text + '（显示 ' + hours + ' 小时）');
-          publishNotice(fileName, text, 'bulletin');
-        })
-        .catch(e => setBulletinStatus('❌ 发送失败：' + e.message));
-    }
-
-    function setBulletinStatus(msg) {
-      const el = document.getElementById('bulletinStatus');
-      if (el) el.textContent = msg || '';
-    }
-
-    function cardHtml(c) {
-      return `
-      <div class="card" data-code="${c.code}">
-        <div class="row">
-          <strong style="font-size:17px">${escapeHtml(c.name)}</strong>
-          <span class="status" id="status-${c.code}"></span>
-          <button class="ghost remove-btn" style="flex:0 0 64px;margin-top:0"
-            ontouchstart="lpStart('${c.code}')" ontouchend="lpCancel()" ontouchmove="lpCancel()"
-            onmousedown="lpStart('${c.code}')" onmouseup="lpCancel()" onmouseleave="lpCancel()"
-            oncontextmenu="return false">长按删除</button>
-        </div>
-        <div class="meta" id="diag-${c.code}"></div>
-
-        <label>当前通知</label>
-        <div class="notice" id="notice-${c.code}">（加载中…）</div>
-
-        <label>编辑通知（保存即覆盖原内容）</label>
-        <textarea id="msg-${c.code}" placeholder="输入通知内容；清空后保存即可删除原通知"></textarea>
-        <label>显示时长（到点后教室端自动清除，默认 12 小时）</label>
-        <select id="dur-${c.code}">${DURATION_OPTIONS.map(o => `<option value="${o[0]}" ${o[0] === 12 ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
-        <button onclick="submitNotice('${c.code}')">保存通知</button>
-        <div class="hint" id="submit-${c.code}"></div>
-
-        <div style="border-top:1px dashed #ddd;margin-top:14px;padding-top:12px">
-          <label>布置作业到教室 APP 作业栏</label>
-          <select id="hwSub-${c.code}">${HOMEWORK_SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('')}</select>
-          <textarea id="hwContent-${c.code}" placeholder="输入作业内容（按学科覆盖该科作业）" style="min-height:64px"></textarea>
-          <button onclick="submitHomework('${c.code}')">发送作业</button>
-          <div class="hint" id="hwSubmit-${c.code}"></div>
-        </div>
-      </div>`;
-    }
-
-    // 刷新单个班级（仅展示，不做任何自动删除）
-    async function refreshOne(c) {
-      const card = document.querySelector(`.card[data-code="${c.code}"]`);
-      if (!card) return;
-      try {
-        // presence 只作为「秒级确认在线」：在名单里就直接判在线，不再读心跳。
-        // 不在名单里不能立刻判离线——旧版教室端 / 桥接未启动的机器没有 presence，
-        // 但 Gitee 心跳仍证明程序在跑，必须回查心跳兜底（否则误报离线）。
-        const live = pcPresenceOnline(c.fileName);
-        const [hbRaw, noteRaw] = await Promise.all([
-          live ? Promise.resolve(null)
-               : giteeContents(PREFIX + c.fileName.replace('.txt', '') + '_heartbeat.txt').catch(() => null),
-          giteeContents(PREFIX + c.fileName).catch(() => null)
-        ]);
-        const badge = card.querySelector('#status-' + c.code);
-        let hbText = (hbRaw && hbRaw.content) ? b64decodeUtf8(hbRaw.content) : '';
-        const st = onlineState(hbText);
-        const on = live || st.online;
-        // 红点反映“教室电脑”是否在线，与“发通知”无关，避免误导；
-        // presence（实时连接状态）优先，Gitee 心跳作兜底（含未升级旧版教室端）
-        badge.innerHTML = `<span class="dot ${on ? 'on' : 'off'}"></span>教室${on ? '在线' : '离线'}`;
-        // 教室端显示规则：一般通知开机自动显示，「重要通知：XX」会全屏显示(重要通知:XX)
-        const DISPLAY_TIP = '教室电脑开机自动显示一般通知，如果输入重要通知：XX 教室电脑会全屏显示(重要通知:XX)';
-        let diag;
-        if (live) {
-          diag = DISPLAY_TIP;
-        } else if (st.noHb) {
-          diag = '未检测到教室心跳文件（不影响你发通知）· ' + DISPLAY_TIP;
-        } else {
-          diag = `教室最后心跳 ${st.last}（${st.diffSec} 秒前）· ` + DISPLAY_TIP;
-        }
-        card.querySelector('#diag-' + c.code).textContent = diag;
-
-        let note = (noteRaw && noteRaw.content) ? b64decodeUtf8(noteRaw.content) : '';
-        card.querySelector('#notice-' + c.code).textContent = note.trim() ? note : '（暂无通知）';
-        // 编辑框仅首次预填（供修改）
-        const ta = card.querySelector('#msg-' + c.code);
-        if (!ta.dataset.filled) { ta.value = note.trim(); ta.dataset.filled = '1'; }
-      } catch (e) {
-        setErr('刷新失败：' + e.message);
-      }
-    }
-
-    // 刷新切换条上的在线小圆点
-    async function refreshSwitcherDots() {
-      for (const c of loaded) {
-        const dot = document.getElementById('sw-dot-' + c.code);
-        if (!dot) continue;
-        try {
-          // presence 在名单里 = 在线；不在则回查心跳兜底（覆盖桥接未启动的机器）
-          if (pcPresenceOnline(c.fileName)) { dot.className = 'dot on'; continue; }
-          const hb = await giteeContents(PREFIX + c.fileName.replace('.txt', '') + '_heartbeat.txt').catch(() => null);
-          const hbText = (hb && hb.content) ? b64decodeUtf8(hb.content) : '';
-          const st = onlineState(hbText);
-          dot.className = 'dot ' + (st.online ? 'on' : 'off');
-        } catch (e) {}
-      }
-    }
-
-    // 定时刷新：切换条圆点 + 当前班级详情
-    async function refreshAll() {
-      await refreshSwitcherDots();
-      const c = loaded.find(x => x.code === currentCode);
-      if (c) await refreshOne(c);
-    }
-
-    // 保存通知（按班级码定位）
-    function submitNotice(code) {
-      const c = loaded.find(x => x.code === code); if (!c) return;
-      const hint = document.querySelector('#submit-' + code);
-      hint.textContent = '保存中…';
-      const text = document.querySelector('#msg-' + code).value;
-      const durSel = document.querySelector('#dur-' + code);
-      const hours = durSel ? durSel.value : 12;
-      saveNoticeFiles(c.fileName, text, 'notify update')
-        .then(() => saveNoticeMeta(c.fileName, hours))
-        .then(() => {
-          hint.textContent = '已保存（覆盖原内容，显示 ' + hours + ' 小时）';
-          publishNotice(c.fileName, text, 'update');
-          refreshOne(c);
-        }).catch(e => { hint.textContent = '保存失败：' + e.message; });
-    }
-
-    // ====== 二级页面（作业通报）显隐 ======
-    function showBulletinView() {
-      rebuildBulletinClassSelect(); // 下拉默认选中当前班级
-      // 进入二级页时优先恢复当前班级的本地缓存名单（含勾选状态）
-      loadRosterForCurrentClass();
-      document.getElementById('mainView').classList.add('hidden');
-      document.getElementById('bulletinView').classList.remove('hidden');
-    }
-    // 重新显示导入区（点「重新导入名单」时）
-    function showImportArea() {
-      const area = document.getElementById('bulletinImportArea');
-      const rb = document.getElementById('reimportBtn');
-      if (area) area.style.display = 'block';
-      if (rb) rb.style.display = 'none';
-      const ta = document.getElementById('bulletinInput');
-      if (ta) ta.focus();
-    }
-
-    // 按当前选中的班级加载其本地缓存名单
-    function loadRosterForCurrentClass() {
-      const fn = currentRosterFile();
-      const cls = loaded.find(c => c.fileName === fn);
-      const arr = fn ? loadRoster(fn) : null;
-      const area = document.getElementById('bulletinImportArea');
-      const rb = document.getElementById('reimportBtn');
-      if (arr) {
-        const states = new Map(arr.map(x => [x.n, x.c ? true : false]));
-        renderBulletinList(arr.map(x => x.n), states);
-        setBulletinStatus('已恢复「' + (cls ? cls.name : '该班') + '」本地名单 ' + arr.length + ' 人');
-        if (area) area.style.display = 'none';
-        if (rb) rb.style.display = 'flex';
-      } else {
-        renderBulletinList([]);
-        // 本地无缓存名单：自动从云端（classroom-data 仓库）拉取本班学生，
-        // 失败才退回手动导入界面
-        fetchCloudRoster().then(ok => {
-          if (!ok) {
-            const area = document.getElementById('bulletinImportArea');
-            const rb = document.getElementById('reimportBtn');
-            if (area) area.style.display = 'block';
-            if (rb) rb.style.display = 'none';
-          }
-        });
-      }
-    }
-    // 切换班级下拉时，自动换成本班的名单
-    function onBulletinClassChange() {
-      loadRosterForCurrentClass();
-    }
-
-    // ====== 云端名单：从 classroom-data 仓库自动拉取本班学生 ======
-    // 路径口径与教室端一致：banji/{学校}/{入学年份}/{NN}.json（班号两位补零）；
-    // 班级名 / 文件名形如「赣州中学2025级17班」「赣州中学_2025级17班.txt」皆可解析。
-    function parseClassMeta(fileName, clsName) {
-      const s = (clsName || '') + ' ' + (fileName || '');
-      const m = s.match(/([\u4e00-\u9fa5]{2,})[_\-]?(\d{4})级0*(\d+)班/);
-      if (!m) return null;
-      const nn = ('0' + parseInt(m[3], 10)).slice(-2);
-      return { school: m[1], year: m[2], nn: nn };
-    }
-    async function fetchCloudRoster() {
-      const fn = currentRosterFile();
-      const cls = loaded.find(c => c.fileName === fn);
-      const meta = parseClassMeta(fn, cls ? cls.name : '');
-      if (!meta) {
-        setBulletinStatus('无法从「' + (cls ? cls.name : fn) + '」识别 学校/届/班号，请手动导入名单');
-        return false;
-      }
-      setBulletinStatus('☁ 正在从云端获取「' + (cls ? cls.name : fn) + '」名单…');
-      const path = 'banji/' + meta.school + '/' + meta.year + '/' + meta.nn + '.json';
-      try {
-        // 经云函数代理读班级名单（classData=true 跨 classroom-data 仓库，令牌不出云端）
-        const txt = await giteeReadText(path, true);
-        if (!txt) throw new Error('云端名单为空');
-        const j = JSON.parse(txt);
-        // 自校验：云端元数据与解析结果不符时拒绝（字段为空视为通过，与教室端口径一致）
-        const metaOk = (!j.school || j.school === meta.school) && (!j.year || j.year === meta.year);
-        const st = (j && Array.isArray(j.students))
-          ? j.students.map(x => String(x).trim()).filter(Boolean) : [];
-        if (!metaOk) throw new Error('云端班级元数据不符');
-        if (!st.length) throw new Error('云端名单为空');
-        // 云端名单本身只有姓名；作业通报按「序号+姓名」导入（如 1曾映程），
-        // 序号取云端顺序（与教室端点名序号一致），勾选/通报都带序号。
-        const numbered = st.map((n, i) => `${i + 1}${n}`);
-        const seen = new Set();
-        const names = numbered.filter(n => !seen.has(n) && seen.add(n));   // 去重保序
-        // 保留原有勾选状态：先按带序号名匹配，再退回纯姓名（兼容旧缓存）；
-        // 首次导入默认全选。
-        const old = loadRoster(fn);
-        const states = old ? new Map(old.map(x => [x.n, x.c ? true : false])) : null;
-        const kept = new Map(names.map(n => {
-          const pure = n.replace(/^\d+/, '');
-          const on = states
-            ? (states.has(n) ? states.get(n) : (states.has(pure) ? states.get(pure) : true))
-            : true;
-          return [n, on];
-        }));
-        renderBulletinList(names, kept);
-        try {
-          localStorage.setItem(rosterKey(fn),
-            JSON.stringify(names.map(n => ({ n: n, c: kept.get(n) ? 1 : 0 }))));
-        } catch (e) { /* 隐私模式等异常忽略 */ }
-        const area = document.getElementById('bulletinImportArea');
-        const rb = document.getElementById('reimportBtn');
-        if (area) area.style.display = 'none';
-        if (rb) rb.style.display = 'flex';
-        setBulletinStatus('☁ 已从云端导入「' + (cls ? cls.name : fn) + '」名单 ' + names.length + ' 人');
-        return true;
-      } catch (e) {
-        setBulletinStatus('☁ 云端名单获取失败（' + e.message + '）：可手动导入，或稍后点「☁ 云端名单」重试');
-        return false;
-      }
-    }
-    function importCloudRoster() { fetchCloudRoster(); }
-    function hideBulletinView() {
-      document.getElementById('bulletinView').classList.add('hidden');
-      document.getElementById('mainView').classList.remove('hidden');
-      const c = loaded.find(x => x.code === currentCode);
-      if (c) refreshOne(c); // 返回主页面时刷新当前班级详情
-    }
-
-    // 回车快捷添加
+    // 回车快捷进入
     document.getElementById('codeInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') byCode();
     });
 
-    // 初始化：先用本地缓存秒显，再从云端恢复班级列表（换设备/清缓存不丢）
-    loadSaved();
-    renderClasses();
-    renderHistory();
-    loadClassesCloud();
-    setInterval(refreshAll, 20000);
-    setInterval(refreshPcPresence, 30000);    // presence 轮询：30 秒一次在线名单（后台标签页自动暂停）
-    pollPresence();                           // 打开页面立即拉一次，圆点首屏即为实时状态
-    initPush();
+    // ====== 初始化 ======
+    (function init() {
+      joined = loadJoined();
+      if (joined.length) {
+        tuckEntry();            // 有记忆的班级：入口直接置底隐藏
+        renderTabs();
+        selectClass(joined[0]);
+      } else {
+        renderTabs();           // 首次：入口在顶部显示，无卡片
+      }
+    })();
   </script>
 </body>
 </html>

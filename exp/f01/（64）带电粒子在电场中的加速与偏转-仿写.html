@@ -18,11 +18,8 @@
   .lab{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px; }
   .lab b{ font-weight:600; } .lab span{ color:var(--blue); font-variant-numeric:tabular-nums; }
   input[type=range]{ width:100%; }
-  .checks{ display:flex; flex-direction:column; gap:7px; margin:6px 0 10px; }
+  .checks{ display:flex; flex-direction:column; gap:7px; margin:6px 0 14px; }
   .checks label{ font-size:13.5px; display:flex; align-items:center; gap:7px; cursor:pointer; }
-  .toggles{ display:flex; flex-wrap:wrap; gap:7px; margin:6px 0 12px; }
-  .toggles button{ flex:1 1 46%; padding:8px 4px; font-size:13px; background:#fff; color:var(--blue); border:1px solid var(--blue); }
-  .toggles button.on{ background:var(--blue); color:#fff; box-shadow:0 0 0 2px rgba(21,101,192,.18) inset; }
   .btns{ display:flex; gap:8px; margin:6px 0 14px; }
   button{ flex:1; padding:9px 0; border:1px solid var(--blue); background:var(--blue); color:#fff; border-radius:8px; font-size:14px; cursor:pointer; }
   button.sec{ background:#fff; color:var(--blue); }
@@ -34,92 +31,46 @@
   .status.hit{ background:#fde8e8; color:#c62828; }
   .legend{ font-size:12px; color:var(--sub); margin-top:8px; line-height:1.8; }
   .legend i{ display:inline-block; width:14px; height:3px; vertical-align:middle; margin-right:4px; border-radius:2px; }
-
-  /* ===== 手写标注层 ===== */
-  .canvasWrap{ position:relative; }
-  #drawCv{ position:absolute; left:0; top:0; pointer-events:none; background:transparent !important; }
-  /* 工具条上移到装置下方 50px 的空白区，避免被画布底部遮挡 */
-  .drawPanel{
-    position:absolute; left:12px; right:12px; top:260px; z-index:6;
-    margin:0; padding:6px 8px 4px;
-    background:rgba(255,255,255,.94); border:1px solid var(--line);
-    border-radius:10px; box-shadow:0 3px 12px rgba(15,23,42,.08);
-  }
-  .drawbar{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 4px; }
-  .drawbar .tlabel{ font-size:12.5px; color:var(--sub); font-weight:600; margin-right:2px; }
-  .tool-btn{ flex:0 0 auto; padding:6px 9px; font-size:12.5px; background:#fff; color:var(--blue); border:1px solid #cbd5e1; border-radius:7px; }
-  .tool-btn.on{ background:var(--blue); color:#fff; border-color:var(--blue); }
-  #penColor{ width:30px; height:28px; border:1px solid #cbd5e1; border-radius:6px; padding:2px; cursor:pointer; }
-  /* ===== 参数 ± 微调 ===== */
-  .valrow{ display:flex; align-items:center; gap:6px; }
-  .valrow input[type=range]{ flex:1; min-width:0; }
-  .step-btn{ flex:0 0 28px; width:28px; height:26px; border:1px solid #cbd5e1; background:#f8fafc; color:var(--blue); border-radius:6px; font-size:16px; font-weight:700; line-height:1; cursor:pointer; padding:0; }
-  .step-btn:hover{ background:#e2e8f0; }
-  .step-btn:active{ background:var(--blue); color:#fff; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="stage">
     <h2>带电粒子在电场中的加速与偏转（示波管模型）</h2>
-    <p class="caption">粒子从左侧粒子源出发：先在<b>加速电场</b>（竖直极板）中被水平加速，再进入<b>偏转电场</b>（水平极板）受竖直偏转，离开后<b>匀速直线</b>打到右侧竖直荧光屏。滑块调参后用 RK4 实时数值求解 ODE。<b>位移从进入偏转板处 (0,0) 起算</b>，分水平 Δx、竖直 Δy 两分量。默认只显示粒子本体与装置；用右侧五个按钮叠加显示受力、速度矢量、轨迹、位移分量与<b>反向延长线</b>（沿速度反向延长，与光轴交点恒为水平位移的中点：板内为 x/2，出板后固定为板长中点 L/2）。</p>
-    <div class="canvasWrap">
-      <canvas id="cv" width="680" height="560"></canvas>
-      <canvas id="drawCv"></canvas>
-      <div class="drawPanel" id="drawPanel">
-        <div class="drawbar">
-          <span class="tlabel">✎ 手写标注</span>
-          <button type="button" class="tool-btn" data-tool="pen">✏️ 画笔</button>
-          <button type="button" class="tool-btn" data-tool="eraser">🧽 橡皮擦</button>
-          <button type="button" class="tool-btn" data-tool="line">📏 直线</button>
-          <button type="button" class="tool-btn" data-tool="ray" title="点一下确定起点，再点一下确定终点">➞ 射线</button>
-          <button type="button" class="tool-btn on" data-tool="none">🖐 选择</button>
-          <input type="color" id="penColor" value="#e53935" title="画笔颜色">
-          <button type="button" class="tool-btn" id="drawUndo">↶ 撤销</button>
-          <button type="button" class="tool-btn" id="drawClear">🗑 清空</button>
-        </div>
-        <div class="legend">
-          <span><i style="background:#006400"></i>极板</span>&nbsp;
-          <span><i style="background:#37474f"></i>荧光屏</span>&nbsp;
-          <span><i style="background:#e53935"></i>粒子 P / 受力</span>&nbsp;
-          <span><i style="background:#fb8c00"></i>速度矢量</span>&nbsp;
-          <span><i style="background:#1e88e5"></i>轨迹</span>&nbsp;
-          <span><i style="background:#00897b"></i>位移 Δx</span>&nbsp;
-          <span><i style="background:#8e24aa"></i>位移 Δy</span>&nbsp;
-          <span><i style="background:#757575"></i>反向延长线</span>
-        </div>
-      </div>
+    <p class="caption">粒子从左侧粒子源出发：先在<b>加速电场</b>（竖直极板）中被水平加速，再进入<b>偏转电场</b>（水平极板）受竖直偏转，离开后沿直线打到荧光屏 y=0。滑块调参后用 RK4 实时数值求解 ODE 并绘制轨迹 locus；「反向延长线」给出荧光屏落点 H，偏转量 a=x(H)。</p>
+    <canvas id="cv" width="680" height="560"></canvas>
+    <div class="legend">
+      <span><i style="background:#006400"></i>极板</span>&nbsp;
+      <span><i style="background:#1e88e5"></i>轨迹 locus</span>&nbsp;
+      <span><i style="background:#e53935"></i>粒子 P / 速度</span>&nbsp;
+      <span><i style="background:#888"></i>荧光屏落点 H</span>
     </div>
   </div>
 
   <div class="params">
     <div class="ctl"><div class="lab"><b>粒子电量 q</b><span id="qv">1.8</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="q" data-d="-1" data-j="0.5">−</button><input type="range" id="q" min="-5" max="5" step="0.1" value="1.8"><button type="button" class="step-btn" data-t="q" data-d="1" data-j="0.5">+</button></div></div>
+      <input type="range" id="q" min="-5" max="5" step="0.1" value="1.8"></div>
     <div class="ctl"><div class="lab"><b>粒子质量 m</b><span id="mv">1.4</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="m" data-d="-1" data-j="0.5">−</button><input type="range" id="m" min="1" max="5" step="0.1" value="1.4"><button type="button" class="step-btn" data-t="m" data-d="1" data-j="0.5">+</button></div></div>
+      <input type="range" id="m" min="1" max="5" step="0.1" value="1.4"></div>
     <div class="ctl"><div class="lab"><b>加速电压 U₁</b><span id="U1v">2.6</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="U1" data-d="-1" data-j="0.5">−</button><input type="range" id="U1" min="-5" max="5" step="0.1" value="2.6"><button type="button" class="step-btn" data-t="U1" data-d="1" data-j="0.5">+</button></div></div>
+      <input type="range" id="U1" min="-5" max="5" step="0.1" value="2.6"></div>
     <div class="ctl"><div class="lab"><b>偏转电压 U₂</b><span id="U2v">1.1</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="U2" data-d="-1" data-j="0.5">−</button><input type="range" id="U2" min="-5" max="5" step="0.1" value="1.1"><button type="button" class="step-btn" data-t="U2" data-d="1" data-j="0.5">+</button></div></div>
+      <input type="range" id="U2" min="-5" max="5" step="0.1" value="1.1"></div>
     <div class="ctl"><div class="lab"><b>偏转板间距 d</b><span id="dv">2.0</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="d" data-d="-1" data-j="0.5">−</button><input type="range" id="d" min="0.3" max="5" step="0.1" value="2"><button type="button" class="step-btn" data-t="d" data-d="1" data-j="0.5">+</button></div></div>
+      <input type="range" id="d" min="0.3" max="5" step="0.1" value="2"></div>
     <div class="ctl"><div class="lab"><b>加速板间距 d₀</b><span id="d0v">2.0</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="d0" data-d="-1" data-j="0.5">−</button><input type="range" id="d0" min="0.5" max="5" step="0.1" value="2"><button type="button" class="step-btn" data-t="d0" data-d="1" data-j="0.5">+</button></div></div>
+      <input type="range" id="d0" min="0.5" max="5" step="0.1" value="2"></div>
     <div class="ctl"><div class="lab"><b>偏转板长度 L</b><span id="Lv">4.0</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="L" data-d="-1" data-j="0.5">−</button><input type="range" id="L" min="0.5" max="8" step="0.1" value="4"><button type="button" class="step-btn" data-t="L" data-d="1" data-j="0.5">+</button></div></div>
+      <input type="range" id="L" min="0.5" max="8" step="0.1" value="4"></div>
     <div class="ctl"><div class="lab"><b>仿真时长 T</b><span id="Tv">5.8</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="T" data-d="-1" data-j="1">−</button><input type="range" id="T" min="1" max="20" step="0.1" value="5.8"><button type="button" class="step-btn" data-t="T" data-d="1" data-j="1">+</button></div></div>
-    <div class="ctl"><div class="lab"><b>仿真速度</b><span id="spdv">0.2×</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="spd" data-d="-1" data-j="0.1">−</button><input type="range" id="spd" min="0.1" max="1" step="0.1" value="0.2"><button type="button" class="step-btn" data-t="spd" data-d="1" data-j="0.1">+</button></div></div>
+      <input type="range" id="T" min="1" max="20" step="0.1" value="5.8"></div>
     <div class="ctl"><div class="lab"><b>进度 t</b><span id="tv">0.00</span></div>
-      <div class="valrow"><button type="button" class="step-btn" data-t="t" data-d="-1" data-j="0.05">−</button><input type="range" id="t" min="0" max="1" step="0.001" value="0"><button type="button" class="step-btn" data-t="t" data-d="1" data-j="0.05">+</button></div></div>
+      <input type="range" id="t" min="0" max="1" step="0.001" value="0"></div>
 
-    <div class="toggles">
-      <button type="button" id="btnForce">① 受力</button>
-      <button type="button" id="btnVel">② 速度矢量</button>
-      <button type="button" id="btnTraj">③ 轨迹</button>
-      <button type="button" id="btnDisp">④ 位移轨迹</button>
-      <button type="button" id="btnExt">⑤ 反向延长线</button>
+    <div class="checks">
+      <label><input type="checkbox" id="traj" checked> 显示轨迹 locus</label>
+      <label><input type="checkbox" id="vel"> 显示速度矢量</label>
+      <label><input type="checkbox" id="ext"> 反向延长线（求落点 H）</label>
     </div>
 
     <div class="btns">
@@ -131,8 +82,6 @@
       <div><span class="k">当前坐标 (x, y) =</span> <span class="v" id="rxy">0.00, 0.00</span></div>
       <div><span class="k">速度大小 v =</span> <span class="v" id="rv">0.00</span></div>
       <div><span class="k">偏转角 φ =</span> <span class="v" id="rphi">0.0</span>°</div>
-      <div><span class="k">水平位移 Δx =</span> <span class="v" id="rdx">0.00</span></div>
-      <div><span class="k">竖直位移 Δy =</span> <span class="v" id="rdy">0.00</span></div>
       <div><span class="k">荧光屏偏转量 a =</span> <span class="v" id="ra">0.00</span></div>
       <div class="status stop" id="st">—</div>
     </div>
@@ -142,53 +91,34 @@
 <script>
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
-// 手写层：提前声明，避免 bind() 早期调用 resize() 时 TDZ 报错
-const drawCv=document.getElementById('drawCv');
-const dg=drawCv.getContext('2d');
-let penTool='none', penColor='#e53935', penW=3;
-let strokes=[], curStroke=null, rayStart=null;   // rayStart：射线第一次点击的起点
 let W=680, H=560;
 
 // ---- 世界坐标视窗（物理各向同性，统一比例）----
-const X0=-5.2, Y0=-3.6, Y1=3.6;
-let X1=8.2;
+const X0=-5.2, X1=8.2, Y0=-3.6, Y1=3.6;
 let scale=1, ox=0, oy=0;
-function screenX(){ return L + 2.2; }                 // 竖直荧光屏位置（偏转板右端之外）
-function wantX1(){ return Math.max(8.2, screenX()+1.0); }
 function resize(){
-  X1 = wantX1();
   const r = cv.getBoundingClientRect();
   const dx = window.devicePixelRatio||1;
   W = r.width; H = r.height || Math.round(r.width*0.82);
   cv.width = Math.round(W*dx); cv.height = Math.round(H*dx);
   ctx.setTransform(dx,0,0,dx,0,0);
-  // 手写层与物理画布严格对齐
-  const dc=document.getElementById('drawCv');
-  if(dc){
-    dc.width=Math.round(W*dx); dc.height=Math.round(H*dx);
-    dc.style.width=W+'px'; dc.style.height=H+'px';
-    dc.getContext('2d').setTransform(dx,0,0,dx,0,0);
-    redrawDraw();
-  }
   const bw=X1-X0, bh=Y1-Y0;
   scale = Math.min(W/bw, H/bh);
   ox = (W - bw*scale)/2 - X0*scale;
-  oy = (H + bh*scale)/2 + Y0*scale - 250;   // 画面整体上移 250px（原 200 + 再上移 50）
-  placeDrawPanel();
+  oy = (H + bh*scale)/2 + Y0*scale;
 }
 window.addEventListener('resize', ()=>{ resize(); draw(); });
 function w2s(x,y){ return [ox + x*scale, oy - y*scale]; }
 
 // ---- 参数 ----
-let q=1.8, m=1.4, U1=2.6, U2=1.1, d=2, d0=2, L=4, T=5.8, speed=0.2;
+let q=1.8, m=1.4, U1=2.6, U2=1.1, d=2, d0=2, L=4, T=5.8;
 const s=1;                 // 加速区右边界位置（固定）
 const x0w = -s - d0;       // 粒子源横坐标 = -s-d0
 
 // ---- 状态 ----
 let traj=[], idxStop=0, stopReason='time', idx=0;
-let playing=false, lastTs=null, idxFrac=0;   // idxFrac：播放用小步进数（避免 0.1× 时取整卡住）
-// 四个叠加显示开关，默认全部关闭
-let showForce=false, showVel=false, showTraj=false, showDisp=false, showExt=false;
+let playing=false, lastTs=null;
+let showTraj=true, showVel=false, showExt=false;
 
 // ===== 物理：ODE 数值积分（RK4）=====
 // 状态 [x, y, Vx, Vy]，与 GGB 等价（已把 +aa/-aa 初值补偿消掉）
@@ -223,35 +153,21 @@ function recompute(){
     traj.push(st.slice());
     if(idxStop<0){
       if(st[0]>0 && st[0]<L && Math.abs(st[1]) > d/2 - 1e-9){ idxStop=i; stopReason='plate'; break; }
-      if(st[0] >= screenX()){ idxStop=i; stopReason='screen'; break; }   // 打到竖直荧光屏
+      if(st[0] >= L){ idxStop=i; stopReason='exit'; break; }
     }
   }
   if(idxStop<0){ idxStop=traj.length-1; stopReason='time'; }
   if(idx>idxStop) idx=idxStop;
-  idxFrac=idx;
 }
 
 // 当前点（含速度）
 function cur(){ return traj[Math.min(idx, traj.length-1)]; }
-// 竖直荧光屏落点 H：粒子匀速直线段末端（x=screenX）
+// 荧光屏落点 H：过 P 沿速度方向（直线）与 y=0 交点
 function hitPoint(){
   const p=cur();
-  if(Math.abs(p[2])<1e-9) return null;
-  const xs=screenX();
-  const yH = p[1] + (p[3]/p[2])*(xs - p[0]);
-  return [xs, yH];
-}
-// 把手写工具面板放到荧光屏下端下方 50px
-function placeDrawPanel(){
-  const panel=document.getElementById('drawPanel');
-  if(!panel || !traj.length) return;
-  const plateHalf=Math.max(1.3, d/2+0.3);
-  const hp=hitPoint();
-  const shHalf=Math.max(plateHalf+1.0, Math.abs(hp?hp[1]:0)+0.6);
-  const sceneBottom=w2s(screenX(), -shHalf)[1];
-  const desired=sceneBottom+50;
-  const maxTop=Math.max(8, H - panel.offsetHeight - 8);
-  panel.style.top=Math.min(Math.max(desired,8), maxTop)+'px';
+  if(Math.abs(p[3])<1e-9) return null;
+  const xH = p[0] - (p[1]/p[3])*p[2];
+  return [xH, 0];
 }
 
 // ---- 绘图辅助 ----
@@ -284,9 +200,9 @@ function draw(){
   const xA0=-s-d0, xA1=-s;
   const plateHalf=Math.max(1.3, d/2+0.3);
 
-  // 光轴 y=0（荧光屏落点相对它的竖直偏移）
+  // 荧光屏 / 光轴 y=0
   lineSeg(X0,0,X1,0,'#b8c2d0',1.5,[6,5]);
-  label(X0+0.3,0.25,'光轴 y=0','#64748b',12,'left');
+  label(X1-0.2,0.25,'荧光屏 / 光轴 y=0','#64748b',12,'right');
 
   // 加速区底色
   let a=w2s(xA0,-plateHalf), b=w2s(xA1,plateHalf);
@@ -315,29 +231,22 @@ function draw(){
   if(U2>=0){ label(-0.4, d/2+0.15,'＋','#c62828',18); label(-0.4,-d/2-0.15,'－','#1565c0',18); }
   else      { label(-0.4, d/2+0.15,'－','#1565c0',18); label(-0.4,-d/2-0.15,'＋','#c62828',18); }
 
-  // 竖直荧光屏（偏转板右侧，粒子匀速直线打在其上）
-  const xs=screenX();
-  const shHalf=Math.max(plateHalf+1.0, Math.abs(hitPoint()?hitPoint()[1]:0)+0.6);
-  lineSeg(xs,-shHalf,xs,shHalf,'#37474f',7);
-  lineSeg(xs-0.06,-shHalf,xs-0.06,shHalf,'#90a4ae',2);
-  label(xs, shHalf+0.35,'荧光屏','#37474f',12);
-
   // 粒子源 A
   const A=w2s(x0w,0);
   ctx.fillStyle='#444'; ctx.beginPath(); ctx.arc(A[0],A[1],4,0,7); ctx.fill();
   label(x0w,-0.3,'粒子源 A','#334155',12);
 
-  // 轨迹 locus（③）：完整（淡）+ 已走过（亮）—— 默认关闭
+  // 轨迹 locus：完整（淡）+ 已走过（亮）
   if(showTraj){
     ctx.strokeStyle='rgba(30,136,229,0.35)'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
     ctx.beginPath();
     traj.forEach((p,i)=>{ const s2=w2s(p[0],p[1]); i?ctx.lineTo(s2[0],s2[1]):ctx.moveTo(s2[0],s2[1]); });
     ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle='#1e88e5'; ctx.lineWidth=3;
-    ctx.beginPath();
-    for(let i=0;i<=idx;i++){ const s2=w2s(traj[i][0],traj[i][1]); i?ctx.lineTo(s2[0],s2[1]):ctx.moveTo(s2[0],s2[1]); }
-    ctx.stroke();
   }
+  ctx.strokeStyle='#1e88e5'; ctx.lineWidth=3;
+  ctx.beginPath();
+  for(let i=0;i<=idx;i++){ const s2=w2s(traj[i][0],traj[i][1]); i?ctx.lineTo(s2[0],s2[1]):ctx.moveTo(s2[0],s2[1]); }
+  ctx.stroke();
 
   // 当前点 P
   const p=cur();
@@ -350,104 +259,45 @@ function draw(){
   ctx.fillStyle=grad; ctx.beginPath(); ctx.arc(Pp[0],Pp[1],rad,0,7); ctx.fill();
   ctx.strokeStyle='#b71c1c'; ctx.lineWidth=1; ctx.stroke();
 
-  // ① 受力矢量：电场对粒子的力 F=qE（加速区水平、偏转区竖直）
-  if(showForce){
-    // 到屏停止后，把离开偏转板前的受力矢量保留为历史标注，不随停止而消失
-    const outside = p[0] > L + 1e-6;
-    const ref = outside ? [L-1e-6, p[1], p[2], p[3]] : p;
-    const d0=deriv(ref);
-    const ax=d0[2], ay=d0[3];
-    if(Math.hypot(ax,ay)>1e-9){
-      const fscale=0.55;                       // 显示缩放
-      const Ftip=w2s(p[0]+ax*fscale, p[1]+ay*fscale);
-      arrow(Pp, Ftip, '#e53935', 2.5);
-      label(p[0]+ax*fscale, p[1]+ay*fscale+0.15, outside?'F（出板前）':'F', '#e53935', 13);
-    }
-  }
-
-  // ② 速度矢量（含分量）
+  // 速度矢量（含分量）
   if(showVel){
-    const vf=0.5; // 矢量取真实速度的 1/2 显示
-    const Ptip=w2s(p[0]+p[2]*vf, p[1]+p[3]*vf);   // 合速度端点
-    const Pu=w2s(p[0]+p[2]*vf, p[1]);              // x 分量端点
-    const Pv=w2s(p[0], p[1]+p[3]*vf);              // y 分量端点
-    // 平行四边形对边虚线：从两分量端点各画一条平行于另一分量的虚线，交于合速度端点
-    ctx.save(); ctx.setLineDash([5,4]); ctx.lineWidth=1.6;
-    ctx.strokeStyle='rgba(251,140,0,.8)';
-    ctx.beginPath(); ctx.moveTo(Pu[0],Pu[1]); ctx.lineTo(Ptip[0],Ptip[1]); ctx.stroke();
-    ctx.strokeStyle='rgba(142,36,170,.8)';
-    ctx.beginPath(); ctx.moveTo(Pv[0],Pv[1]); ctx.lineTo(Ptip[0],Ptip[1]); ctx.stroke();
-    ctx.restore();
-    arrow(Pp, Ptip, '#e53935', 2.5);                                  // 合速度 w（对角线）
+    const vf=0.5; // 与 GGB 一致：矢量取真实速度的 1/2 显示
+    const Ptip=w2s(p[0]+p[2]*vf, p[1]+p[3]*vf);
+    arrow(Pp, Ptip, '#e53935', 2.5);                                  // 合速度 w
+    const Pu=w2s(p[0]+p[2]*vf, p[1]);
     arrow(Pp, Pu, '#fb8c00', 2);                                      // x 分量 u
+    const Pv=w2s(p[0], p[1]+p[3]*vf);
     arrow(Pp, Pv, '#8e24aa', 2);                                      // y 分量 v
   }
 
-  // ④ 位移分量：从进入偏转板处 O=(0,0) 起算，分水平 Δx、竖直 Δy
-  if(showDisp && p[0] > 1e-6){
-    const O = w2s(0,0);
-    const C = w2s(p[0],0);                     // 分量拐点（先水平后竖直）
-    arrow(O, Pp, '#1e88e5', 2);                // 合位移 s
-    arrow(O, C, '#00897b', 2);                 // 水平分量 Δx
-    label(p[0]/2, -0.28, 'Δx='+p[0].toFixed(2), '#00897b', 11);
-    if(Math.abs(p[1])>1e-6){
-      arrow(C, Pp, '#8e24aa', 2);              // 竖直分量 Δy
-      label(p[0]+0.15, p[1]/2, 'Δy='+p[1].toFixed(2), '#8e24aa', 11, 'left');
-    }
-  }
-
-  // ⑤ 反向延长线：过 P 沿速度反向延长，与光轴 y=0 的交点
-  // 物理结论：交点恒为「水平位移的中点」——板内 x/2；出板后速度不再改变，固定交于板长中点 L/2
-  if(showExt && p[0] > 1e-6 && Math.abs(p[3]) > 1e-6 && Math.abs(p[2]) > 1e-9){
-    const xInt = p[0] - p[1]*(p[2]/p[3]);        // 令 y=0 解出 x
-    const I = w2s(xInt, 0);
-    // 反向延长线：从 P 反向穿过交点，再沿同一直线略向外延伸 15%
-    const ex = xInt - (p[0]-xInt)*0.15;
-    const ey = -p[1]*0.15;
-    lineSeg(p[0], p[1], ex, ey, '#757575', 1.6, [7,5]);
-    // 交点标记
-    ctx.fillStyle='#757575'; ctx.beginPath(); ctx.arc(I[0],I[1],4.5,0,7); ctx.fill();
-    ctx.strokeStyle='#fff'; ctx.lineWidth=1.3; ctx.stroke();
-    // 交点标注（板内即为 x/2，出板后为 L/2）
-    label(xInt, 0.45, '交点=水平位移中点 ('+xInt.toFixed(2)+')', '#616161', 11);
-  }
-
-  // 荧光屏落点 H（始终显示光斑；粒子到达时点亮）
+  // 反向延长线（过 P 沿速度方向到荧光屏）
   const hit=hitPoint();
-  if(hit){
+  if(showExt && hit){
     const Hp=w2s(hit[0],hit[1]);
-    const arrived = p[0] >= screenX()-1e-6;
-    ctx.fillStyle = arrived ? '#ffeb3b' : 'rgba(255,235,59,0.45)';
-    ctx.shadowColor = '#ffeb3b'; ctx.shadowBlur = arrived?16:6;
-    ctx.beginPath(); ctx.arc(Hp[0],Hp[1],5,0,7); ctx.fill();
-    ctx.shadowBlur=0;
-    label(hit[0]+0.25, hit[1], 'H(y='+hit[1].toFixed(2)+')', '#37474f', 11, 'left');
+    lineSeg(p[0],p[1],hit[0],hit[1],'#888',1.5,[4,4]);
+    ctx.fillStyle='#888'; ctx.beginPath(); ctx.arc(Hp[0],Hp[1],4,0,7); ctx.fill();
+    label(hit[0], -0.3, 'H (a='+hit[0].toFixed(2)+')', '#555', 12);
   }
 
   // 读数
   const v=Math.hypot(p[2],p[3]);
   const phi=Math.atan2(p[3],p[2])*180/Math.PI;
-  const entered = p[0] > 1e-6;                  // 是否已进入偏转板
   document.getElementById('rxy').textContent=p[0].toFixed(2)+', '+p[1].toFixed(2);
   document.getElementById('rv').textContent=v.toFixed(2);
   document.getElementById('rphi').textContent=phi.toFixed(1);
-  document.getElementById('rdx').textContent=entered?p[0].toFixed(2):'0.00';
-  document.getElementById('rdy').textContent=entered?p[1].toFixed(2):'0.00';
-  document.getElementById('ra').textContent=hit?hit[1].toFixed(2):'—';
+  document.getElementById('ra').textContent=hit?hit[0].toFixed(2):'—';
 
   const stEl=document.getElementById('st');
   if(playing){ stEl.className='status run'; stEl.textContent='▶ 模拟运行中…'; }
-  else if(idx<=0){ stEl.className='status stop'; stEl.textContent='● 就绪 · 点击「启动」观看'; }
   else if(stopReason==='plate'){ stEl.className='status hit'; stEl.textContent='⚠ 粒子撞到偏转板'; }
-  else if(stopReason==='screen'){ stEl.className='status hit'; stEl.textContent='● 已打到荧光屏（标注保留）'; }
+  else if(stopReason==='exit'){ stEl.className='status stop'; stEl.textContent='● 已离开偏转区（用反向延长线求落点）'; }
   else { stEl.className='status stop'; stEl.textContent='● 已达仿真时长'; }
-  placeDrawPanel();
 }
 
 // ---- 绑定 ----
-function bind(id, vid, fn, fmt, needResize){
+function bind(id, vid, fn, fmt){
   const el=document.getElementById(id), v=document.getElementById(vid);
-  const upd=()=>{ fn(parseFloat(el.value)); v.textContent=fmt(parseFloat(el.value)); if(needResize) resize(); recompute(); draw(); };
+  const upd=()=>{ fn(parseFloat(el.value)); v.textContent=fmt(parseFloat(el.value)); recompute(); draw(); };
   el.addEventListener('input', upd); upd();
 }
 bind('q','qv', v=>q=v, v=>v.toFixed(1));
@@ -456,235 +306,41 @@ bind('U1','U1v', v=>U1=v, v=>v.toFixed(1));
 bind('U2','U2v', v=>U2=v, v=>v.toFixed(1));
 bind('d','dv', v=>d=v, v=>v.toFixed(1));
 bind('d0','d0v', v=>d0=v, v=>v.toFixed(1));
-bind('L','Lv', v=>L=v, v=>v.toFixed(1), true);   // 荧光屏位置随 L 变，需重算视窗
+bind('L','Lv', v=>L=v, v=>v.toFixed(1));
 bind('T','Tv', v=>T=v, v=>v.toFixed(1));
-bind('spd','spdv', v=>speed=v, v=>v.toFixed(1)+'×');
 
 const tEl=document.getElementById('t'), tV=document.getElementById('tv');
-tEl.addEventListener('input', ()=>{ idx=Math.round(parseFloat(tEl.value)*idxStop); idxFrac=idx; tV.textContent=parseFloat(tEl.value).toFixed(2); draw(); });
+tEl.addEventListener('input', ()=>{ idx=Math.round(parseFloat(tEl.value)*idxStop); tV.textContent=parseFloat(tEl.value).toFixed(2); draw(); });
 
-// 四个叠加显示按钮：点击切换，默认全部关闭
-function toggleBtn(id, get, set){
-  const b=document.getElementById(id);
-  b.addEventListener('click',()=>{ set(!get()); b.classList.toggle('on', get()); draw(); });
-}
-toggleBtn('btnForce', ()=>showForce, v=>showForce=v);
-toggleBtn('btnVel',    ()=>showVel,   v=>showVel=v);
-toggleBtn('btnTraj',   ()=>showTraj,  v=>showTraj=v);
-toggleBtn('btnDisp',   ()=>showDisp,  v=>showDisp=v);
-toggleBtn('btnExt',    ()=>showExt,   v=>showExt=v);
+document.getElementById('traj').addEventListener('change',e=>{ showTraj=e.target.checked; draw(); });
+document.getElementById('vel').addEventListener('change',e=>{ showVel=e.target.checked; draw(); });
+document.getElementById('ext').addEventListener('change',e=>{ showExt=e.target.checked; draw(); });
 
 const playBtn=document.getElementById('play');
 playBtn.addEventListener('click',()=>{
-  if(idx>=idxStop){ idx=0; idxFrac=0; } // 已到末端则从头播放
+  if(idx>=idxStop){ idx=0; }            // 已到末端则从头播放
   playing=!playing;
   playBtn.textContent=playing?'⏸ 暂停':'▶ 启动';
   lastTs=null;
   if(playing) requestAnimationFrame(loop);
 });
 document.getElementById('reset').addEventListener('click',()=>{
-  playing=false; playBtn.textContent='▶ 启动'; idx=0; idxFrac=0; tEl.value=0; tV.textContent='0.00'; recompute(); draw();
+  playing=false; playBtn.textContent='▶ 启动'; idx=0; tEl.value=0; tV.textContent='0.00'; recompute(); draw();
 });
 
 function loop(ts){
   if(!playing) return;
   if(lastTs==null) lastTs=ts;
-  const dt=Math.min(0.1, (ts-lastTs)/1000); lastTs=ts;
-  const RATE=240;                                   // 1× 时每秒推进的仿真步数
-  idxFrac=Math.min(idxStop, idxFrac + RATE*speed*dt); // 速度倍率直接缩放步进（0.1×≈慢10倍）
-  idx=Math.floor(idxFrac);
+  const dt=(ts-lastTs)/1000; lastTs=ts;
+  const stepPerFrame=Math.max(1, Math.round(2 + dt*120));   // 约 5 秒走完
+  idx=Math.min(idxStop, idx+stepPerFrame);
   tEl.value=(idx/idxStop).toFixed(3); tV.textContent=(idx/idxStop).toFixed(2);
   draw();
-  if(idx>=idxStop){ idxFrac=idxStop; playing=false; playBtn.textContent='▶ 启动'; return; }
+  if(idx>=idxStop){ playing=false; playBtn.textContent='▶ 启动'; return; }
   requestAnimationFrame(loop);
 }
 
-// ================== 手写标注层 ==================
-function dpr(){ return window.devicePixelRatio||1; }
-function cw(){ return drawCv.width/dpr(); }
-function chh(){ return drawCv.height/dpr(); }
-function redrawDraw(){
-  dg.clearRect(0,0,cw(),chh());
-  for(const st of strokes){
-    dg.save();
-    dg.lineCap='round'; dg.lineJoin='round';
-    if(st.kind==='eraser'){
-      dg.globalCompositeOperation='destination-out';
-      dg.strokeStyle='rgba(0,0,0,1)'; dg.lineWidth=Math.max(14,st.width*6);
-      dg.beginPath();
-      st.pts.forEach((q,i)=>{ i?dg.lineTo(q.x,q.y):dg.moveTo(q.x,q.y); });
-      if(st.pts.length===1) dg.lineTo(st.pts[0].x+0.1,st.pts[0].y+0.1);
-      dg.stroke();
-    } else if(st.kind==='pen'){
-      dg.strokeStyle=st.color; dg.lineWidth=st.width;
-      dg.beginPath();
-      st.pts.forEach((q,i)=>{ i?dg.lineTo(q.x,q.y):dg.moveTo(q.x,q.y); });
-      if(st.pts.length===1){ dg.lineTo(st.pts[0].x+0.1,st.pts[0].y+0.1); }
-      dg.stroke();
-    } else if(st.kind==='line'||st.kind==='ray'){
-      if(st.pts.length>=2){
-        const a=st.pts[0], b=st.pts[st.pts.length-1];
-        if(st.pending){ dg.globalAlpha=.55; dg.setLineDash([6,4]); }
-        dg.strokeStyle=st.color; dg.lineWidth=st.width;
-        dg.beginPath(); dg.moveTo(a.x,a.y); dg.lineTo(b.x,b.y); dg.stroke();
-        dg.setLineDash([]);
-        if(st.kind==='ray'){
-          const dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy);
-          if(len>0.5){
-            const ah=Math.max(9, st.width*3), ang=Math.atan2(dy,dx);
-            dg.fillStyle=st.color;
-            dg.beginPath();
-            dg.moveTo(b.x,b.y);
-            dg.lineTo(b.x-ah*Math.cos(ang-0.42), b.y-ah*Math.sin(ang-0.42));
-            dg.lineTo(b.x-ah*Math.cos(ang+0.42), b.y-ah*Math.sin(ang+0.42));
-            dg.closePath(); dg.fill();
-          }
-        }
-      }
-    }
-    dg.restore();
-  }
-  if(rayStart){
-    dg.save();
-    dg.fillStyle='#1565c0';
-    dg.beginPath(); dg.arc(rayStart.x, rayStart.y, 4, 0, Math.PI*2); dg.fill();
-    dg.font='12px "Microsoft YaHei",sans-serif';
-    dg.fillText('再点一次确定终点', rayStart.x+9, rayStart.y-8);
-    dg.restore();
-  }
-}
-function dcPos(e){ const r=drawCv.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
-drawCv.addEventListener('pointerdown',e=>{
-  if(penTool==='none') return;
-  e.preventDefault();
-  try{ drawCv.setPointerCapture(e.pointerId); }catch(err){}
-  const q=dcPos(e);
-  if(penTool==='ray'){
-    if(!rayStart){
-      // 第一次点击：确定起点，进入预览
-      rayStart=q;
-      curStroke={kind:'ray',color:penColor,width:penW,pts:[q,q],pending:true};
-      strokes.push(curStroke);
-    } else {
-      // 第二次点击：确定终点与长度，生成正式射线
-      curStroke.pts[1]=q;
-      curStroke.pending=false;
-      curStroke=null;
-      rayStart=null;
-    }
-    redrawDraw();
-    return;
-  }
-  curStroke={kind:penTool,color:penColor,width:penW,pts:[q]};
-  strokes.push(curStroke); redrawDraw();
-});
-drawCv.addEventListener('pointermove',e=>{
-  if(!curStroke) return;
-  e.preventDefault();
-  const q=dcPos(e);
-  if(penTool==='pen'||penTool==='eraser'){
-    const last=curStroke.pts[curStroke.pts.length-1];
-    if(Math.hypot(q.x-last.x,q.y-last.y)<1.2) return;
-    curStroke.pts.push(q);
-  } else {
-    curStroke.pts[1]=q;
-  }
-  redrawDraw();
-});
-function endStroke(){
-  // 射线要等第二次点击，不能在 pointerup 时直接结束
-  if(penTool==='ray' && curStroke && curStroke.pending) return;
-  curStroke=null;
-}
-drawCv.addEventListener('pointerup',endStroke);
-drawCv.addEventListener('pointercancel',endStroke);
-
-function setTool(t){
-  if(penTool==='ray' && t!=='ray'){
-    rayStart=null;
-    if(curStroke && curStroke.pending){ strokes.pop(); curStroke=null; }
-  }
-  penTool=t;
-  document.querySelectorAll('.tool-btn[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
-  drawCv.style.pointerEvents=(t==='none')?'none':'auto';
-  cv.style.cursor=(t==='none')?'default':'crosshair';
-}
-document.querySelectorAll('.tool-btn[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
-document.getElementById('penColor').addEventListener('input',e=>{ penColor=e.target.value; });
-document.getElementById('drawUndo').addEventListener('click',()=>{
-  strokes.pop();
-  if(curStroke && strokes.indexOf(curStroke)<0){ curStroke=null; rayStart=null; }
-  redrawDraw();
-});
-document.getElementById('drawClear').addEventListener('click',()=>{ strokes=[]; curStroke=null; rayStart=null; redrawDraw(); });
-setTool('none');
-
-// ================== 参数 ± 点击微调 ==================
-document.querySelectorAll('.step-btn').forEach(b=>{
-  b.addEventListener('click',()=>{
-    const el=document.getElementById(b.dataset.t);
-    if(!el) return;
-    const dir=parseInt(b.dataset.d,10), jump=parseFloat(b.dataset.j);
-    const steps=parseFloat(el.step)||0.1;
-    const n=Math.max(1,Math.round(jump/steps));
-    for(let i=0;i<n;i++){ dir>0?el.stepUp():el.stepDown(); }
-    el.dispatchEvent(new Event('input'));
-  });
-});
-
-// ===== 启动（放在所有声明之后，resize 内部会调用 redrawDraw）=====
 resize(); recompute(); draw();
 </script>
 </body>
-<!-- 整页缩放控件（教室大屏自适应，比例记忆在本地） -->
-<div class="ph-zoom" id="phZoom">
-  <button type="button" data-z="-" title="缩小">A&#8722;</button>
-  <button type="button" data-z="1" title="恢复 100%" id="phZoomVal">100%</button>
-  <button type="button" data-z="+" title="放大">A+</button>
-  <button type="button" data-z="fit" title="按屏幕自动适应">适应</button>
-  <button type="button" data-z="x" title="收起">&#215;</button>
-</div>
-<style>
-#phZoom{position:fixed;right:12px;bottom:12px;z-index:2147483640;display:flex;gap:4px;align-items:center;background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.15);border-radius:22px;padding:4px 6px;box-shadow:0 4px 16px rgba(0,0,0,.2);font-family:system-ui,'Microsoft YaHei',sans-serif;font-size:13px;line-height:1}
-#phZoom button{border:none;background:#1565c0;color:#fff;border-radius:14px;height:28px;min-width:30px;padding:0 9px;cursor:pointer;font-size:13px;font-family:inherit}
-#phZoom button:hover{background:#0d4aa0}
-#phZoom #phZoomVal{min-width:46px;background:#eef3fb;color:#1565c0;font-weight:600}
-#phZoom #phZoomVal:hover{background:#dce8fb}
-</style>
-<script>
-(function(){
-  var KEY='ph_zoom_v1';
-  var bar=document.getElementById('phZoom');
-  if(!bar)return;
-  var val=document.getElementById('phZoomVal');
-  var z=1;
-  try{var s=localStorage.getItem(KEY);if(s)z=Math.max(.5,Math.min(3,parseFloat(s)||1));}catch(e){}
-  function apply(v){
-    z=Math.max(.5,Math.min(3,v));
-    document.body.style.zoom=z;
-    if(z>1){try{document.documentElement.style.overflow='auto';document.body.style.overflow='visible';}catch(e){}}
-    if(val)val.textContent=Math.round(z*100)+'%';
-    try{localStorage.setItem(KEY,z);}catch(e){}
-    try{var vw=document.getElementById('viewer');if(vw&&vw.contentWindow){vw.contentWindow.postMessage({phZoom:z},'*');}}catch(e){}
-  }
-  apply(z);
-  bar.addEventListener('click',function(e){
-    var b=e.target.closest('button');if(!b)return;
-    var a=b.getAttribute('data-z');
-    if(a==='+')apply(z+0.1);
-    else if(a==='-')apply(z-0.1);
-    else if(a==='1')apply(1);
-    else if(a==='fit'){var dpr=window.devicePixelRatio||1;apply(dpr<=1.1?1.5:1);}
-    else if(a==='x'){bar.style.display='none';setTimeout(function(){if(bar)bar.style.display='';},5000);}
-  });
-  if(window.addEventListener){
-    window.addEventListener('message',function(e){
-      if(e.data&&typeof e.data.phZoom==='number'){apply(e.data.phZoom);}
-    },false);
-  }
-  if(window.self!==window.top){bar.style.display='none';}
-})();
-</script>
-
-
 </html>
