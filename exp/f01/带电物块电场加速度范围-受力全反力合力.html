@@ -299,40 +299,47 @@
   function setLine(el,x1,y1,x2,y2){el.setAttribute('x1',x1);el.setAttribute('y1',y1);el.setAttribute('x2',x2);el.setAttribute('y2',y2);}
   function arrowLen(force){return LENGTH*force/(m*g);}
   const phi=Math.atan(mu);   // 摩擦角，全反力与竖直方向夹角（恒定）
+  const EPS=1e-6;            // 力小于此值视为 0
+  function showForce(line,label,force){const on=force>EPS;line.style.display=on?'':'none';label.style.display=on?'':'none';}
 
   function updateDiagram(d){
     const t=rad(d);
-    // 电场力（长度固定）
+    // 电场力（大小恒定非零，始终显示）
     const ex=CX+LENGTH*Math.cos(t), ey=CY-LENGTH*Math.sin(t);
     setLine(els.aE,CX,CY,ex,ey);
     els.lE.setAttribute('x',ex+(Math.cos(t)>=0?4:-46));
     els.lE.setAttribute('y',ey-6);
-    // 重力（向下）
+    // 重力（恒定非零，始终显示）
     setLine(els.aG,CX,CY,CX,CY+LENGTH);
     els.lG.setAttribute('x',CX+6);els.lG.setAttribute('y',CY+LENGTH-4);
     // 支持力 N = mg - F sinθ
     const N=Math.max(0,m*g-Fe*Math.sin(t));
     const Nlen=arrowLen(N);
     setLine(els.aN,CX,CY,CX,CY-Nlen);
-    els.lN.setAttribute('x',CX+6);els.lN.setAttribute('y',CY-Nlen+(Nlen>0?0:14));
+    els.lN.setAttribute('x',CX+6);els.lN.setAttribute('y',CY-Nlen-6);
+    showForce(els.aN,els.lN,N);
     // 摩擦力 f = μN（向左）
     const f=mu*N;
     const flen=arrowLen(f);
     setLine(els.aF,CX,CY,CX-flen,CY);
     els.lF.setAttribute('x',CX-flen-34);els.lF.setAttribute('y',CY+4);
+    showForce(els.aF,els.lF,f);
     // 全反力 R = N + f（矢量和），与竖直夹角恒为摩擦角 φ，指向左上
     const R=Math.sqrt(N*N+f*f);
     const Rlen=arrowLen(R);
     const rx=CX-Rlen*Math.sin(phi), ry=CY-Rlen*Math.cos(phi);
     setLine(els.aR,CX,CY,rx,ry);
     els.lR.setAttribute('x',rx-40);els.lR.setAttribute('y',ry-6);
-    // 合力 ma：水平，a>0 向右、a<0 向左（画在地面下方示意）
+    showForce(els.aR,els.lR,R);
+    // 合力 ma：水平，a>0 向右、a<0 向左（画在地面下方示意），为零时隐藏
     const a=accel(d);
-    const netlen=Math.max(10,Math.min(140,arrowLen(Math.abs(m*a))));
+    const netForce=Math.abs(m*a);
+    const netlen=Math.min(140,arrowLen(netForce));
     const nx=CX+(a>=0?netlen:-netlen);
     setLine(els.aNet,CX,240,nx,240);
     els.lNet.setAttribute('x',a>=0?CX+netlen-70:CX-netlen-10);
     els.lNet.setAttribute('y',268);
+    showForce(els.aNet,els.lNet,netForce);
     // 角度弧
     const r=54, steps=40, pts=[];
     for(let i=0;i<=steps;i++){
