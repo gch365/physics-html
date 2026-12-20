@@ -25,8 +25,9 @@
   #stage{
     position:relative;
     /* 画布 2160×1920；只给宽度，高度由 aspect-ratio 推出，避免被压扁 */
+    /* 放大系数 1.2：让主画面横向占满窗口、消除左侧留白；上下只裁掉星空边，字幕仍完整可见 */
     height:auto;
-    width:min(100vw, calc(100dvh * 2160 / 1920));
+    width:min(100vw, calc(100dvh * 2160 / 1920 * 1.2));
     aspect-ratio:2160 / 1920;
     flex:0 0 auto;
     box-shadow:0 0 90px rgba(80,180,255,.16), 0 0 2px rgba(120,220,255,.35);
@@ -84,7 +85,7 @@
     body{gap:24px}
     #side{display:flex;position:relative;left:40px}
     /* 侧栏整体右移 40px，这里多留 40px 空间，窄窗口也不会被右边裁掉 */
-    #stage{width:min(calc(100vw - 430px), calc(100dvh * 2160 / 1920))}
+    #stage{width:min(calc(100vw - 430px), calc(100dvh * 2160 / 1920 * 1.2))}
   }
   @media (max-width:520px){
     #bar{gap:8px;padding:0 3% 3.6%;font-size:11px}
@@ -757,6 +758,22 @@ function drawSine(localT){
   var th = 2 * Math.PI * tCur / period;
   var dx = cx + R * Math.sin(th), dy = cy - R * Math.cos(th);
 
+  // ===== 竖直弹簧振子：夹在等效圆与正弦图之间，三者等高同步 =====
+  // dy = cy - R·cos(th) 恰好等于圆上点高度与曲线同相位高度，故振子与二者严格同步
+  var sx = 812;                 // 振子中轴：圆右缘≈705 与曲线板左缘≈916 之间
+  var top = 622;                // 固定端高度（高于振子最高点 695）
+  var sBallR = 27;              // 振子球半径
+  var by = dy;                  // 球心高度 = 圆上点高度 = 曲线同相位高度
+
+  ceiling(sx, top, 150, 'rgba(150,185,220,.5)');
+  dashLine(sx - 62, cy, sx + 62, cy, 'rgba(150,200,240,.3)', [8, 9], 2); // 平衡位置
+  spring(sx, top, by - sBallR, 22, 9, 'rgba(205,228,250,.85)', 4);
+  ball(sx, by, sBallR, C.amberRGB, 1);
+  // 位移 x：平衡位置 → 球心
+  arrow(sx - 62, cy, sx - 62, by, 'rgba(255,208,106,.85)', 3, 12);
+  text('x', sx - 84, (cy + by) / 2, { size: 34, math: true, italic: true, color: '#ffe1aa' });
+  text('竖直弹簧振子', sx, top - 34, { size: 24, color: 'rgba(255,208,106,.85)' });
+
   // 半径
   ctx.save();
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(dx, dy);
@@ -777,9 +794,11 @@ function drawSine(localT){
 
   // 笔尖
   var penY = cyCurve - amp * Math.cos(2 * Math.PI * tCur / period);
-  // 水平投影辅助线：圆心点高度 = 曲线上同高度的点
+  // 水平投影辅助线：圆心点高度 = 振子球高度 = 曲线上同高度的点（三者等高）
   dashLine(px0, penY, px1, penY, 'rgba(160,215,255,.22)', [6, 10], 1.6);
-  dashLine(dx, dy, penX - 14, penY, 'rgba(160,210,250,.35)', [7, 9], 2);
+  // 圆上点 → 振子球 → 曲线笔尖，一条水平虚线贯穿，体现同步投影
+  if (dx < sx - sBallR - 8) dashLine(dx + 12, dy, sx - sBallR - 8, by, 'rgba(160,210,250,.35)', [7, 9], 2);
+  dashLine(sx + sBallR + 8, by, penX - 14, penY, 'rgba(160,210,250,.35)', [7, 9], 2);
   ball(penX, penY, 11, C.amberRGB, 1);
 }
 
