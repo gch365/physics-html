@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>传送带与板块动力学 · 划痕与生热实时联动</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0B1117;--panel:#111b24;--well:#192733;--edge:#273743;--ink:#ecf4fa;--muted:#9eb2c1;--a:#54e0cd;--tint:#123939;--blue:#60ceff;--gold:#ffbf56;--red:#ff796b;--grid:#16222c;--field:#103044;--mark:#37617b;--beam:#59caff}
+:root.light{color-scheme:light;--bg:#F8FAFC;--panel:white;--well:#edf2f7;--edge:#d4dfe7;--ink:#102337;--muted:#4b6376;--a:#006d61;--tint:#d6f4ed;--blue:#105da4;--gold:#aa4a00;--red:#b51c30;--grid:#e8eef3;--field:#e0effa;--mark:#9dbed6;--beam:#174e96}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+button,label,input,select{cursor:pointer;touch-action:manipulation}
+button,select{font:inherit;color:inherit;border:1px solid var(--edge);border-radius:9px;background:var(--panel);min-height:38px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+button:hover,select:hover{border-color:var(--a)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+input[type=checkbox]{appearance:none;background:var(--well);border:1px solid var(--muted);width:36px;height:21px;border-radius:15px;margin:0;position:relative}
+input[type=checkbox]:before{content:"";position:absolute;left:3px;top:3px;width:13px;height:13px;background:var(--muted);border-radius:50%}
+input:checked[type=checkbox]{background:var(--a);border-color:var(--a)}
+input:checked[type=checkbox]:before{left:18px;background:var(--bg)}
+input[type=range]{appearance:none;background:transparent;width:100%;height:28px;margin:0;display:block;--track:linear-gradient(to right,var(--a) var(--p),var(--edge) var(--p))}
+input::-webkit-slider-runnable-track{height:5px;background:var(--track);border-radius:3px}
+input::-webkit-slider-thumb{appearance:none;background:var(--a);width:16px;height:16px;border-radius:50%;margin-top:-5.5px;box-shadow:0 0 0 4px var(--tint)}
+input::-moz-range-track{background:var(--track);height:5px}input::-moz-range-thumb{background:var(--a);border:0;border-radius:50%;width:16px;height:16px}
+header,nav,h2,.row,.actions,.probe,.jump,label,.legend{display:flex;gap:10px;align-items:center}
+header{padding:8px 1.5%;justify-content:space-between;background:var(--panel);border-bottom:1px solid var(--edge);min-height:66px}
+h1,h2{margin:0}h1{font-size:1.35em;display:flex;align-items:center;gap:12px}h2{font-size:1.08em}
+h2 svg,.logo,output,.accent{color:var(--a)}.logo{width:36px;height:36px}
+nav{padding:4px;border-radius:12px;background:var(--bg);gap:3px}
+nav button{font-weight:600;font-size:1.02em;background:none;border-color:transparent;color:var(--muted)}
+.on{background:var(--tint);color:var(--a);border-color:color-mix(in srgb,var(--a) 40%,transparent)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(354px,23vw,400px);padding:12px 1.5%;gap:12px;min-height:calc(100dvh - 66px)}
+section{display:grid;grid-template-columns:46fr 54fr;grid-template-rows:1fr auto;gap:12px;min-width:0}
+article,footer,.probe{background:var(--panel);border:1px solid var(--edge);border-radius:14px;min-width:0}
+article{display:flex;flex-direction:column;overflow:hidden}
+.row,label{justify-content:space-between}
+article>.row{padding:11px 16px;border-bottom:1px solid var(--edge);flex-wrap:wrap}
+small,.legend{color:var(--muted);font-size:.88em}
+.stage{position:relative;flex:1;min-height:380px}
+canvas{position:absolute;width:100%;height:100%;inset:0}
+#plot{touch-action:none;cursor:crosshair}
+footer{border:none;border-radius:0;border-top:1px solid var(--edge);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:54px}
+.formula{font:italic 1.3em Georgia,serif;color:var(--a)}
+.probe{grid-column:1/-1;padding:11px 18px;justify-content:space-between;flex-wrap:wrap}
+.jump{flex-wrap:wrap}.jump button{min-width:90px}
+aside{display:flex;flex-direction:column;gap:10px;min-width:0}
+aside article{padding:12px 15px;gap:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid button{padding:0 4px;font-size:.94em;background:var(--well)}
+output,strong{font:600 1.08em ui-monospace,Menlo,monospace}
+.disabled,button:disabled{opacity:.46}
+input:disabled,button:disabled{cursor:default}
+.opts{border-top:1px solid var(--edge);padding-top:4px}
+.opts label{min-height:30px}
+#status{background:var(--tint);color:var(--a);border-radius:7px;padding:6px;text-align:center;font-weight:600}
+.big body{font-size:19px}.big main{grid-template-columns:minmax(0,1fr) 440px}
+[hidden]{display:none!important}
+@media(min-width:1600px) and (min-height:1000px){body{font-size:16px}aside article{gap:8px}button{min-height:38px}}
+@media(max-width:1550px){header{flex-wrap:wrap;min-height:54px;padding:5px 1.5%}header button{padding:0 9px;min-height:34px}body{font-size:15px}.actions{gap:5px}main{padding:7px 1.5%;gap:9px;min-height:calc(100dvh - 54px)}section{gap:8px;min-height:calc(100dvh - 68px)}aside{gap:7px}aside article{padding:8px 11px;gap:4px}aside .grid button,aside select{min-height:30px}.probe{padding:7px 13px}article>.row{padding:7px 13px}footer{padding:6px 13px;min-height:40px}input[type=range]{height:20px}#params label{min-height:24px}.opts label,#data .row{min-height:23px}#stats div{padding:2px 0}#energy{padding:5px 8px;line-height:1.45}}
+@media(max-width:920px){main,.big main{display:block}aside{margin-top:12px}.probe{padding:13px}.jump{display:grid;grid-template-columns:1fr 1fr;width:100%}.actions{flex-wrap:wrap;justify-content:center}h1{font-size:1.1em}header{gap:8px}.actions button{font-size:.9em;padding:0 6px;gap:4px}nav button{font-size:1em}main{padding:10px}.big body{font-size:18px}}
+header{flex-wrap:wrap}
+section{grid-template-columns:100%;grid-template-rows:minmax(min-content,1.1fr) minmax(min-content,1fr) auto;align-self:start;position:sticky;top:8px;min-height:max(680px,calc(100dvh - 88px))}
+.stage{min-height:235px;background:var(--bg)}
+.grid button.on{background:var(--tint)}
+.probe button,.probe select{padding:0 9px}
+#time{flex:1;min-width:120px}
+#clock{min-width:8ch;text-align:right}
+#params label{display:grid;grid-template-columns:5em 1fr 6em;gap:6px;min-height:32px}
+#params output{text-align:right;font-size:1em}
+#stats{font-size:.94em;gap:5px 12px}
+#stats div{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--edge);padding:4px 0;color:var(--muted)}
+#stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+#energy{padding:8px;background:var(--well);border-radius:8px;text-align:center;line-height:1.65}
+.gold,#stats .gold{color:var(--gold)}.red,#stats .red{color:var(--red)}
+#hint{color:var(--gold)}#status{font-size:.9em;padding:3px 8px}
+#plots{flex-wrap:wrap;gap:6px}
+@media(max-width:1270px){header{justify-content:center}section{height:auto;position:static;grid-template-rows:auto auto auto;align-self:stretch}.stage{min-height:300px}}
+@media(max-width:920px){section{min-height:0}.stage{min-height:270px}.probe{gap:6px}nav button,.probe button,.probe select{font-size:.9em;padding:0 6px}h1{gap:5px}.grid button{font-size:.87em}}
+@media(max-width:540px){header{font-size:3.6vw}.big header{font-size:3.9vw}.actions button{gap:2px;padding:0 4px}.actions svg{width:15px}.big .grid{font-size:4vw}#params label{font-size:.9em}.probe{padding:9px}#time{min-width:55%}section{display:flex;flex-direction:column}footer{font-size:.9em}}
+#scene{background:radial-gradient(ellipse at center,var(--panel),transparent 76%)}
+section:has(#axis[data-slope]) article:first-child .stage{min-height:275px}
+@media(max-height:850px){section{position:static}}
+#params input{min-width:0}
+@media(max-width:540px){nav{max-width:100%}nav button{padding:0 4px}.actions{gap:4px}.big .probe{font-size:15px}#stats{font-size:3.7vw}.big #stats{font-size:4vw}}
+</style>
+<body>
+<header>
+<h1><svg class="logo" viewBox="0 0 42 42"><rect x="3" y="19" width="36" height="14" rx="7"/><circle cx="10" cy="26" r="3"/><circle cx="32" cy="26" r="3"/><path d="M9 16V6h12v10ZM25 11h13m-5-5 5 5-5 5"/></svg>传送带与板块动力学 · 划痕与生热</h1>
+<nav aria-label="实验模式"><button>水平传送带</button><button>倾斜传送带</button><button>滑块-长木板</button></nav>
+<div class="actions"><button id="play"></button><button id="theme"></button><button id="large">大字模式</button>
+<button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>离线保存</button></div></header>
+<main><section>
+<article><div class="row"><h2>运动与受力</h2><small id="axis"></small><span id="status"></span></div>
+<div class="stage"><canvas id="scene" aria-label="滑块运动与表面划痕"></canvas></div>
+<footer><span id="dist" class="accent"></span><b id="scar" class="red"></b><b id="heat" class="gold"></b></footer></article>
+<article><div class="row"><h2>速度–时间图像</h2><div class="legend" id="plots"><b class="gold">━ 滑块 v</b><b class="accent" id="curve"></b>拖动图像调时</div></div>
+<div class="stage"><canvas id="plot" aria-label="速度随时间变化，拖动调整时刻"></canvas></div>
+<footer><span id="area" class="accent"></span><small id="events"></small></footer></article>
+<div class="probe"><button id="toggle" class="on"></button><button id="again">↻ 重播</button>
+<select id="rate" aria-label="倍速"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option></select>
+<button id="home">起点</button><button id="sync">共速拐点</button><button id="end">终点</button>
+<input id="time" type="range" min="0" step="any" aria-label="时间"><output id="clock"></output></div>
+</section>
+<aside>
+<article><h2>课堂预设</h2><div class="grid" id="cases"></div></article>
+<article><div class="row"><h2>实验参数</h2><small>g = 10 m/s²</small></div>
+<div id="release" class="row">释放端<select id="start" aria-label="释放端"><option value="bottom">底端 s=0</option><option value="top">顶端 s=L</option></select></div>
+<div id="params"></div><div id="hint"></div>
+<div class="opts"><label>显示受力矢量<input type="checkbox" checked id="force"></label>
+<label id="component">显示重力下滑分力<input type="checkbox" checked id="gravity"></label>
+<label>显示划痕标尺<input type="checkbox" checked id="ruler"></label></div></article>
+<article><h2>实时读数与守恒</h2><div class="grid" id="stats"></div><div id="energy"></div></article>
+</aside></main>
+<script>
+'use strict';
+const presets=[
+ ['水平·静止放上','horizontal',0,4,.2,10],
+ ['水平·逆向冲入','horizontal',6,-4,.3,12],
+ ['倾斜·二次加速','inclined',0,-4,.5,12,37],
+ ['倾斜·共速匀速','inclined',0,-4,.7,12,30],
+ ['板块·共速不滑离','plank',8,0,.25,8,0,2],
+ ['板块·高速滑离','plank',10,0,.2,6,0,3]
+];
+function preset(i){
+ const [,mode,v0,vB,mu,L,theta,M]=presets[i];
+ return {mode,v0,vB,mu,L,theta,M,m:2,start:'top'};
+}
+const {abs,min,max,sin,cos,tan,sqrt,PI}=Math;
+function solve({mode,v0,vB,mu,L,theta,m,M,start}){
+ const plank=mode==='plank',incl=mode==='inclined',angle=incl?theta*PI/180:0,
+ G=10*sin(angle),F=10*mu*cos(angle),weak=mu<tan(angle)-1e-12,
+ origin=(incl?start==='top':plank?v0<vB:v0<0||(!v0&&vB<0))?L:0;
+ let x=origin,v=v0,b=0,w=vB,t=0,tSync=null,tZero=null,tOff=null,dRelSync=null,warning='';
+ const segments=[];
+ function add(dt,a,aB,f,label,free=false){
+  const fType=!f?'零摩擦':v===w&&a===0&&!aB?'静摩擦':'滑动摩擦';
+  segments.push({t0:t,t1:t+dt,x0:x,v0:v,a,xB0:b,vB0:w,aB,f,fType,label,free});
+  if(v&&a&&-v/a>0&&-v/a<=dt+1e-10)tZero=t+min(dt,-v/a);
+  x+=(v+a*dt/2)*dt;b+=(w+aB*dt/2)*dt;
+  v+=a*dt;w+=aB*dt;t+=dt;
+ }
+ // 两端的正根，忽略入场时的零根。折返恰好触端时仍在带上。
+ function exit(a){
+  if(!a)return v>0?(L-x)/v:v<0?-x/v:Infinity;
+  let h=Infinity;
+  for(const edge of [0,L]){
+   let D=v*v+2*a*(edge-x);
+   if(D<=1e-13*max(1,v*v))continue;
+   let speed=(edge?1:-1)*sqrt(D);
+   let dt=v*speed>0?2*(edge-x)/(v+speed):(speed-v)/a;
+   if(dt>0)h=min(h,dt);
+  }
+  return h;
+ }
+ const r=v-w,dir=Math.sign(r);
+ if(plank){
+  const k=F*(1+m/M),ts=abs(r)/k;
+  dRelSync=abs(r)*ts/2;
+  const off=dRelSync>L+1e-10;
+  if(ts)add(off?2*L/(abs(r)+sqrt(r*r-2*k*L)):ts,-dir*F,dir*F*m/M,-dir*m*F,'相对滑动');
+  if(off){tOff=t;add(.6,0,0,0,'滑离 · 匀速分离',true)}
+  else{tSync=t;v=w=(m*v0+M*vB)/(m+M);add(1.2,0,0,0,'共速 · 一起匀速')}
+ }else{
+  const pull=r?-dir*F:weak?F:G,acc=abs(pull-G)<1e-12?0:pull-G;
+  if(incl&&!x&&!v&&w>0&&mu<=tan(angle)+1e-12)warning='μ ≤ tanθ，皮带无法将静止滑块拉上斜面';
+  else if((!x&&(v<0||!v&&acc<0))||(x===L&&(v>0||!v&&acc>0)))warning='初始运动朝向带外，请调整释放端或初速度';
+  if(warning){tOff=0;add(0,acc,0,m*pull,'无法进入')}
+  else{
+   if(r){
+    const ts=r*acc<0?-r/acc:Infinity,h=exit(acc);
+    if(!isFinite(h)&&!isFinite(ts))add(.8,0,0,m*pull,'滑块静止 · 皮带滑动');
+    else if(h<ts-1e-10){tOff=h;add(h,acc,0,m*pull,'相对滑动')}
+    else{add(ts,acc,0,m*pull,'相对滑动');v=w}
+   }
+   if(tOff===null&&v===w){
+    tSync=t;
+    const a=weak?F-G:0;
+    const outside=x<1e-9&&(v<0||!v&&a<0)||x>L-1e-9&&v>0;
+    let dt=outside?0:exit(a);
+    if(isFinite(dt))tOff=t+dt;else dt=.8;
+    add(dt,a,0,m*(weak?F:G),weak?'共速后 · 相对下滑':v?'随带匀速':'静止');
+   }
+  }
+ }
+ const tEnd=t,p0=plank?m*v0+M*vB:null;
+ function at(time){
+  let scratchMin=origin,scratchMax=origin,sRel=0,W_belt=0,s,X,V,B,U;
+  for(s of segments){
+   const h=max(0,min(time,s.t1)-s.t0);
+   X=s.x0+(s.v0+s.a*h/2)*h;V=s.v0+s.a*h;
+   B=s.xB0+(s.vB0+s.aB*h/2)*h;U=s.vB0+s.aB*h;
+   // 共速处分段，每一段的相对速度均不变号。
+   if(!s.free){
+    sRel+=abs((s.v0-s.vB0+(s.a-s.aB)*h/2)*h);
+    scratchMin=min(scratchMin,X-B);scratchMax=max(scratchMax,X-B);
+   }
+   if(!plank)W_belt+=s.f*s.vB0*h;
+   if(time<s.t1)break;
+  }
+  const dEk=m*(V*V-v0*v0)/2,dEp=m*G*(X-origin);
+  return {x:X,v:V,a:s.a,f:s.f,fType:s.fType,label:s.label,xB:B,vB:U,
+   sRel,scratchMin,scratchMax,L_scratch:scratchMax-scratchMin,Q:m*F*sRel,
+   W_belt,dEk,dEp,dEk_total:dEk+(plank?M*(U*U-vB*vB)/2:0),p:plank?m*V+M*U:null,p0};
+ }
+ return {segments,tSync,tZero,tOff,tEnd,dRelSync,at,warning,angle,weak,G};
+}
+const $=id=>document.getElementById(id),root=document.documentElement,
+ original='<!doctype html>\n'+root.outerHTML,
+ fmt=(x,n=2)=>(abs(x)<.5*10**-n?0:x).toFixed(n),
+ icon=d=>'<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
+let P,S,T=0,playing=false,last,plank,incl,colors={},font,plotX,plotW;
+function progress(el){el.style.setProperty('--p',100*(el.value-el.min)/(el.max-el.min||1)+'%')}
+function buttons(){
+ $('play').innerHTML=$('toggle').innerHTML=playing?icon('M8 5v14M16 5v14')+'暂停':icon('M6 4l13 8-13 8z')+'播放';
+}
+function run(play){
+ playing=play&&S.tEnd>0;last=performance.now();
+ if(playing&&T>=S.tEnd)T=0;
+ buttons();draw();
+}
+function seek(t){T=min(S.tEnd,max(0,t));run(false)}
+function tick(now){
+ if(playing){
+  T=min(S.tEnd,T+max(0,now-last)*$('rate').value/1000);last=now;
+  if(T===S.tEnd){playing=false;buttons()}
+  draw();
+ }
+ requestAnimationFrame(tick);
+}
+$('toggle').onclick=$('play').onclick=()=>run(!playing);
+$('again').onclick=()=>{T=0;run(true)};
+$('home').onclick=()=>seek(0);
+$('end').onclick=()=>seek(S.tEnd);
+$('sync').onclick=()=>seek(S.tSync);
+$('time').oninput=e=>seek(+e.target.value);
+function scrub(e){
+ const x=e.clientX-$('plot').getBoundingClientRect().left;
+ seek((x-plotX)*S.tEnd/plotW);
+}
+$('plot').onpointerdown=e=>{$('plot').setPointerCapture(e.pointerId);scrub(e)};
+$('plot').onpointermove=e=>{if($('plot').hasPointerCapture(e.pointerId))scrub(e)};
+$('save').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([original],{type:'text/html;charset=utf-8'}));
+ a.download='传送带与板块动力学_离线仿真.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+function style(){
+ const css=getComputedStyle(root);
+ for(const key of 'bg panel well edge ink muted a blue gold red grid tint mark field'.split(' '))colors[key]=css.getPropertyValue('--'+key);
+ $('theme').innerHTML=root.classList.contains('light')?icon('M21 14A9 9 0 0 1 10 3a8 8 0 0 0 11 11')+'黑板模式':icon('M12 7a5 5 0 1 0 .01 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1')+'白板模式';
+ $('large').classList.toggle('on',root.classList.contains('big'));
+ draw();
+}
+$('large').onclick=()=>{root.classList.toggle('big');style()};
+$('theme').onclick=()=>{root.classList.toggle('light');style()};
+for(const id of ['force','gravity','ruler'])$(id).onchange=draw;
+presets.forEach(([title],i)=>{
+ const b=document.createElement('button');b.textContent=title;b.onclick=()=>load(i);$('cases').append(b);
+});
+const nav=[...document.querySelectorAll('nav button')];
+nav.forEach((b,i)=>b.onclick=()=>load(2*i));
+function load(i){
+ P=preset(i);incl=P.mode==='inclined';plank=P.mode==='plank';
+ nav.forEach((b,j)=>b.classList.toggle('on',j===Math.floor(i/2)));
+ $('component').hidden=$('release').hidden=!incl;
+ $('start').value=P.start;
+ $('axis').toggleAttribute('data-slope',incl);
+ $('axis').textContent=incl?'沿斜面向上为正':plank?'光滑地面 · 向右为正':'向右为正';
+ $('curve').textContent=plank?'┄ 木板 vM':'┄ 皮带 vB';
+ $('params').replaceChildren();
+ function range(k,title,lo,hi,step,unit){
+  const label=document.createElement('label');
+  label.innerHTML=title+'<input type="range" min="'+lo+'" max="'+hi+'" step="'+step+'"><output></output>';
+  const el=label.querySelector('input');el.value=P[k];
+  function update(){
+   P[k]=+el.value;progress(el);label.lastChild.value=el.value+unit;
+  }
+  el.oninput=()=>{update();reset()};update();$('params').append(label);
+ }
+ range('v0','初速 v₀',plank?1:-10,plank?12:10,.1,' m/s');
+ range('vB',plank?'板速 vM₀':'带速 vB',plank?0:-10,plank?4:10,.1,' m/s');
+ range('mu','摩擦因数 μ',.05,plank?.8:1,.01,'');
+ if(incl)range('theta','倾角 θ',5,45,1,'°');
+ range('L','长度 L',plank?3:4,plank?15:20,.1,' m');
+ range('m','滑块 m',.5,5,.1,' kg');
+ if(plank)range('M','木板 M',1,8,.1,' kg');
+ reset();
+}
+$('start').onchange=e=>{P.start=e.target.value;reset()};
+function reset(){
+ S=solve(P);
+ [...$('cases').children].forEach((b,i)=>b.classList.toggle('on',JSON.stringify(P)===JSON.stringify(preset(i))));
+ const tanA=tan(S.angle);
+ $('hint').textContent=incl?'μ '+(abs(P.mu-tanA)<1e-12?'=':S.weak?'<':'>')+' tanθ（'+fmt(tanA,3)+'） · '+(S.warning||(S.weak?'共速后相对下滑':'静摩擦可维持共速')):plank&&P.v0<P.vB?'板速更大，从右端进入':'';
+ $('hint').hidden=!$('hint').textContent;
+ $('sync').disabled=S.tSync===null;
+ $('time').max=S.tEnd;
+ for(const id of ['play','toggle','again','time','end'])$(id).disabled=!S.tEnd;
+ $('events').textContent=marks().map(([t,n])=>n+' '+fmt(t)+' s').join('  ·  ');
+ seek(0);
+}
+function marks(){return [[S.tZero,'t₀'],[S.tSync,'t共'],[S.tOff,'t离']].filter(([t])=>t!==null).sort((a,b)=>a[0]-b[0])}
+function read(z){
+ $('clock').value=fmt(T)+' s';$('time').value=T;progress($('time'));
+ $('status').textContent=!plank&&T===S.tOff&&!S.warning?'到达滑离端':z.label;
+ $('dist').textContent='总相对路程 '+fmt(z.sRel)+' m';
+ $('scar').textContent='划痕 '+fmt(z.L_scratch)+' m';
+ $('heat').textContent='Q = '+fmt(z.Q)+' J';
+ $('area').textContent='阴影面积 = 总相对路程 s_rel = '+fmt(z.sRel)+' m';
+ const stat=(name,value,unit,c='')=>'<div>'+name+'<b class="'+c+'">'+fmt(value)+' '+unit+'</b></div>';
+ $('stats').innerHTML=stat('v',z.v,'m/s','gold')+stat(plank?'vM':'vB',z.vB,'m/s')+stat('a',z.a,'m/s²')+stat(z.fType,z.f,'N')+stat('s_rel',z.sRel,'m')+stat('L_痕',z.L_scratch,'m','red')+stat('Q',z.Q,'J','gold')+stat(incl?'s':'x',z.x,'m');
+ $('energy').innerHTML=plank?'p = mv + MvM = p₀ = <b class="accent">'+fmt(z.p)+' kg·m/s</b><br>Q = −ΔEk_总 = '+fmt(z.Q)+' J':
+ 'W_带 = ΔEk + ΔEp + Q <small>（J）</small><br><b class="accent">'+fmt(z.W_belt)+'</b> = '+[z.dEk,z.dEp,z.Q].map(x=>x<-.005?'('+fmt(x)+')':fmt(x)).join(' + ');
+}
+function canvas(id){
+ const el=$(id),W=el.clientWidth,H=el.clientHeight,d=devicePixelRatio||1,c=el.getContext('2d');
+ if(el.width!==Math.round(W*d)||el.height!==Math.round(H*d)){el.width=Math.round(W*d);el.height=Math.round(H*d)}
+ c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,W,H);
+ font=(root.classList.contains('big')?18:15)-(W<480?2:0);
+ c.lineJoin=c.lineCap='round';
+ function line(x,y,u,v,color,width=1,dash=[]){
+  c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=colors[color];c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([]);
+ }
+ function box(x,y,w,h,r,color){
+  c.fillStyle=colors[color];c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
+ }
+ function txt(str,x,y,color='ink',align='center',size=font){
+  c.font='600 '+size+'px system-ui,sans-serif';c.fillStyle=colors[color];c.textAlign=align;c.textBaseline='middle';c.fillText(str,x,y);
+ }
+ function dot(x,y,r,color){c.beginPath();c.arc(x,y,r,0,2*PI);c.fillStyle=colors[color];c.fill()}
+ return {c,W,H,line,box,txt,dot};
+}
+function motion(z){
+ const {c,W,H,line,box,txt,dot}=canvas('scene'),A=S.angle,C=cos(A),D=sin(A),
+ end=S.at(S.tEnd),L=P.L,small=W<500,R=small?13:18,
+ left=small?59:86,right=left,
+ span=plank?max(L+end.xB,end.x):L,low=plank?min(0,end.x):0,
+ scale=min((W-left-right)/(span-low)/C,D?(H-210)/D/L:Infinity),
+ len=L*scale,ox=(W-(span+low)*scale*C)/2,oy=(H+len*D)/2+4,
+ bx=z.x*scale,base=plank?z.xB*scale:0;
+ for(let x=W/2%24;x<W;x+=24)for(let y=15;y<H;y+=24)dot(x,y,1,'grid');
+ c.save();c.translate(ox,oy);c.rotate(-A);
+ if(incl){
+  line(0,2*R+23,min(94,len)*C,2*R+23+min(94,len)*D,'mark',1,[5,5]);
+  line(0,2*R+23,min(94,len),2*R+23,'mark');
+  c.beginPath();c.arc(0,2*R+23,min(32,len*.4),0,A);c.strokeStyle=colors.gold;c.stroke();
+  txt(P.theta+'°',min(56,len*.61)*cos(A/2),2*R+23+min(56,len*.61)*sin(A/2),'gold');
+ }
+ if(plank){
+  line(-ox+15,29,W-ox-15,29,'muted',2);
+  for(let j=-ox+30;j<W-ox-15;j+=15)line(j,30,j-7,37,'mark');
+  box(base,0,len,26,4,'gold');
+  for(let i=0;i<3;i++)line(base+4,6+i*7,base+len-4,6+i*7,'bg',.5);
+  box(base+len/2-14,3,28,20,3,'gold');txt('M',base+len/2,13,'bg');
+  if(z.L_scratch>1e-9)line(base+z.scratchMin*scale,0,base+z.scratchMax*scale,0,'red',6);
+ }else{
+  box(-R,0,len+2*R,2*R,R,'well');
+  for(const x of [0,len]){
+   dot(x,R,R-2,'mark');dot(x,R,R-4,'panel');
+   for(let k=0;k<6;k++){
+    const a=z.xB*scale/R+k*PI/3;
+    line(x,R,x+(R-5)*cos(a),R+(R-5)*sin(a),'muted',2);
+   }
+   dot(x,R,4,'a');
+  }
+  const loop=2*len+2*PI*R;
+  c.beginPath();c.moveTo(0,0);c.lineTo(len,0);c.arc(len,R,R,-PI/2,PI/2);c.lineTo(0,2*R);c.arc(0,R,R,PI/2,PI*1.5);c.closePath();
+  function belt(color,width,dash,offset){
+   c.setLineDash(dash);c.lineDashOffset=-offset%loop;c.lineWidth=width;c.strokeStyle=colors[color];c.stroke();
+  }
+  belt('mark',7,[],0);
+  belt('a',3,[1,loop/Math.ceil(loop/21)-1],z.xB*scale);
+  const cut=min(loop,z.L_scratch*scale);
+  if(cut>1e-7)belt('red',5,[cut,loop-cut],(z.xB+z.scratchMin)*scale);
+  c.setLineDash([]);c.lineDashOffset=0;
+  if(len>100)txt('vB '+(P.vB>0?'→':P.vB<0?'←':'= 0'),len/2,R,'a');
+ }
+ if($('ruler').checked){
+  const y=plank?48:2*R+11;
+  line(base,y,base+len,y,'muted');
+  for(let i=0;i<=L;i++)line(base+i*scale,y-3,base+i*scale,y+3,'muted');
+  line(base+len,y-5,base+len,y+5,'muted');
+  txt('0',base-6,y,'muted','right',font-2);
+  txt(L+' m',base+len+6,y,'muted','left',font-2);
+ }
+ const bw=small?32:42;
+ box(bx-bw/2,-32,bw,29,5,'blue');box(bx-bw/2+2,-30,bw-4,25,4,'field');
+ txt('m',bx,-18,'ink');
+ function vector(value,y,label,color){
+  if(abs(value)<1e-8)return;
+  let dir=Math.sign(value),start=bx+(y===-7?dir*bw/2:0);
+  const screenX=ox+start*C+y*D;
+  let maxLen=((dir>0?W-screenX:screenX)-9)/C;
+  const l=dir*min(maxLen,34+min(abs(value)*4,small?18:50));
+  const x=start+l;
+  line(start,y,x,y,color,3);line(x,y,x-dir*8,y-5,color,3);line(x,y,x-dir*8,y+5,color,3);
+  txt(label,start+l/2,y-13,color,'center',font-1);
+ }
+ vector(z.v,-42,'v','blue');
+ if($('force').checked){
+  vector(z.f,-7,z.fType==='静摩擦'?'静 f':'滑 f','gold');
+  if(incl&&$('gravity').checked)vector(-P.m*S.G,-68,'mg sinθ','red');
+ }
+ c.restore();
+ if($('ruler').checked){
+  const wid=min(W*.39,260),x=18,y=H-22;
+  let unit=wid/max(L,end.sRel);
+  line(x,y,x+wid,y,'edge',5);
+  line(x,y-5,x,y+5,'muted');line(x+wid,y-5,x+wid,y+5,'muted');
+  if(z.sRel>1e-8)line(x,y,x+unit*z.sRel,y,'a',5);
+  if(z.L_scratch>1e-8)line(x,y,x+unit*z.L_scratch,y,'red',5);
+  txt('划痕 '+fmt(z.L_scratch)+' m',x+wid+10,y,'red','left',font-1);
+  const overlap=z.sRel-z.L_scratch;
+  if(overlap>.005&&abs(T-S.tSync)>.15)txt('重合路程 '+fmt(overlap)+' m',W-14,19,'a','right',font-1);
+ }
+ if(S.tSync!==null&&abs(T-S.tSync)<=.15){
+  const msg=S.weak?(S.tSync?'共速！摩擦力瞬间反向':'共速！相对下滑'):incl?'共速！转为静摩擦':'共速！f → 0';
+  const width=msg.length*font+20,mid=max(width/2+4,min(W-width/2-4,ox+bx*C+(incl&&oy-bx*D<122?width/2+12:0)));
+  const y=max(18,oy-bx*D-(incl?111:87));
+  box(mid-width/2,y-16,width,32,8,'gold');txt(msg,mid,y,'bg');
+ }
+}
+function graph(z){
+ const {c,W,H,line,txt,dot}=canvas('plot'),left=plotX=49,right=W-55,top=44,bottom=H-37,
+ duration=S.tEnd||1,values=S.segments.flatMap(s=>[s.v0,s.vB0]).concat(S.at(S.tEnd).v),
+ lo=min(0,...values),hi=max(0,...values),range=hi-lo||1;
+ plotW=right-left;
+ const X=t=>left+plotW*t/duration,Y=v=>top+8+(hi-v)*(bottom-top-16)/range;
+ const count=max(2,Math.floor(plotW/(font*4.5)));
+ for(let i=0;i<=count;i++){
+  const t=i*duration/count,x=X(t);
+  line(x,top,x,bottom,'edge');txt(+fmt(t),x,bottom+16,'muted','center',font-2);
+ }
+ let step=[.1,.2,.5,1,2,4,5,10].find(k=>k>=range/max(2,Math.floor((bottom-top)/32)))||10;
+ for(let v=Math.ceil(lo/step)*step;v<=hi+1e-8;v+=step){
+  line(left,Y(v),right,Y(v),abs(v)<1e-8?'muted':'edge');
+  txt(+fmt(v),left-9,Y(v),'muted','right',font-1);
+ }
+ line(left,top,left,bottom,'muted');
+ txt('v (m/s)',8,17,'muted','left',font-1);txt('t (s)',W-4,bottom+16,'muted','right',font-2);
+ for(const s of S.segments){
+  const x=X(s.t0),end=X(s.t1),h=s.t1-s.t0,u=min(T,s.t1)-s.t0;
+  if(u>0&&!s.free){
+   c.beginPath();c.moveTo(x,Y(s.v0));c.lineTo(X(s.t0+u),Y(s.v0+s.a*u));
+   c.lineTo(X(s.t0+u),Y(s.vB0+s.aB*u));c.lineTo(x,Y(s.vB0));c.closePath();
+   c.fillStyle=colors.a;c.globalAlpha=.24;c.fill();c.globalAlpha=1;
+  }
+  line(x,Y(s.v0),end,Y(s.v0+s.a*h),'gold',3.5);
+  line(x,Y(s.vB0),end,Y(s.vB0+s.aB*h),'a',2.5,[8,6]);
+ }
+ let prev=-100,row=0;
+ for(const [t,label] of marks()){
+  const x=X(t),cx=max(80,min(x,W-23));
+  row=cx-prev<40?row+1:0;prev=cx;
+  line(x,top-4,x,bottom,'muted',1,[3,5]);
+  dot(x,Y(S.at(t).v),4,'gold');
+  txt(label,cx,12+row*16,'gold','center',font-2);
+ }
+ line(X(T),top-3,X(T),bottom,'blue',1.6);
+ for(const [v,col,r] of [[z.v,'gold',6],[z.vB,'a',4]]){
+  dot(X(T),Y(v),r+1,'bg');dot(X(T),Y(v),r,col);
+ }
+}
+function draw(){
+ if(!S)return;
+ const z=S.at(T);read(z);motion(z);graph(z);
+}
+style();load(0);
+const resize=new ResizeObserver(draw);
+resize.observe($('scene'));resize.observe($('plot'));
+requestAnimationFrame(tick);
+</script>
+</body></html>
