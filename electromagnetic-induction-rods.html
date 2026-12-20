@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电磁感应单双杆 · 导轨切割磁感线与收尾速度</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0B1117;--panel:#111b24;--well:#192733;--edge:#273743;--ink:#ecf4fa;--muted:#9eb2c1;--a:#54e0cd;--tint:#123939;--blue:#60ceff;--gold:#ffbf56;--red:#ff796b;--grid:#16222c;--field:#103044;--mark:#37617b;--beam:#59caff}
+:root.light{color-scheme:light;--bg:#F8FAFC;--panel:white;--well:#edf2f7;--edge:#d4dfe7;--ink:#102337;--muted:#4b6376;--a:#006d61;--tint:#d6f4ed;--blue:#105da4;--gold:#aa4a00;--red:#b51c30;--grid:#e8eef3;--field:#e0effa;--mark:#9dbed6;--beam:#174e96}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+button,label,input,select{cursor:pointer;touch-action:manipulation}
+button,select{font:inherit;color:inherit;border:1px solid var(--edge);border-radius:9px;background:var(--panel);min-height:38px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+button:hover,select:hover{border-color:var(--a)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+input[type=checkbox]{appearance:none;background:var(--well);border:1px solid var(--muted);width:36px;height:21px;border-radius:15px;margin:0;position:relative}
+input[type=checkbox]:before{content:"";position:absolute;left:3px;top:3px;width:13px;height:13px;background:var(--muted);border-radius:50%}
+input:checked[type=checkbox]{background:var(--a);border-color:var(--a)}
+input:checked[type=checkbox]:before{left:18px;background:var(--bg)}
+input[type=range]{appearance:none;background:transparent;width:100%;height:28px;margin:0;display:block;--track:linear-gradient(to right,var(--a) var(--p),var(--edge) var(--p))}
+input::-webkit-slider-runnable-track{height:5px;background:var(--track);border-radius:3px}
+input::-webkit-slider-thumb{appearance:none;background:var(--a);width:16px;height:16px;border-radius:50%;margin-top:-5.5px;box-shadow:0 0 0 4px var(--tint)}
+input::-moz-range-track{background:var(--track);height:5px}input::-moz-range-thumb{background:var(--a);border:0;border-radius:50%;width:16px;height:16px}
+header,nav,h2,.row,.actions,.probe,.jump,label,.legend{display:flex;gap:10px;align-items:center}
+header{padding:8px 1.5%;justify-content:space-between;background:var(--panel);border-bottom:1px solid var(--edge);min-height:66px}
+h1,h2{margin:0}h1{font-size:1.35em;display:flex;align-items:center;gap:12px}h2{font-size:1.08em}
+h2 svg,.logo,output,.accent{color:var(--a)}.logo{width:36px;height:36px}
+nav{padding:4px;border-radius:12px;background:var(--bg);gap:3px}
+nav button{font-weight:600;font-size:1.02em;background:none;border-color:transparent;color:var(--muted)}
+.on{background:var(--tint);color:var(--a);border-color:color-mix(in srgb,var(--a) 40%,transparent)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(354px,23vw,400px);padding:12px 1.5%;gap:12px;min-height:calc(100dvh - 66px)}
+section{display:grid;grid-template-columns:46fr 54fr;grid-template-rows:1fr auto;gap:12px;min-width:0}
+article,footer,.probe{background:var(--panel);border:1px solid var(--edge);border-radius:14px;min-width:0}
+article{display:flex;flex-direction:column;overflow:hidden}
+.row,label{justify-content:space-between}
+article>.row{padding:11px 16px;border-bottom:1px solid var(--edge);flex-wrap:wrap}
+small,.legend{color:var(--muted);font-size:.88em}
+.stage{position:relative;flex:1;min-height:380px}
+canvas{position:absolute;width:100%;height:100%;inset:0}
+#plot{touch-action:none;cursor:crosshair}
+footer{border:none;border-radius:0;border-top:1px solid var(--edge);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:54px}
+.formula{font:italic 1.3em Georgia,serif;color:var(--a)}
+.probe{grid-column:1/-1;padding:11px 18px;justify-content:space-between;flex-wrap:wrap}
+.jump{flex-wrap:wrap}.jump button{min-width:90px}
+aside{display:flex;flex-direction:column;gap:10px;min-width:0}
+aside article{padding:12px 15px;gap:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid button{padding:0 4px;font-size:.94em;background:var(--well)}
+output,strong{font:600 1.08em ui-monospace,Menlo,monospace}
+.disabled,button:disabled{opacity:.46}
+input:disabled,button:disabled{cursor:default}
+.opts{border-top:1px solid var(--edge);padding-top:4px}
+.opts label{min-height:30px}
+#status{background:var(--tint);color:var(--a);border-radius:7px;padding:6px;text-align:center;font-weight:600}
+.big body{font-size:19px}.big main{grid-template-columns:minmax(0,1fr) 440px}
+[hidden]{display:none!important}
+@media(min-width:1600px) and (min-height:1000px){body{font-size:16px}aside article{gap:8px}button{min-height:38px}}
+@media(max-width:1550px){header{flex-wrap:wrap;min-height:54px;padding:5px 1.5%}header button{padding:0 9px;min-height:34px}body{font-size:15px}.actions{gap:5px}main{padding:7px 1.5%;gap:9px;min-height:calc(100dvh - 54px)}section{gap:8px;min-height:calc(100dvh - 68px)}aside{gap:7px}aside article{padding:8px 11px;gap:4px}aside .grid button,aside select{min-height:30px}.probe{padding:7px 13px}article>.row{padding:7px 13px}footer{padding:6px 13px;min-height:40px}input[type=range]{height:20px}#params label{min-height:24px}.opts label,#data .row{min-height:23px}#stats div{padding:2px 0}#energy{padding:5px 8px;line-height:1.45}}
+@media(max-width:920px){main,.big main{display:block}aside{margin-top:12px}.probe{padding:13px}.jump{display:grid;grid-template-columns:1fr 1fr;width:100%}.actions{flex-wrap:wrap;justify-content:center}h1{font-size:1.1em}header{gap:8px}.actions button{font-size:.9em;padding:0 6px;gap:4px}nav button{font-size:1em}main{padding:10px}.big body{font-size:18px}}
+header{flex-wrap:wrap}
+section{grid-template-columns:100%;grid-template-rows:minmax(min-content,1.1fr) minmax(min-content,1fr) auto;align-self:start;position:sticky;top:8px;min-height:max(680px,calc(100dvh - 88px))}
+.stage{min-height:235px;background:var(--bg)}
+.grid button.on{background:var(--tint)}
+.probe button,.probe select{padding:0 9px}
+#time{flex:1;min-width:120px}
+#clock{min-width:8ch;text-align:right}
+#params label{display:grid;grid-template-columns:5em 1fr 6em;gap:6px;min-height:32px}
+#params output{text-align:right;font-size:1em}
+#stats{font-size:.94em;gap:5px 12px}
+#stats div{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--edge);padding:4px 0;color:var(--muted)}
+#stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+#energy{padding:8px;background:var(--well);border-radius:8px;text-align:center;line-height:1.65}
+.gold,#stats .gold{color:var(--gold)}.red,#stats .red{color:var(--red)}
+#hint{color:var(--gold)}#status{font-size:.9em;padding:3px 8px}
+#plots{flex-wrap:wrap;gap:6px}
+@media(max-width:1270px){header{justify-content:center}section{height:auto;position:static;grid-template-rows:auto auto auto;align-self:stretch}.stage{min-height:300px}}
+@media(max-width:920px){section{min-height:0}.stage{min-height:270px}.probe{gap:6px}nav button,.probe button,.probe select{font-size:.9em;padding:0 6px}h1{gap:5px}.grid button{font-size:.87em}}
+@media(max-width:540px){header{font-size:3.6vw}.big header{font-size:3.9vw}.actions button{gap:2px;padding:0 4px}.actions svg{width:15px}.big .grid{font-size:4vw}#params label{font-size:.9em}.probe{padding:9px}#time{min-width:55%}section{display:flex;flex-direction:column}footer{font-size:.9em}}
+#scene{background:radial-gradient(ellipse at center,var(--panel),transparent 76%)}
+@media(max-height:850px){section{position:static}}
+#params input{min-width:0}
+@media(max-width:540px){nav{max-width:100%}nav button{padding:0 4px}.actions{gap:4px}.big .probe{font-size:15px}#stats{font-size:3.7vw}.big #stats{font-size:4vw}}
+
+#stats div{gap:4px;flex-wrap:wrap}
+#stats .wide{grid-column:1/-1}
+#curve{color:var(--blue)}
+#energy{font-size:.95em}
+#energy b{color:var(--a)}
+#data{flex:1;justify-content:space-evenly}
+#params label{min-height:29px}
+#area{font-size:.95em}
+#axis{color:var(--muted)}
+@media(min-width:1271px){
+ section{min-height:max(680px,calc(100dvh - 91px))}
+ header{min-height:66px}
+}
+@media(min-width:1271px) and (max-width:1550px){
+ header{min-height:54px}
+ section{min-height:max(680px,calc(100dvh - 68px))}
+ .big aside article{padding:6px 12px;gap:3px}
+ .big #params label{min-height:28px}
+ .big #stats div{padding:2px 0}
+ .big #stats{gap:3px 12px}
+ .big #energy{padding:4px}
+ .big .probe{gap:7px}
+}
+@media(max-width:540px){#params label{grid-template-columns:5em 1fr 5em}#area{font-size:.9em}.big #stats{font-size:3.7vw}}
+</style>
+<body>
+<header>
+<h1><svg class="logo" viewBox="0 0 42 42"><path d="M3 10h36M3 32h36M10 5v32M32 5v32M17 17l8 8m0-8-8 8"/><circle cx="21" cy="21" r="8"/></svg>电磁感应单双杆 · 切割与收尾</h1>
+<nav aria-label="实验模式"><button>单杆+电阻</button><button>双杆自由</button><button>双杆+恒力</button></nav>
+<div class="actions"><button id="play"></button><button id="theme"></button><button id="large">大字模式</button>
+<button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>离线保存</button></div></header>
+<main><section>
+<article><div class="row"><h2>导轨与磁通量</h2><small id="axis"></small><span id="status"></span></div>
+<div class="stage"><canvas id="scene" aria-label="磁场中的导轨、电流和受力"></canvas></div>
+<footer><span id="dist" class="accent"></span><b id="scar" class="red"></b><b id="heat" class="gold"></b></footer></article>
+<article><div class="row"><h2>速度–时间图像</h2><div class="legend" id="plots"><b id="curve"></b>拖动图像调时</div></div>
+<div class="stage"><canvas id="plot" aria-label="速度随时间变化，拖动调整时刻"></canvas></div>
+<footer><span id="area" class="accent"></span><small id="events"></small></footer></article>
+<div class="probe"><button id="toggle" class="on"></button><button id="again">↻ 重播</button>
+<select id="rate" aria-label="倍速"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option></select>
+<button id="home">起点</button><button id="sync">t = τ</button><button id="end">稳态/终点</button>
+<input id="time" type="range" min="0" step="any" aria-label="时间"><output id="clock"></output></div>
+</section>
+<aside>
+<article><h2>课堂预设</h2><div class="grid" id="cases"></div></article>
+<article><div class="row"><h2>实验参数</h2><small id="tau"></small></div><div id="params"></div><div class="opts"><label>显示受力矢量<input type="checkbox" checked id="force"></label><label>显示电流粒子流<input type="checkbox" checked id="flow"></label></div></article>
+<article id="data"><h2>实时读数与守恒</h2><div class="grid" id="stats"></div><div id="energy"></div></article>
+</aside></main>
+<script>
+'use strict';
+const presets=[
+ ['单杆·恒力收尾','single',{F:4,v0:0,B:1,L:1,m:1,R:2,r:.5}],
+ ['单杆·阻尼减速','single',{F:0,v0:8,B:1,L:1,m:1,R:2,r:.5}],
+ ['双杆·等质共速','double_free',{m1:1,m2:1,v10:0,v20:8,B:1,L:1,r1:1,r2:1}],
+ ['双杆·不等质量','double_free',{m1:3,m2:1,v10:0,v20:8,B:1,L:1,r1:1,r2:1}],
+ ['双杆·恒力差速','double_force',{F:4,m1:1,m2:1,B:1,L:1,r1:1,r2:1}],
+ ['双杆·强磁快稳','double_force',{F:4,m1:2,m2:1,B:2,L:1,r1:1,r2:1}]
+];
+// A = ∫(1-e^-ks) ds, D = ∫(1-e^-ks)² ds. Avoid cancellation near zero.
+function integrals(z,t,k,h){
+ if(z>.5)return [t-h/k,t-(h+h*h/2)/k];
+ let A=0,D=0,c=1;
+ for(let i=1;i<=20;i++){
+  c*=-z/(i+1); A-=c; D+=(2**i-2)*c;
+ }
+ return [t*A,t*D];
+}
+function model(mode,{B,L,F=0,m,R,r,v0,m1,m2,r1,r2,v10=0,v20=0}){
+ const single=mode==='single',free=mode==='double_free',G=B*L,
+ T=single?R+r:r1+r2,M=m1+m2,mu=m1*m2/M,K=G*G/T,k=K/(single?m:mu),
+ tau=1/k,tEnd=Math.min(12,Math.max(2.5,5*tau)),p0=m1*v10+m2*v20,
+ common=p0/M,ac=F/M,u0=v20-v10,inf=single?F/K:free?common:F/(m2*k);
+ function at(t){
+  const z=k*t,h=-Math.expm1(-z),e=Math.exp(-z),[A,D]=integrals(z,t,k,h);
+  if(single){
+   const v=v0*e+inf*h,x=v0*h/k+inf*A,I=G*v/T,FA=G*I,
+   WF=F*x,dEk=m*(v-v0)*(v+v0)/2,Q=WF-dEk,
+   integral=K*(v0*v0*h*(1+e)/(2*k)+v0*inf*h*h/k+inf*inf*D);
+   return {v,x,I,FA,a:(F-FA)/m,q:G*x/T,WF,dEk,Q,QR:Q*R/T,Qr:Q*r/T,integral};
+  }
+  const u=free?u0*e:inf*h,intU=free?u0*h/k:inf*A,
+  V=free?common:ac*t,X=free?common*t:V*t/2,
+  v1=V-m2/M*u,v2=V+m1/M*u,x1=X-m2/M*intU,x2=2+X+m1/M*intU,
+  I=G*u/T,FA=G*I,Q=free?-.5*mu*u0*u0*Math.expm1(-2*z):K*inf*inf*D,
+  dEk=(m1*(v1*v1-v10*v10)+m2*(v2*v2-v20*v20))/2;
+  return {v1,v2,x1,x2,u,intU,I,FA,a1:FA/m1,a2:(F-FA)/m2,q:G*Math.abs(intU)/T,
+   p:m1*v1+m2*v2,Q,dEk,WF:F*(x2-2)};
+ }
+ // The ideal model ends at first contact if the rear rod catches up.
+ const hit=free&&-u0*tau>2?-tau*Math.log1p(2/(u0*tau)):Infinity;
+ return {single,free,tau,tEnd:Math.min(hit,tEnd),contact:hit<=tEnd,inf,ac,p0,at,T};
+}
+const $=id=>document.getElementById(id),root=document.documentElement,
+ original='<!doctype html>\n'+root.outerHTML,colors={},
+ fmt=(x,n=2)=>x&&Math.abs(x)<.5*10**-n?x.toExponential(1):x.toFixed(n),
+ set=(id,value)=>$(id).textContent=value,
+ specs={F:['外力 F',0,10,'N'],v0:['初速 v₀',0,12,'m/s'],B:['磁场 B',.2,3,'T'],L:['轨距 L',.5,2,'m'],
+ m:['质量 m',.5,5,'kg'],R:['外阻 R',.5,8,'Ω'],r:['杆阻 r',0,3,'Ω'],
+ m1:['质量 m₁',.5,5,'kg'],m2:['质量 m₂',.5,5,'kg'],r1:['杆阻 r₁',.1,3,'Ω'],r2:['杆阻 r₂',.1,3,'Ω'],
+ v10:['初速 v₁₀',0,12,'m/s'],v20:['初速 v₂₀',0,12,'m/s']};
+let mode,P,S,t=0,playing=false,last=0,margin=0,right=0,big=false;
+function track(el){el.style.setProperty('--p',100*(el.value-el.min)/(el.max-el.min)+'%')}
+function load(i){
+ mode=presets[i][1];P={...presets[i][2]};
+ [...document.querySelectorAll('nav button')].forEach((b,j)=>b.classList.toggle('on',j===i>>1));
+ $('params').replaceChildren();
+ for(const key of Object.keys(P)){
+  const [name,min,max,unit]=specs[key],label=document.createElement('label');
+  label.innerHTML=name+'<input type="range" step=".1" min="'+(key==='F'&&mode==='double_force'?1:min)+'" max="'+max+'" value="'+P[key]+'"><output></output>';
+  $('params').append(label);
+  const input=label.firstElementChild;
+  input.oninput=()=>{
+   P[key]=+input.value;
+
+   reset();
+  };
+ }
+ reset();
+}
+function reset(){
+ S=model(mode,P);
+ set('end',S.contact?'相遇/终点':'稳态/终点');
+ Object.keys(P).forEach((k,i)=>{
+  const el=$('params').children[i].firstElementChild;
+  el.value=P[k];track(el);el.nextElementSibling.value=P[k].toFixed(1)+' '+specs[k][3];
+ });
+ [...$('cases').children].forEach((b,i)=>b.classList.toggle('on',mode===presets[i][1]&&Object.keys(P).every(k=>P[k]===presets[i][2][k])));
+ $('time').max=S.tEnd;
+ $('sync').disabled=S.tau>S.tEnd;
+ $('sync').title=$('sync').disabled?'τ 超出展示时段':'经过一个时间常数';
+ set('tau','τ = '+fmt(S.tau,3)+' s');
+ set('axis','⊗ 磁场向里 · '+P.B+' T　L = '+P.L+' m');
+ $('curve').innerHTML=S.single?'━ 杆 a　┄ v∞':'━ 杆 a　<span class="gold">━ 杆 b</span>'+(S.free?'　┄ v共':'');
+ set('area',S.single?'v∞ = FR总 / (B²L²) = '+fmt(S.inf)+' m/s':S.free?'阴影面积 = '+(P.v20<P.v10?'|Δx_rel|':'Δx_rel')+'（正比于电荷量 q）':'稳态平行：a₁ = a₂ = a共，恒定速度差 Δv∞');
+ set('events',S.single?'τ = mR总 / (B²L²)':S.free?'v共 = '+fmt(S.inf)+' m/s':'Δv∞ = '+fmt(S.inf)+' m/s');
+ seek(0);
+}
+function readings(s){
+ const {single,free,tau,inf,p0}=S,done=t/tau>=Math.log(100);
+ set('status',S.contact&&t>=S.tEnd?'两杆相遇 · 模型终点':single?(P.v0===inf?'收尾匀速':done?(inf?'接近收尾匀速':'趋近静止'):P.v0>inf?'阻尼减速趋近收尾':'变加速趋近收尾'):
+ free?(P.v10===P.v20?'共速匀速':done?'动量守恒 · 接近共速':'动量守恒趋向共速'):done?'近稳态等加速（恒定差速 Δv）':'差速增大 · 趋向等加速');
+ set('dist',single?'位移 x = '+fmt(s.x)+' m':'杆距 = '+fmt(S.contact&&t>=S.tEnd?0:2+s.intU)+' m');
+ set('scar',single?'外阻功率 '+fmt(s.I*s.I*P.R)+' W':'Δv = '+fmt(s.u)+' m/s');
+ set('heat',single?'感应电动势 '+fmt(P.B*P.L*s.v)+' V':free?'相对位移 '+fmt(s.intU)+' m':'a共 = '+fmt(S.ac)+' m/s²');
+ const cell=(name,value,unit,cls='')=>'<div><span>'+name+'</span><b class="'+cls+'">'+fmt(value)+' '+unit+'</b></div>';
+ $('stats').innerHTML=(single?cell('v',s.v,'m/s','accent')+cell('a',s.a,'m/s²'):
+ cell('v₁',s.v1,'m/s')+cell('v₂',s.v2,'m/s','gold')+cell('a₁',s.a1,'m/s²')+cell('a₂',s.a2,'m/s²','gold'))+
+ cell('I',s.I,'A')+cell('Fᴀ',s.FA,'N','red')+cell('q',s.q,'C')+cell('Q',s.Q,'J','gold')+
+ (single?'<div class="wide"><span>Q<sub>R</sub> / Qᵣ</span><b>'+fmt(s.QR)+' / '+fmt(s.Qr)+' J</b></div>':'');
+ const ok=Math.abs(s.WF-s.dEk-s.Q)<1e-10&&(!free||Math.abs(s.p-p0)<1e-10)&&(!single||Math.abs(s.Q-s.integral)<1e-10);
+ $('energy').innerHTML='<b>'+(ok?'✓ ':'请核对 ')+(free?'p = m₁v₁ + m₂v₂ = p₀':'W<sub>F</sub> = ΔEₖ + Q')+'</b><br>'+
+ (free?'p = '+fmt(s.p)+' kg·m/s　Q = −ΔEₖ = '+fmt(s.Q)+' J':fmt(s.WF)+' ≈ '+fmt(s.dEk)+' + '+fmt(s.Q)+' J');
+}
+function surface(id){
+ const el=$(id),W=el.clientWidth,H=el.clientHeight,d=devicePixelRatio||1,c=el.getContext('2d');
+ if(el.width!==Math.round(W*d)||el.height!==Math.round(H*d)){el.width=Math.round(W*d);el.height=Math.round(H*d)}
+ c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,W,H);
+ c.lineCap='round';c.lineJoin='round';
+ function line(x,y,X,Y,col,w=1,dash=[]){
+  c.strokeStyle=colors[col];c.lineWidth=w;c.setLineDash(dash);
+  c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();c.setLineDash([]);
+ }
+ function dot(x,y,r,col){
+  c.fillStyle=colors[col];c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill();
+ }
+ function label(str,x,y,col='ink',align='center',size=(big?18:15)-(W<500?2:0)){
+  c.font='600 '+size+'px system-ui,sans-serif';c.textAlign=align;c.textBaseline='middle';
+  c.lineWidth=4;c.strokeStyle=colors.bg;c.strokeText(str,x,y);c.fillStyle=colors[col];c.fillText(str,x,y);
+ }
+ return {c,W,H,line,dot,label};
+}
+function scene(s){
+ const {c,W,H,line,dot,label}=surface('scene'),{single}=S,
+ mid=H/2,h=Math.min(H-106,H*(.36+.14*P.L)),y=mid-h/2,Y=y+h,
+ pad=Math.min(155,W*.21),gap=single?s.x:s.intU,
+ width=(W-2*pad)*(gap<0?.48+.14*gap:.48+.52*gap/(gap+6)),
+ center=W*(.45+.05*(1-Math.exp(-Math.max(0,s.x1||0)/4))),a=single?pad:center-width/2,b=a+width,
+ rail=W*.045,space=W<500?34:46;
+ c.fillStyle=colors.field;c.fillRect(a,y,width,h);
+ c.strokeStyle=colors.mark;c.lineWidth=1.35;
+ for(let i=W/2%space;i<W;i+=space)for(let j=mid%space;j<H;j+=space){
+  c.beginPath();c.arc(i,j,8,0,Math.PI*2);c.moveTo(i-4,j-4);c.lineTo(i+4,j+4);c.moveTo(i-4,j+4);c.lineTo(i+4,j-4);c.stroke();
+ }
+ for(const z of [y,Y]){
+  line(rail,z,W-rail,z,'mark',9);line(rail,z-1,W-rail,z-1,'muted',3);
+  line(a,z,b,z,'a',3);
+ }
+ if(!single){
+  const scale=width/Math.max(.001,2+s.intU),step=10**Math.ceil(Math.log10(25/scale));
+  if(!S.contact||t<S.tEnd)for(let x=rail+((a-rail-s.x1*scale)%(step*scale)+step*scale)%(step*scale);x<W-rail;x+=step*scale)
+   line(x,Y+6,x,Y+11,'muted',1.5);
+ }
+ const vector=(x,z,value,name,col,base)=>{
+  if(!value)return;
+  const sign=Math.sign(value),l=(.32+.65*Math.abs(value)/(Math.abs(value)+base))*(!single&&((x===a&&sign>0)||(x===b&&sign<0))?Math.min(pad,width*.46):pad),
+  X=x+sign*l;
+  line(x,z,X,z,col,3.5);
+  for(const dy of [-6,6])line(X,z,X-10*sign,z+dy,col,3);
+  label(name,(x+X)/2,z-15,col);
+ };
+ function rod(x,name,col,v,force){
+  line(x,y-9,x,Y+9,'bg',20);line(x,y-9,x,Y+9,col,14);
+  line(x-3,y-8,x-3,Y+8,'ink',1.5);
+  for(const z of [y,Y]){dot(x,z,5,'bg');dot(x,z,2.5,col)}
+  label(name,x,Y+31,col);
+  vector(x,y-23,v,'v'+(!single?(name==='a'?'₁':'₂'):''),col,5);
+  if($('force').checked){
+   vector(x,mid+16,force,'Fᴀ','red',3);
+   if(x===b)vector(x,mid+16,P.F||0,'F','gold',3);
+  }
+ }
+ if(single){
+  line(a,y,a,Y,'a',4);
+  const power=s.I*s.I*P.R;
+  c.shadowColor=colors.red;c.shadowBlur=Math.min(36,10*Math.sqrt(power));
+  c.fillStyle=colors.well;c.fillRect(a-11,mid-28,22,56);
+  c.strokeStyle=power>.01?colors.red:colors.muted;c.lineWidth=3;c.strokeRect(a-11,mid-28,22,56);
+  c.fillStyle=colors.red;c.globalAlpha=power/(power+6);c.fillRect(a-10,mid-27,20,54);c.globalAlpha=1;c.shadowBlur=0;
+  label('R',a-28,mid,'red');
+ }else rod(a,'a','blue',s.v1,s.FA);
+ rod(b,single?'a':'b',single?'blue':'gold',single?s.v:s.v2,-s.FA);
+ if($('flow').checked&&Math.abs(s.I)>1e-12){
+  // Positive charge travels up b, left across the top, down a, right along the bottom.
+  const length=2*(width+h),phase=(s.q*48*Math.sign(s.I))%32;
+  for(let d=(phase+32)%32;d<length;d+=32){
+   let x,z;
+   if(d<h){x=b;z=Y-d}
+   else if(d<h+width){x=b-(d-h);z=y}
+   else if(d<2*h+width){x=a;z=y+d-h-width}
+   else{x=a+d-2*h-width;z=Y}
+   dot(x,z,4.4,'bg');dot(x,z,2.8,'a');
+  }
+  const x=(a+b)/2,dir=Math.sign(s.I);
+  line(x+15*dir,y,x-15*dir,y,'a',4);
+  for(const dy of [-7,7])line(x-15*dir,y,x-4*dir,y+dy,'a',3);
+  label('I',x,y+19,'a');
+ }
+ line(rail,y+7,rail,Y-7,'muted',1.5,[4,4]);
+ label('L',rail,mid,'muted');
+ label(single?'x = '+fmt(s.x)+' m':'xₐ = '+fmt(s.x1)+' m',rail,H-17,'muted','left',W<500?12:15);
+ if(!single)label('xᵦ = '+fmt(s.x2)+' m',W-rail,H-17,'muted','right',W<500?12:15);
+}
+function plot(s){
+ const {c,W,H,line,dot,label}=surface('plot'),{at,tEnd:end,single,free,inf}=S,
+ start=at(0),finish=at(end),peak=single?Math.max(start.v,finish.v):Math.max(start.v2,finish.v2,start.v1,finish.v1),
+ off=single&&inf>2*peak,top=Math.max(.01,peak,single&&!off?inf:0)*1.12,
+ base=H-35,high=30,left=margin=W<500?49:65,r=right=W-28,
+ X=time=>left+(r-left)*time/end,Y=v=>base-(base-high)*v/top,
+ size=W<500?11:big?16:13;
+ for(let j=0;j<=5;j++){
+  const v=top*j/5,x=X(end*j/5),z=Y(v);
+  line(left,z,r,z,'edge');line(x,high,x,base,'edge');
+  label(+v.toPrecision(3)+'',left-9,z,'muted','right',size);
+  label(+(end*j/5).toFixed(2)+'',x,base+17,'muted','center',size);
+ }
+ line(left,high-5,left,base,'muted',1.5);line(left,base,r+6,base,'muted',1.5);
+ label('v (m/s)',left,14,'muted','center',size);label('t (s)',r,14,'muted','center',size);
+ if(single||free){
+  const y=off?high:Y(inf);
+  line(left,y,r,y,'a',1.8,[7,6]);
+  label(off?'↑ v∞ 超出纵轴':single?'v∞':'v共',r-8,y-13,'a','right',size);
+ }
+ const n=360,points=Array.from({length:n+1},(_,i)=>at(end*i/n));
+ if(free){
+  c.beginPath();c.moveTo(left,Y(start.v1));
+  for(let i=0;i<=n&&end*i/n<t;i++)c.lineTo(X(end*i/n),Y(points[i].v1));
+  c.lineTo(X(t),Y(s.v1));c.lineTo(X(t),Y(s.v2));
+  for(let i=Math.floor(t/end*n);i>=0;i--)c.lineTo(X(end*i/n),Y(points[i].v2));
+  c.fillStyle=colors.a;c.globalAlpha=.2;c.fill();c.globalAlpha=1;
+ }
+ const keys=single?['v']:['v1','v2'];
+ line(X(t),high,X(t),base,'ink',1.6,[4,4]);
+ for(const key of keys){
+  const col=key==='v2'?'gold':'blue';
+  c.beginPath();points.forEach((p,i)=>c.lineTo(X(end*i/n),Y(p[key])));
+  c.strokeStyle=colors[col];c.lineWidth=3;c.stroke();
+  dot(X(t),Y(s[key]),6,'bg');dot(X(t),Y(s[key]),4.5,col);
+ }
+ label('t = '+fmt(t)+' s',Math.max(left+78,Math.min(r-69,X(t))),14,'ink','center',size);
+}
+function draw(){
+ const s=S.at(t);
+ $('time').value=t;track($('time'));set('clock',t.toFixed(2)+' s');
+ readings(s);scene(s);plot(s);
+}
+function run(on){
+ playing=on;last=performance.now();
+ for(const id of ['play','toggle'])set(id,on?'Ⅱ 暂停':'▶ 播放');
+ cancelAnimationFrame(run.frame);
+ if(on)run.frame=requestAnimationFrame(tick);
+}
+function tick(now){
+ t=Math.min(S.tEnd,t+Math.max(0,now-last)*.001*+$('rate').value);last=now;
+ draw();if(t>=S.tEnd)run(false);else run.frame=requestAnimationFrame(tick);
+}
+function seek(time){run(false);t=Math.max(0,Math.min(time,S.tEnd));draw()}
+$('toggle').onclick=$('play').onclick=()=>{if(t>=S.tEnd)t=0;run(!playing)};
+$('again').onclick=()=>{seek(0);run(true)};
+$('home').onclick=()=>seek(0);
+$('sync').onclick=()=>seek(S.tau);
+$('end').onclick=()=>seek(S.tEnd);
+$('time').oninput=e=>seek(+e.target.value);
+const chart=$('plot');
+function scrub(e){seek(S.tEnd*(e.clientX-chart.getBoundingClientRect().left-margin)/(right-margin))}
+chart.onpointerdown=e=>{chart.setPointerCapture(e.pointerId);scrub(e)};
+chart.onpointermove=e=>{if(chart.hasPointerCapture(e.pointerId))scrub(e)};
+$('save').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([original],{type:'text/html;charset=utf-8'}));
+ a.download='电磁感应单双杆_离线仿真.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+function style(){
+ const css=getComputedStyle(root);
+ for(const key of 'bg panel well edge ink muted a blue gold red grid tint mark field'.split(' '))colors[key]=css.getPropertyValue('--'+key).trim();
+ set('theme',root.classList.contains('light')?'☾ 黑板模式':'☼ 白板模式');
+ big=root.classList.contains('big');$('large').classList.toggle('on',big);
+ if(S)draw();
+}
+$('large').onclick=()=>{root.classList.toggle('big');style()};
+$('theme').onclick=()=>{root.classList.toggle('light');style()};
+$('force').onchange=$('flow').onchange=draw;
+presets.forEach(([name],i)=>{
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>load(i);$('cases').append(b);
+});
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>load(i*2));
+style();load(0);
+const resize=new ResizeObserver(draw);resize.observe(chart);resize.observe($('scene'));
+window.addEventListener('resize',draw);
+</script>
+</body></html>
