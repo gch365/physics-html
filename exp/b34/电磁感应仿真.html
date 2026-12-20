@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电磁感应现象 · 交互仿真</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #070c15;
+    --panel: #0e1827;
+    --panel2: #13203a;
+    --line: rgba(120,170,255,.14);
+    --text: #e9f1fb;
+    --muted: #8ba1c0;
+    --cyan: #3fe0ff;
+    --amber: #ffb547;
+    --red: #ff6070;
+    --green: #3fe3a6;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    color: var(--text);
+    font-family: "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(1200px 620px at 12% -12%, rgba(63,224,255,.10), transparent 62%),
+      radial-gradient(900px 520px at 92% -6%, rgba(255,181,71,.08), transparent 60%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 1320px; margin: 0 auto; padding: 18px 22px 30px; }
+
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 16px; flex-wrap: wrap; }
+  .brand h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: .5px; font-weight: 700; }
+  .brand h1 .glow { color: var(--cyan); text-shadow: 0 0 22px rgba(63,224,255,.55); }
+  .brand p { margin: 0; font-size: 13px; color: var(--muted); letter-spacing: .3px; }
+  .tabs { display: flex; gap: 8px; background: rgba(255,255,255,.03); padding: 5px; border-radius: 13px; border: 1px solid var(--line); }
+  .tab {
+    appearance: none; border: 0; cursor: pointer; padding: 9px 18px; border-radius: 9px;
+    background: transparent; color: var(--muted); font-size: 14px; font-family: inherit;
+    transition: all .22s ease; letter-spacing: .3px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    background: linear-gradient(180deg, rgba(63,224,255,.22), rgba(63,224,255,.08));
+    color: #dff7ff; box-shadow: inset 0 0 0 1px rgba(63,224,255,.35), 0 6px 18px -8px rgba(63,224,255,.6);
+  }
+
+  .stage { display: grid; grid-template-columns: minmax(0,1fr) 372px; gap: 16px; align-items: start; }
+  .card {
+    background: linear-gradient(180deg, rgba(19,32,58,.86), rgba(14,24,39,.92));
+    border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 18px 44px -26px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+
+  .sceneCard { display: flex; flex-direction: column; gap: 12px; }
+  .canvasWrap { position: relative; overflow: hidden; }
+  .scene { height: clamp(300px, 44vh, 430px); border-radius: 16px; }
+  .labView { grid-column: 1 / -1; }
+  .labView iframe { width: 100%; height: clamp(520px, 78vh, 860px); border: 1px solid var(--line);
+    border-radius: 16px; background: #eef3f9; display: block; }
+  .scene canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  .scene canvas.drag { cursor: grabbing; }
+  .playBtn {
+    position: absolute; left: 14px; top: 14px; width: 42px; height: 42px; border-radius: 50%;
+    background: rgba(9,16,28,.72); border: 1px solid var(--line); color: var(--cyan);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    backdrop-filter: blur(6px); transition: all .18s ease; z-index: 2; padding: 0;
+  }
+  .playBtn:hover { background: rgba(63,224,255,.18); border-color: rgba(63,224,255,.5); transform: translateY(-1px); }
+  .playBtn:active { transform: scale(.94); }
+  .playBtn svg { display: block; }
+  .playBtn .icoPlay { display: none; }
+  .playBtn.paused { color: var(--amber); border-color: rgba(255,181,71,.5); }
+  .playBtn.paused .icoPlay { display: block; }
+  .playBtn.paused .icoPause { display: none; }
+  .hint {
+    position: absolute; right: 16px; top: 13px; font-size: 12.5px; color: var(--muted);
+    background: rgba(7,12,21,.55); border: 1px solid var(--line); padding: 6px 11px; border-radius: 8px;
+    backdrop-filter: blur(6px); pointer-events: none;
+  }
+  .chartWrap { height: 186px; border-radius: 14px; padding: 10px 12px 6px; }
+  .chartHead { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--muted); margin-bottom: 2px; }
+  .chartHead b { color: var(--cyan); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .chartWrap canvas { display: block; width: 100%; height: calc(100% - 20px); }
+
+  .panel { display: flex; flex-direction: column; gap: 12px; }
+  .meterCard { padding: 12px 12px 6px; }
+  .cardHead { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--muted); letter-spacing: .4px; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--cyan); }
+  #meter { display: block; width: 100%; height: 128px; }
+
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mini {
+    background: linear-gradient(180deg, rgba(19,32,58,.9), rgba(14,24,39,.9));
+    border: 1px solid var(--line); border-radius: 11px; padding: 9px 11px 10px;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .mini .k { font-size: 11.5px; color: var(--muted); letter-spacing: .2px; }
+  .mini .row { display: flex; align-items: baseline; gap: 4px; }
+  .mini .v { font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: .3px; }
+  .mini .u { font-size: 11px; color: var(--muted); }
+  .mini.pos .v { color: var(--amber); }
+  .mini.neg .v { color: var(--cyan); }
+
+  .lens { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(19,32,58,.55); }
+  .lensTitle { font-size: 12px; color: var(--muted); letter-spacing: 1.2px; margin-bottom: 6px; text-transform: uppercase; }
+  .lens p { margin: 0; font-size: 13.5px; line-height: 1.65; color: #d5e6fb; min-height: 66px; }
+  .lens p em { color: var(--amber); font-style: normal; }
+
+  .controlCard { padding: 14px; display: flex; flex-direction: column; gap: 11px; }
+  .row { display: grid; grid-template-columns: 78px 1fr 56px; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .row output { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  .row.check { grid-template-columns: 1fr; }
+  .row.check label { display: flex; align-items: center; gap: 8px; cursor: pointer; color: #c3d5ee; font-size: 12.5px; }
+  .tip { font-size: 11.5px; color: #7f94b2; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 3px; border-radius: 3px;
+    background: linear-gradient(90deg, rgba(63,224,255,.75), rgba(63,224,255,.15)); outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; cursor: pointer;
+    background: #dff8ff; border: 2px solid #2fb9dd; box-shadow: 0 0 12px rgba(63,224,255,.65);
+  }
+  input[type=checkbox] { appearance: none; width: 15px; height: 15px; border-radius: 4px; border: 1px solid rgba(120,170,255,.4); background: rgba(255,255,255,.04); cursor: pointer; position: relative; }
+  input[type=checkbox]:checked { background: rgba(63,224,255,.75); border-color: rgba(63,224,255,.9); }
+  input[type=checkbox]:checked::after { content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 9px; border-right: 2px solid #06131d; border-bottom: 2px solid #06131d; transform: rotate(40deg); }
+  .ghost {
+    appearance: none; cursor: pointer; font-family: inherit; font-size: 12.5px; color: #bcd4ee;
+    background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px;
+    transition: all .2s;
+  }
+  .ghost:hover { background: rgba(63,224,255,.14); color: #e6f9ff; border-color: rgba(63,224,255,.4); }
+  .hidden { display: none !important; }
+
+  footer { margin-top: 14px; font-size: 12px; color: #6c81a0; line-height: 1.7; }
+  footer b { color: #9db4d4; font-weight: 600; }
+
+  @media (max-width: 1000px) {
+    .stage { grid-template-columns: 1fr; }
+    .app { padding: 14px 14px 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>电磁感应现象 · <span class="glow">交互仿真</span></h1>
+      <p>法拉第电磁感应定律 &nbsp;·&nbsp; 楞次定律 &nbsp;·&nbsp; 动生电动势</p>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-mode="coil">磁铁与线圈</button>
+      <button class="tab" data-mode="rod">导体棒切割磁感线</button>
+      <button class="tab" data-mode="lab">探究感应电流产生的条件（实验）</button>
+    </div>
+  </header>
+
+  <div class="stage">
+    <section class="sceneCard">
+      <div class="card canvasWrap scene">
+        <canvas id="scene"></canvas>
+        <button class="playBtn" id="btnPlay" title="播放 / 暂停（空格键）">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path class="icoPause" d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/>
+            <path class="icoPlay" d="M8 5l12 7-12 7z" fill="currentColor"/>
+          </svg>
+        </button>
+        <div class="hint" id="hint">按住磁铁左右拖动，观察电流计表针与曲线</div>
+      </div>
+      <div class="card canvasWrap chartWrap">
+        <div class="chartHead"><span id="chartTitle">感应电动势 ε — t</span><b id="chartVal">0.0</b></div>
+        <canvas id="chart"></canvas>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="card meterCard">
+        <div class="cardHead"><span id="meterTitle">灵敏电流计 G</span><span class="tag">中心零位</span></div>
+        <canvas id="meter"></canvas>
+      </div>
+
+      <div class="grid4" id="readouts"></div>
+
+      <div class="card controlCard">
+        <div class="row"><label>播放速度</label><input type="range" id="inSpeed" min="10" max="200" step="10" value="100"><output id="outSpeed">1.0×</output></div>
+        <div class="row check"><span class="tip" id="playState">播放中 · 空格键或画面左上角按钮暂停</span></div>
+      </div>
+
+      <div class="card lens">
+        <div class="lensTitle">楞次定律 · 实时判读</div>
+        <p id="lensText">拖动磁铁，观察感应电流的方向如何“阻碍”磁通量的变化。</p>
+      </div>
+
+      <div class="card controlCard" id="coilCtl">
+        <div class="row"><label>匝数 N</label><input type="range" id="inN" min="50" max="600" step="10" value="200"><output id="outN">200 匝</output></div>
+        <div class="row"><label>线圈半径</label><input type="range" id="inR" min="15" max="55" step="1" value="30"><output id="outR">3.0 cm</output></div>
+        <div class="row"><label>磁铁强度</label><input type="range" id="inM" min="2" max="15" step="1" value="6"><output id="outM">0.6</output></div>
+        <div class="row check"><label><input type="checkbox" id="inAuto"> 自动往复（正弦驱动，可看交流）</label></div>
+        <div class="row" id="rowFreq"><label>频率 f</label><input type="range" id="inF" min="20" max="120" step="5" value="40"><output id="outF">0.40 Hz</output></div>
+        <div class="row check"><label><input type="checkbox" id="inField" checked> 显示磁感线</label></div>
+        <button class="ghost" id="btnReset">重置位置</button>
+      </div>
+
+      <div class="card controlCard hidden" id="rodCtl">
+        <div class="row"><label>磁感应强度 B</label><input type="range" id="inB" min="20" max="150" step="5" value="80"><output id="outB">0.80 T</output></div>
+        <div class="row"><label>棒长 L</label><input type="range" id="inL" min="15" max="40" step="1" value="30"><output id="outL">30 cm</output></div>
+        <div class="row"><label>灯泡电阻 R</label><input type="range" id="inRc" min="5" max="40" step="1" value="15"><output id="outRc">1.5 Ω</output></div>
+        <div class="row check"><label><input type="checkbox" id="inFree"> 松手自由滑行（观察磁阻尼）</label></div>
+        <button class="ghost" id="btnReset2">重置位置</button>
+      </div>
+    </aside>
+    <div class="labView" id="labView" style="display:none">
+      <iframe id="labFrame" title="探究感应电流产生的条件"></iframe>
+    </div>
+  </div>
+
+  <footer>
+    <b>说明：</b>磁感应强度、电动势等数值按真实 SI 单位计算（取典型钕磁铁参数），量级偏小属正常；图形为示意比例。
+    线圈按<em>有限长螺线管</em>处理（把磁铁轴向磁场沿线圈长度积分后取每匝平均），因此磁铁在线圈中部时磁通量最大、变化率≈0、电流≈0，
+    而刚进入与快穿出时变化率最大、电流最大。<br>
+    默认电流计内阻与线圈电阻合计约 2 Ω，因此电流为毫安级。导体棒回路中用<em>灯泡代替电阻</em>，灯泡电阻即回路电阻 R，有电流就发光、电流越大越亮。
+    灯泡亮度随电流大小变化；变速（0.1×–2×）改的是磁铁/导体棒的实际运动快慢，
+    所以慢放时感应电流会相应变小、灯泡变暗，这不只是“播放快慢”的视觉差别。
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============ 基础工具 ============ */
+  var MU0 = 4 * Math.PI * 1e-7;
+  var clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+  var lerp = function (a, b, t) { return a + (b - a) * t; };
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function forDPR(canvas) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return null;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  /* ============ 状态 ============ */
+  var state = {
+    mode: 'coil',
+    t: 0,
+    speed: 1,
+    paused: false,
+    coil: {
+      N: 200, rad: 0.030, m: 0.6,
+      Ls: 0.11,               // 线圈轴向长度（m），绘制时按画布比例刷新
+      Rc: 2.0,
+      x: -0.24, v: 0, target: -0.24,
+      auto: false, freq: 0.4, amp: 0.20,
+      showField: true,
+      flux: 0, dflux: 0, emf: 0, cur: 0
+    },
+    rod: {
+      B: 0.80, L: 0.30, Rc: 1.5,
+      x: 0.10, v: 0, target: 0.10,
+      free: false,
+      emf: 0, cur: 0, F: 0
+    },
+    trace: [],
+    scaleMax: 0.01,
+    needle: 0
+  };
+
+  var LIMIT = 0.33;
+
+  /* ============ 物理：磁铁 — 线圈 ============ */
+  // 有限长螺线管：把磁铁的轴向偶极场沿线圈长度积分再取平均，
+  // 得到「每匝平均磁通量」。这样磁铁在线圈中部时 Φ 最大且变化最慢，
+  // 刚进入 / 快穿出时变化最快 —— 与真实螺线管一致。
+  function fluxAt(x) {
+    var c = state.coil;
+    var R = c.rad, Ls = Math.max(0.02, c.Ls || 0.11);
+    var f = function (u) { return u / (R * R * Math.sqrt(R * R + u * u)); };
+    return MU0 * c.m * R * R / (2 * Ls) * (f(Ls / 2 - x) - f(-Ls / 2 - x));
+  }
+  // dΦ/dx（数值微分，足够精确且稳定）
+  function fluxDeriv(x) {
+    var h = 2e-4;
+    return (fluxAt(x + h) - fluxAt(x - h)) / (2 * h);
+  }
+
+  function updateCoil(dt) {
+    var c = state.coil;
+
+    if (c.auto) {
+      var w = 2 * Math.PI * c.freq;
+      c.x = c.amp * Math.sin(w * state.t);
+      c.v = c.amp * w * Math.cos(w * state.t);
+    } else {
+      var d = fluxDeriv(c.x);
+      var ref = 1.1e-4;
+      var brake = clamp(28 * Math.pow(c.N / 200, 2) * Math.pow(d / ref, 2), 0, 320);
+      var k = 300, c0 = 26;
+      var a = k * (c.target - c.x) - (c0 + brake) * c.v;
+      c.v += a * dt;
+      c.x += c.v * dt;
+      if (c.x > LIMIT) { c.x = LIMIT; c.v = Math.min(c.v, 0); }
+      if (c.x < -LIMIT) { c.x = -LIMIT; c.v = Math.max(c.v, 0); }
+    }
+
+    c.flux = fluxAt(c.x);
+    var dphi = fluxDeriv(c.x);
+    c.dflux = dphi * c.v;              // Wb/s
+    c.emf = -c.N * c.dflux;            // V
+    c.cur = c.emf / c.Rc;              // A
+  }
+
+  /* ============ 物理：导体棒 ============ */
+  var RAIL_MIN = 0.02, RAIL_MAX = 0.46;
+  function updateRod(dt) {
+    var r = state.rod;
+    if (r.free) {
+      var kdec = r.B * r.B * r.L * r.L / (r.Rc * 0.05);
+      r.v = r.v * Math.exp(-kdec * dt);
+      r.x += r.v * dt;
+      if (r.x >= RAIL_MAX) { r.x = RAIL_MAX; r.v = 0; }
+      if (r.x <= RAIL_MIN) { r.x = RAIL_MIN; r.v = 0; }
+    } else {
+      var a = 260 * (r.target - r.x) - 24 * r.v;
+      r.v += a * dt;
+      r.x += r.v * dt;
+      if (r.x > RAIL_MAX) { r.x = RAIL_MAX; r.v = 0; }
+      if (r.x < RAIL_MIN) { r.x = RAIL_MIN; r.v = 0; }
+    }
+    r.emf = r.B * r.L * r.v;
+    r.cur = r.emf / r.Rc;
+    r.F = -r.B * r.B * r.L * r.L * r.v / r.Rc;
+  }
+
+  /* ============ 场景绘制：磁铁 + 线圈 ============ */
+  function drawCoilScene(ctx, W, H) {
+    var c = state.coil;
+    var pxm = W / 0.78;
+    var cx = W * 0.60, cy = H * 0.5;
+    var coilRy = Math.max(30, c.rad * pxm * 1.55);
+    var coilLen = Math.max(74, Math.min(150, W * 0.145));
+    var turns = 10;
+    c.Ls = coilLen / pxm;      // 绘图长度 ←→ 物理长度保持一致
+
+    // 轴线
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,170,255,.16)';
+    ctx.setLineDash([5, 7]);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(W * 0.06, cy); ctx.lineTo(W * 0.96, cy); ctx.stroke();
+    ctx.restore();
+
+    // 外接回路几何：线圈两端 → 小灯泡
+    var bulbR = 16;
+    var bulbY = Math.min(cy + coilRy + 70, H - 38);
+    var bulbX = cx;
+    var bright = Math.pow(clamp(Math.abs(c.cur) / 0.007, 0, 1), 0.7);
+
+    // 绕组两个端点（与 drawSolenoid 的螺旋参数一致：位于轴线高度、正面一侧）
+    var turnW = coilLen / turns;
+    var rxEnd = turnW * 0.42;
+    var xTermL = cx - coilLen / 2 + rxEnd;
+    var xTermR = cx + coilLen / 2 + rxEnd;
+    var xOutL = xTermL - rxEnd - 14;      // 竖线位置：线圈轮廓外侧
+    var xOutR = xTermR + 14;
+    var yKnee = cy + coilRy * 0.95;       // 引线撇到线圈下缘以下，避开磁铁扫过的带区
+
+    // 磁铁
+    var mx = cx + c.x * pxm;
+    var magLen = 92, magH = 36;
+    drawMagnet(ctx, mx, cy, magLen, magH, c.showField ? 1 : 0);
+
+    // 线圈
+    drawSolenoid(ctx, cx, cy, coilRy, coilLen, turns, c);
+
+    // 引线（画在线圈之后：从绕组端头接出，任何时候都不会显得"断开"）
+    ctx.save();
+    ctx.strokeStyle = 'rgba(200,224,255,.62)';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(xTermL, cy);
+    ctx.quadraticCurveTo(xOutL + 4, cy + coilRy * 0.30, xOutL, yKnee);
+    ctx.lineTo(xOutL, bulbY);
+    ctx.lineTo(bulbX - bulbR - 3, bulbY);
+    ctx.moveTo(xTermR, cy);
+    ctx.quadraticCurveTo(xOutR - 4, cy + coilRy * 0.30, xOutR, yKnee);
+    ctx.lineTo(xOutR, bulbY);
+    ctx.lineTo(bulbX + bulbR + 3, bulbY);
+    ctx.stroke();
+
+    // 端头焊点：把引线与绕组端点牢牢连上
+    ctx.fillStyle = 'rgba(230,245,255,.95)';
+    ctx.beginPath(); ctx.arc(xTermL, cy, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(xTermR, cy, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 参数标签（左上角，避开播放按钮）
+    ctx.save();
+    ctx.fillStyle = 'rgba(139,161,192,.85)';
+    ctx.font = '12px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(c.N + ' 匝线圈 · R ≈ ' + (c.rad * 100).toFixed(1) + ' cm', 66, 30);
+    if (c.showField) {
+      ctx.fillStyle = 'rgba(178,214,250,.72)';
+      ctx.fillText('磁感线方向（磁体外部）：N → S', 66, 48);
+    }
+    ctx.restore();
+
+    // 线圈外接小灯泡：有电流才亮，电流越大越亮
+    drawBulb(ctx, bulbX, bulbY, bright, bulbR);
+
+    // 线圈内的磁通量可视化
+    ctx.save();
+    var mag = Math.min(1, Math.abs(c.flux) / 6.5e-6);
+    var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, coilRy * 1.15);
+    g.addColorStop(0, 'rgba(63,224,255,' + (0.10 + 0.32 * mag) + ')');
+    g.addColorStop(1, 'rgba(63,224,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, coilRy * 1.05, coilRy * 1.05, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---- 磁力线：双磁极模型（N 为 +q、S 为 −q），逐点追踪 ---- */
+  var fieldCache = null;
+
+  function buildFieldLines(lenPx, hPx) {
+    var a = lenPx * 0.40;                    // 等效磁极离中心的距离
+    var rn = Math.max(7, hPx * 0.55);        // N 极种子圈半径
+    var rs = Math.max(8, hPx * 0.62);        // S 极种子圈半径
+    var step = 5, maxSteps = 340, bound = 1200;
+    var halfW = lenPx * 0.5, halfH = hPx * 0.5;
+    var bx = 0, by = 0;
+
+    function field(x, y) {
+      var dxN = x - a, dxS = x + a;
+      var rN = Math.sqrt(dxN * dxN + y * y) + 1e-3;
+      var rS = Math.sqrt(dxS * dxS + y * y) + 1e-3;
+      var iN = 1 / (rN * rN * rN), iS = -1 / (rS * rS * rS);
+      bx = dxN * iN + dxS * iS;
+      by = y * iN + y * iS;
+    }
+
+    // dir = +1 顺着 B 前进（从 N 出发）；dir = −1 逆着 B 回溯（从 S 出发）
+    function trace(x, y, dir) {
+      var pts = [x, y];
+      for (var s = 0; s < maxSteps; s++) {
+        field(x, y);
+        var m = Math.sqrt(bx * bx + by * by);
+        if (!m || !isFinite(m)) break;
+        x += dir * (bx / m) * step;
+        y += dir * (by / m) * step;
+        pts.push(x, y);
+        if (dir > 0) {
+          if (Math.hypot(x + a, y) < rs * 0.85) break;      // 已进入 S 极
+        } else {
+          if (Math.hypot(x - a, y) < rn * 0.85) break;      // 已回到 N 极
+        }
+        if (Math.abs(x) > bound || Math.abs(y) > bound) break;
+      }
+      if (pts.length < 10) return null;
+      // 回溯得到的点序与 B 相反 → 翻转，保证所有线都「顺着 B」排列，
+      // 箭头才能统一指向 N → S（磁体外部）
+      if (dir < 0) {
+        var rev = [];
+        for (var q = pts.length - 2; q >= 0; q -= 2) rev.push(pts[q], pts[q + 1]);
+        pts = rev;
+      }
+      return pts;
+    }
+
+    function inBody(x, y) {
+      return Math.abs(x) < halfW - 1.5 && Math.abs(y) < halfH - 1.5;
+    }
+
+    var lines = [], i, th, p, x, y;
+
+    // 去重：反向回溯的线常与正向追踪的线几乎重合，重合的只留一条
+    function add(cand) {
+      if (!cand) return;
+      for (var k = 0; k < lines.length; k++) {
+        var o = lines[k], total = 0, near = 0;
+        for (var j1 = 0; j1 + 1 < cand.length; j1 += 8) {
+          total++;
+          var best = 1e9;
+          for (var j3 = 0; j3 + 1 < o.length; j3 += 6) {
+            var dd = Math.hypot(cand[j1] - o[j3], cand[j1 + 1] - o[j3 + 1]);
+            if (dd < best) best = dd;
+          }
+          if (best < 8) near++;
+        }
+        if (total && near / total > 0.5) return;
+      }
+      lines.push(cand);
+    }
+
+    // 1) N 极向外发散的线
+    for (i = 0; i < 18; i++) {
+      th = (i / 18) * Math.PI * 2;
+      x = a + rn * Math.cos(th);
+      y = rn * Math.sin(th);
+      if (inBody(x, y)) continue;
+      add(trace(x, y, 1));
+    }
+
+    // 2) S 极反向回溯：补足 S 侧入口密度
+    for (i = 0; i < 12; i++) {
+      th = (i / 12) * Math.PI * 2 + Math.PI / 12;
+      x = -a + rs * Math.cos(th);
+      y = rs * Math.sin(th);
+      if (inBody(x, y)) continue;
+      add(trace(x, y, -1));
+    }
+
+    // 3) 从 S 侧贴着磁体上/下表面进入、横穿中部的线（额外加密）
+    var xs = [-0.62, -0.26];
+    var ys = [halfH + 10, halfH + 26];
+    for (i = 0; i < xs.length; i++) {
+      for (var j = 0; j < ys.length; j++) {
+        add(trace(xs[i] * lenPx, -ys[j], -1));
+        add(trace(xs[i] * lenPx, ys[j], -1));
+      }
+    }
+    return lines;
+  }
+
+  function drawFieldLines(ctx, mx, cy, len, h) {
+    var key = len + '|' + h;
+    if (!fieldCache || fieldCache.key !== key) {
+      fieldCache = { key: key, lines: buildFieldLines(len, h) };
+    }
+    var lines = fieldCache.lines;
+
+    ctx.save();
+    ctx.translate(mx, cy);
+
+    // 线
+    ctx.beginPath();
+    for (var i = 0; i < lines.length; i++) {
+      var p = lines[i];
+      ctx.moveTo(p[0], p[1]);
+      for (var j = 2; j < p.length; j += 2) ctx.lineTo(p[j], p[j + 1]);
+    }
+    ctx.lineWidth = 1.05;
+    ctx.strokeStyle = 'rgba(160,199,242,.38)';
+    ctx.stroke();
+
+    // 方向箭头：统一按 B 的方向（磁体外部 N → S），磁体内部不画箭头
+    var halfW = len / 2, halfH = h / 2;
+    ctx.fillStyle = 'rgba(178,214,250,.7)';
+    for (var i2 = 0; i2 < lines.length; i2++) {
+      var q = lines[i2];
+      var acc = 0, next = 82;
+      for (var j2 = 2; j2 + 1 < q.length; j2 += 2) {
+        var x1 = q[j2 - 2], y1 = q[j2 - 1], x2 = q[j2], y2 = q[j2 + 1];
+        acc += Math.hypot(x2 - x1, y2 - y1);
+        if (acc >= next) {
+          next += 96;
+          if (Math.abs(x2) < halfW - 2 && Math.abs(y2) < halfH - 2) continue;
+          var ang = Math.atan2(y2 - y1, x2 - x1);
+          ctx.beginPath();
+          ctx.moveTo(x2, y2);
+          ctx.lineTo(x2 - 7.6 * Math.cos(ang - 0.42), y2 - 7.6 * Math.sin(ang - 0.42));
+          ctx.lineTo(x2 - 7.6 * Math.cos(ang + 0.42), y2 - 7.6 * Math.sin(ang + 0.42));
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBulb(ctx, x, y, bright, r, noBase) {
+    r = r || 14;
+    ctx.save();
+
+    // 光晕
+    if (bright > 0.015) {
+      var gg = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 5.4);
+      gg.addColorStop(0, 'rgba(255,228,150,' + (0.55 * bright) + ')');
+      gg.addColorStop(0.42, 'rgba(255,196,96,' + (0.20 * bright) + ')');
+      gg.addColorStop(1, 'rgba(255,180,80,0)');
+      ctx.fillStyle = gg;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 5.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 泡壳
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = bright > 0.015
+      ? 'rgba(' + Math.round(64 + 191 * bright) + ',' + Math.round(56 + 164 * bright) + ',' + Math.round(44 + 86 * bright) + ',' + (0.6 + 0.36 * bright).toFixed(2) + ')'
+      : 'rgba(20,32,50,.85)';
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = bright > 0.02 ? 'rgba(255,228,164,.95)' : 'rgba(150,180,215,.5)';
+    ctx.stroke();
+
+    // 灯丝
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.45, y + r * 0.55);
+    ctx.lineTo(x - r * 0.2, y - r * 0.18);
+    ctx.lineTo(x, y + r * 0.22);
+    ctx.lineTo(x + r * 0.2, y - r * 0.18);
+    ctx.lineTo(x + r * 0.45, y + r * 0.55);
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = 'rgba(255,' + Math.round(186 + 58 * bright) + ',118,' + (0.45 + 0.55 * bright).toFixed(2) + ')';
+    ctx.stroke();
+
+    // 灯口（螺纹）
+    if (!noBase) {
+      ctx.strokeStyle = 'rgba(160,185,215,.78)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.52, y + r * 0.96); ctx.lineTo(x + r * 0.52, y + r * 0.96);
+      ctx.moveTo(x - r * 0.46, y + r * 1.16); ctx.lineTo(x + r * 0.46, y + r * 1.16);
+      ctx.moveTo(x - r * 0.36, y + r * 1.36); ctx.lineTo(x + r * 0.36, y + r * 1.36);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawMagnet(ctx, mx, cy, len, h, showField) {
+    // 磁体本体
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.5)';
+    ctx.shadowBlur = 18;
+    roundRect(ctx, mx - len / 2, cy - h / 2, len / 2, h, 5);
+    var gL = ctx.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+    gL.addColorStop(0, '#4d8bff'); gL.addColorStop(1, '#2a52c9');
+    ctx.fillStyle = gL; ctx.fill();
+
+    roundRect(ctx, mx, cy - h / 2, len / 2, h, 5);
+    var gR = ctx.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+    gR.addColorStop(0, '#ff7b6b'); gR.addColorStop(1, '#d8392f');
+    ctx.fillStyle = gR; ctx.fill();
+    ctx.restore();
+
+    // 磁力线：压在磁体上方，跨过磁体中部时保持连续（教材画法）
+    if (showField) drawFieldLines(ctx, mx, cy, len, h);
+
+    // 边框 + 磁极字母
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.22)';
+    ctx.lineWidth = 1;
+    roundRect(ctx, mx - len / 2, cy - h / 2, len, h, 5);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.95)';
+    ctx.font = '700 17px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('S', mx - len / 4, cy + 1);
+    ctx.fillText('N', mx + len / 4, cy + 1);
+    ctx.restore();
+  }
+
+  function drawSolenoid(ctx, cx, cy, Ry, lenX, turns, c) {
+    var x0 = cx - lenX / 2;
+    var sMax = turns * Math.PI * 2;
+    var kk = lenX / sMax;
+    var rx = (lenX / turns) * 0.42;
+    var step = 0.09;
+
+    var strength = Math.min(1, Math.abs(c.cur) / 0.03);
+
+    // 线圈本体
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(63,224,255,' + (0.25 + 0.5 * strength) + ')';
+    ctx.shadowBlur = 6 + 22 * strength;
+
+    for (var pass = 0; pass < 2; pass++) {
+      ctx.beginPath();
+      var started = false;
+      for (var s = 0; s <= sMax + 0.001; s += step) {
+        var depth = Math.cos(s);
+        var isBack = depth < 0;
+        if ((pass === 0) !== isBack) { started = false; continue; }
+        var X = x0 + kk * s + rx * depth;
+        var Y = cy + Ry * Math.sin(s);
+        if (!started) { ctx.moveTo(X, Y); started = true; } else { ctx.lineTo(X, Y); }
+      }
+      ctx.strokeStyle = pass === 0 ? 'rgba(150,190,235,.55)' : 'rgba(215,240,255,.95)';
+      ctx.lineWidth = pass === 0 ? 2.4 : 3.1;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 电流方向：红色箭头（沿线圈正面绕行方向，方向随电流反向而翻转）
+    if (Math.abs(c.cur) > 2e-5) {
+      var dir = c.cur > 0 ? 1 : -1;
+      ctx.save();
+      var nArr = Math.max(3, Math.round(turns / 2));
+      for (var j = 0; j < nArr; j++) {
+        var sj = ((j * 2) / turns) * sMax + 0.5;    // 每隔一匝取正面偏下一点，避开中间轴线
+        var X2 = x0 + kk * sj + rx;
+        var Y2 = cy + Ry * Math.sin(sj);
+        var ang = Math.atan2(dir * (Ry * Math.cos(sj)), dir * (kk - rx * Math.sin(sj)));
+        drawArrowHead(ctx, X2, Y2, ang, 6, 'rgba(255,64,64,.96)', true);
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ============ 场景绘制：导体棒 ============ */
+  function rodGeom(W, H) {
+    var r = state.rod;
+    var pxm = Math.min((W - 60) / 0.50, (H * 0.70) / r.L);
+    var railLen = 0.48 * pxm;
+    return {
+      pxm: pxm,
+      railLen: railLen,
+      leftX: (W - railLen) / 2,
+      halfL: r.L * pxm / 2,
+      cy: H * 0.5
+    };
+  }
+
+  function drawRodScene(ctx, W, H) {
+    var r = state.rod;
+    var g = rodGeom(W, H);
+    var pxm = g.pxm, cy = g.cy, halfL = g.halfL, railLen = g.railLen, leftX = g.leftX;
+
+    // 磁场符号 ×
+    ctx.save();
+    ctx.strokeStyle = 'rgba(63,224,255,.42)';
+    ctx.lineWidth = 1.4;
+    var gapx = 40, gapy = 32;
+    for (var gx = leftX + 18; gx < leftX + railLen; gx += gapx) {
+      for (var gy = cy - halfL + 20; gy < cy + halfL; gy += gapy) {
+        ctx.beginPath();
+        ctx.moveTo(gx - 4, gy - 4); ctx.lineTo(gx + 4, gy + 4);
+        ctx.moveTo(gx + 4, gy - 4); ctx.lineTo(gx - 4, gy + 4);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(63,224,255,.75)';
+    ctx.font = '12.5px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('× B = ' + r.B.toFixed(2) + ' T（垂直纸面向里）', 66, 30);
+    ctx.restore();
+
+    // 导轨
+    ctx.save();
+    ctx.strokeStyle = 'rgba(200,225,255,.72)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(leftX, cy - halfL); ctx.lineTo(leftX + railLen, cy - halfL);
+    ctx.moveTo(leftX, cy + halfL); ctx.lineTo(leftX + railLen, cy + halfL);
+    ctx.stroke();
+
+    // 左端小灯泡（代替回路电阻 R）
+    var bulbR = 19;
+    ctx.beginPath();
+    ctx.moveTo(leftX, cy - halfL); ctx.lineTo(leftX, cy - bulbR - 2);
+    ctx.moveTo(leftX, cy + bulbR + 2); ctx.lineTo(leftX, cy + halfL);
+    ctx.stroke();
+    ctx.restore();
+
+    // 灯泡：有电流才亮，电流越大越亮
+    var rBright = Math.pow(clamp(Math.abs(r.cur) / 0.10, 0, 1), 0.7);
+    drawBulb(ctx, leftX, cy, rBright, bulbR, true);
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,206,140,.88)';
+    ctx.font = '11.5px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText('灯泡', leftX - bulbR - 12, cy - 9);
+    ctx.fillStyle = 'rgba(139,161,192,.85)';
+    ctx.fillText('R = ' + r.Rc.toFixed(1) + ' Ω', leftX - bulbR - 12, cy + 9);
+    ctx.restore();
+
+    // 导体棒
+    var rodX = leftX + r.x * pxm;
+    ctx.save();
+    var str = Math.min(1, Math.abs(r.cur) / 0.35);
+    ctx.shadowColor = 'rgba(255,181,71,' + (0.2 + 0.6 * str) + ')';
+    ctx.shadowBlur = 8 + 20 * str;
+    roundRect(ctx, rodX - 5, cy - halfL, 10, halfL * 2, 5);
+    var gg = ctx.createLinearGradient(rodX - 5, 0, rodX + 5, 0);
+    gg.addColorStop(0, '#d8e8ff'); gg.addColorStop(1, '#8fb6e8');
+    ctx.fillStyle = gg; ctx.fill();
+    ctx.restore();
+
+    // 电流方向：红色箭头（沿回路，方向由右手定则确定）
+    if (Math.abs(r.cur) > 2e-4) {
+      // 棒向右（v>0）时，洛伦兹力使正电荷沿棒向上 → 逆时针（棒内向上、上轨向左）
+      var dir = r.emf > 0 ? -1 : 1;
+      var pts = [
+        [leftX, cy - halfL], [rodX, cy - halfL],
+        [rodX, cy + halfL], [leftX, cy + halfL], [leftX, cy - halfL]
+      ];
+      var total = 0, i2;
+      var segs = [];
+      for (i2 = 0; i2 < pts.length - 1; i2++) {
+        var dx = pts[i2 + 1][0] - pts[i2][0], dy = pts[i2 + 1][1] - pts[i2][1];
+        var len = Math.hypot(dx, dy);
+        segs.push({ x: pts[i2][0], y: pts[i2][1], dx: dx / len, dy: dy / len, len: len });
+        total += len;
+      }
+      ctx.save();
+      var nArr = 16;
+      for (var j2 = 0; j2 < nArr; j2++) {
+        var u = (j2 / nArr) % 1;
+        var dist = u * total, acc = 0, sx = 0, sy = 0, sdx = 1, sdy = 0;
+        for (var k2 = 0; k2 < segs.length; k2++) {
+          if (dist <= acc + segs[k2].len || k2 === segs.length - 1) {
+            var t2 = (dist - acc) / segs[k2].len;
+            sx = segs[k2].x + segs[k2].dx * segs[k2].len * t2;
+            sy = segs[k2].y + segs[k2].dy * segs[k2].len * t2;
+            sdx = segs[k2].dx; sdy = segs[k2].dy;
+            break;
+          }
+          acc += segs[k2].len;
+        }
+        var ang = Math.atan2(dir * sdy, dir * sdx);
+        // 灯泡内部不画箭头
+        if (Math.hypot(sx - leftX, sy - cy) < bulbR + 7) continue;
+        drawArrowHead(ctx, sx, sy, ang, 5, 'rgba(255,74,74,.95)', true);
+      }
+      ctx.restore();
+    }
+
+    // 速度箭头 & 安培力箭头（紧贴导体棒上下）
+    ctx.save();
+    ctx.font = '12px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    var vLen = clamp(r.v * 90, -58, 58);
+    drawArrow(ctx, rodX, cy - halfL - 16, rodX + vLen, cy - halfL - 16, 'rgba(63,224,255,.95)');
+    ctx.fillStyle = 'rgba(63,224,255,.95)';
+    ctx.fillText('v', rodX + vLen / 2, cy - halfL - 26);
+
+    var fLen = clamp(-r.F * 2000, -58, 58);
+    drawArrow(ctx, rodX, cy + halfL + 22, rodX + fLen, cy + halfL + 22, 'rgba(255,96,112,.95)');
+    ctx.fillStyle = 'rgba(255,96,112,.95)';
+    ctx.fillText('F安', rodX + fLen / 2, cy + halfL + 42);
+    ctx.restore();
+  }
+
+  // 只画箭头三角（不带引线），用于表示电流方向
+  function drawArrowHead(ctx, x, y, ang, s, color, glow) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.moveTo(s, 0);
+    ctx.lineTo(-s * 0.78, s * 0.66);
+    ctx.lineTo(-s * 0.78, -s * 0.66);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    if (glow) { ctx.shadowColor = 'rgba(255,60,60,.9)'; ctx.shadowBlur = 8; }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawArrow(ctx, x1, y1, x2, y2, color) {
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    if (Math.hypot(x2 - x1, y2 - y1) < 6) return;
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 9 * Math.cos(ang - 0.4), y2 - 9 * Math.sin(ang - 0.4));
+    ctx.lineTo(x2 - 9 * Math.cos(ang + 0.4), y2 - 9 * Math.sin(ang + 0.4));
+    ctx.closePath(); ctx.fill();
+  }
+
+  /* ============ 曲线图 ============ */
+  function drawChart() {
+    var cv = document.getElementById('chart');
+    var d = forDPR(cv);
+    if (!d) return;
+    var ctx = d.ctx, W = d.w, H = d.h;
+    var win = 6;
+    var cur = state.mode === 'coil' ? state.coil.emf : state.rod.emf;
+    var unit = state.mode === 'coil' ? 'mV' : 'V';
+    var mul = state.mode === 'coil' ? 1000 : 1;
+
+    var padL = 8, padR = 8, mid = H / 2 - 2, amp = H / 2 - 12;
+    var t0 = Math.max(0, state.t - win);
+
+    // 自动量程（只统计窗口内的数据）
+    var peak = 1e-9;
+    for (var i = 0; i < state.trace.length; i++) {
+      if (state.trace[i].t >= t0 - 0.3) peak = Math.max(peak, Math.abs(state.trace[i].e));
+    }
+    var targetScale = Math.max(peak * 1.35, state.mode === 'coil' ? 0.0035 : 0.02);
+    var kScale = targetScale > state.scaleMax ? 0.4 : 0.05;
+    state.scaleMax = lerp(state.scaleMax, targetScale, kScale);
+    var S = state.scaleMax;
+
+    // 网格
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,170,255,.10)';
+    ctx.lineWidth = 1;
+    for (var gx = 0; gx <= 6; gx++) {
+      var X = padL + (W - padL - padR) * (gx / 6);
+      ctx.beginPath(); ctx.moveTo(X, mid - amp); ctx.lineTo(X, mid + amp); ctx.stroke();
+    }
+    for (var gy = -1; gy <= 1; gy++) {
+      ctx.beginPath(); ctx.moveTo(padL, mid + amp * gy); ctx.lineTo(W - padR, mid + amp * gy); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(150,190,235,.35)';
+    ctx.beginPath(); ctx.moveTo(padL, mid); ctx.lineTo(W - padR, mid); ctx.stroke();
+    ctx.restore();
+
+    // 曲线（只画窗口内的数据并裁剪到绘图区，避免出现斜边）
+    var pts = [];
+    for (var k3 = 0; k3 < state.trace.length; k3++) {
+      var p = state.trace[k3];
+      if (p.t < t0) continue;
+      pts.push({
+        x: padL + (W - padL - padR) * ((p.t - t0) / win),
+        y: clamp(mid - (p.e / S) * amp, mid - amp, mid + amp)
+      });
+    }
+
+    if (pts.length > 1) {
+      var grad = ctx.createLinearGradient(0, mid - amp, 0, mid + amp);
+      grad.addColorStop(0, 'rgba(255,181,71,.26)');
+      grad.addColorStop(0.5, 'rgba(255,181,71,.03)');
+      grad.addColorStop(1, 'rgba(63,224,255,.22)');
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, mid - amp - 2, W - padL - padR, amp * 2 + 4);
+      ctx.clip();
+
+      // 面积
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, mid);
+      for (var m1 = 0; m1 < pts.length; m1++) ctx.lineTo(pts[m1].x, pts[m1].y);
+      ctx.lineTo(pts[pts.length - 1].x, mid);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 曲线
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (var m2 = 1; m2 < pts.length; m2++) ctx.lineTo(pts[m2].x, pts[m2].y);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,181,71,.95)';
+      ctx.shadowColor = 'rgba(255,181,71,.6)';
+      ctx.shadowBlur = 9;
+      ctx.stroke();
+
+      // 末端亮点
+      var lp = pts[pts.length - 1];
+      ctx.beginPath();
+      ctx.arc(lp.x, lp.y, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff2d6';
+      ctx.shadowBlur = 12;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 刻度
+    ctx.save();
+    ctx.fillStyle = 'rgba(139,161,192,.75)';
+    ctx.font = '10.5px "Segoe UI", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('+' + (S * mul).toFixed(S * mul >= 10 ? 0 : 1), padL + 30, mid - amp + 9);
+    ctx.fillText('0', padL + 30, mid + 4);
+    ctx.fillText('-' + (S * mul).toFixed(S * mul >= 10 ? 0 : 1), padL + 30, mid + amp - 1);
+    ctx.restore();
+
+    var val = document.getElementById('chartVal');
+    val.textContent = (cur * mul >= 0 ? '+' : '') + (cur * mul).toFixed(Math.abs(cur * mul) >= 10 ? 1 : 2) + ' ' + unit;
+    val.style.color = cur >= 0 ? 'var(--amber)' : 'var(--cyan)';
+  }
+
+  /* ============ 电流计 ============ */
+  function drawMeter() {
+    var cv = document.getElementById('meter');
+    var d = forDPR(cv);
+    if (!d) return;
+    var ctx = d.ctx, W = d.w, H = d.h;
+    var cx = W / 2, cy = H * 0.92, R = Math.min(W * 0.34, H * 0.78);
+
+    var cur = state.mode === 'coil' ? state.coil.cur : state.rod.cur;
+    var maxCur = state.mode === 'coil' ? 0.05 : 0.45;
+    var frac = clamp(cur / maxCur, -1, 1);
+    state.needle = lerp(state.needle, frac, 0.25);
+
+    var a0 = -Math.PI * 0.82, a1 = -Math.PI * 0.18;
+
+    // 刻度弧
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,170,255,.22)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, R, a0, a1); ctx.stroke();
+
+    for (var i = 0; i <= 10; i++) {
+      var a = a0 + (a1 - a0) * (i / 10);
+      var isMid = i === 5;
+      var r1 = R, r2 = R - (isMid ? 11 : 6);
+      ctx.strokeStyle = isMid ? 'rgba(255,181,71,.9)' : 'rgba(139,161,192,.45)';
+      ctx.lineWidth = isMid ? 2 : 1.1;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+      ctx.stroke();
+    }
+
+    // 指针
+    var ang = (a0 + a1) / 2 + state.needle * (a1 - a0) / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang - Math.PI / 2);
+    ctx.shadowColor = 'rgba(63,224,255,.7)'; ctx.shadowBlur = 10;
+    ctx.strokeStyle = '#ffd9a0';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -R + 4); ctx.stroke();
+    ctx.restore();
+
+    ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffb547'; ctx.fill();
+
+    ctx.fillStyle = 'rgba(139,161,192,.8)';
+    ctx.font = '11px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('0', cx, cy - R - 6);
+    ctx.textAlign = 'left';
+    ctx.fillText('−', cx - R * 0.92, cy - 2);
+    ctx.textAlign = 'right';
+    ctx.fillText('+', cx + R * 0.92, cy - 2);
+    ctx.restore();
+  }
+
+  /* ============ 读数面板 ============ */
+  var READOUT_DEFS = {
+    coil: [
+      { k: '磁通量 Φ（每匝）', u: 'μWb' },
+      { k: 'N·ΔΦ/Δt', u: 'mV' },
+      { k: '电动势 ε', u: 'mV' },
+      { k: '感应电流 I', u: 'mA' }
+    ],
+    rod: [
+      { k: '速度 v', u: 'm/s' },
+      { k: '电动势 ε=BLv', u: 'V' },
+      { k: '电流 I', u: 'A' },
+      { k: '安培力 F安', u: 'N' }
+    ]
+  };
+
+  function buildReadouts() {
+    var host = document.getElementById('readouts');
+    host.innerHTML = '';
+    READOUT_DEFS[state.mode].forEach(function (d, i) {
+      var el = document.createElement('div');
+      el.className = 'mini';
+      el.innerHTML = '<span class="k">' + d.k + '</span><span class="row"><span class="v" id="rv' + i + '">0</span><span class="u">' + d.u + '</span></span>';
+      host.appendChild(el);
+    });
+  }
+
+  function setMini(i, text, cls) {
+    var v = document.getElementById('rv' + i);
+    if (!v) return;
+    v.textContent = text;
+    var box = v.parentNode.parentNode;
+    box.className = 'mini' + (cls ? ' ' + cls : '');
+  }
+
+  function updateReadouts() {
+    if (state.mode === 'coil') {
+      var c = state.coil;
+      setMini(0, (c.flux * 1e6).toFixed(2), '');
+      setMini(1, (-c.emf * 1e3).toFixed(1), c.emf >= 0 ? 'neg' : 'pos');
+      setMini(2, (c.emf * 1e3).toFixed(1), c.emf >= 0 ? 'pos' : 'neg');
+      setMini(3, (c.cur * 1e3).toFixed(1), c.cur >= 0 ? 'pos' : 'neg');
+    } else {
+      var r = state.rod;
+      setMini(0, r.v.toFixed(2), '');
+      setMini(1, r.emf.toFixed(3), r.emf >= 0 ? 'pos' : 'neg');
+      setMini(2, r.cur.toFixed(3), r.cur >= 0 ? 'pos' : 'neg');
+      setMini(3, Math.abs(r.F).toFixed(3), '');
+    }
+  }
+
+  function updateLens() {
+    var el = document.getElementById('lensText');
+    if (state.mode === 'coil') {
+      var c = state.coil;
+      var half = Math.max(0.04, c.Ls / 2);
+      var ax = Math.abs(c.x);
+      var st = Math.abs(c.dflux) / 1.1e-4;     // 相对变化快慢：0=最慢，1≈该模型峰值
+      var concl = c.dflux > 0
+        ? '感应磁场<em>反向</em>，两者<em>排斥</em>（阻碍靠近）'
+        : '感应磁场<em>同向</em>，两者<em>吸引</em>（阻碍远离）';
+      var fast = st > 0.7 ? '最快' : '较快';
+      if (Math.abs(c.v) < 0.02) {
+        el.innerHTML = '磁铁几乎静止：Φ 不变，ΔΦ/Δt = 0 → <em>无感应电流</em>。';
+      } else if (ax < half * 0.55 && st < 0.2) {
+        el.innerHTML = '磁铁位于<em>线圈中部</em>：Φ 达到最大值、变化最慢，ΔΦ/Δt ≈ 0 → <em>电流几乎为零</em>。';
+      } else if (ax < half * 1.6) {
+        el.innerHTML = (c.x * c.v < 0 ? '磁铁<em>正在靠近线圈中部</em>' : '磁铁<em>正在远离线圈中部</em>')
+          + '：Φ ' + (c.dflux > 0 ? '增大' : '减小') + fast + ' → ' + concl + '。';
+      } else if (st > 0.15) {
+        el.innerHTML = '磁铁已到<em>线圈之外</em>：Φ 明显变小，但仍在变化 → 仍有感应电流，' + concl + '。';
+      } else {
+        el.innerHTML = '磁铁远离<em>线圈</em>：Φ 极小、变化也慢 → 电流几乎为零。';
+      }
+    } else {
+      var r = state.rod;
+      if (Math.abs(r.v) < 0.01) {
+        el.innerHTML = '导体棒静止 → <em>无切割</em> → 无感应电动势 ε = BLv = 0。';
+      } else if (r.v > 0) {
+        el.innerHTML = '导体棒<em>向右</em>运动 → 电流方向使安培力<em>向左</em>，阻碍相对运动，机械能转化为电能。';
+      } else {
+        el.innerHTML = '导体棒<em>向左</em>运动 → 电流方向使安培力<em>向右</em>，同样阻碍相对运动。';
+      }
+    }
+  }
+
+  /* ============ 主循环 ============ */
+  var lastT = performance.now();
+  function frame(now) {
+    var dt = (now - lastT) / 1000;
+    lastT = now;
+    dt = Math.min(dt, 0.034);
+
+    var dtSim = state.paused ? 0 : dt * state.speed;
+    state.t += dtSim;
+
+    if (state.mode === 'coil') updateCoil(dtSim); else updateRod(dtSim);
+
+    if (!state.paused) {
+      var e = state.mode === 'coil' ? state.coil.emf : state.rod.emf;
+      state.trace.push({ t: state.t, e: e });
+      while (state.trace.length && state.trace[0].t < state.t - 7.2) state.trace.shift();
+    }
+
+    var cv = document.getElementById('scene');
+    var d = forDPR(cv);
+    if (d) {
+      var ctx = d.ctx, W = d.w, H = d.h;
+      var bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, 'rgba(16,28,48,.55)');
+      bg.addColorStop(1, 'rgba(8,13,22,.0)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      if (state.mode === 'coil') drawCoilScene(ctx, W, H); else drawRodScene(ctx, W, H);
+    }
+
+    drawChart();
+    drawMeter();
+    updateReadouts();
+    updateLens();
+    requestAnimationFrame(frame);
+  }
+
+  /* ============ 交互 ============ */
+  var sceneCv = document.getElementById('scene');
+  var dragging = false;
+
+  function pointerWorldX(ev) {
+    var rect = sceneCv.getBoundingClientRect();
+    var px = ev.clientX - rect.left;
+    if (state.mode === 'coil') {
+      var pxm = rect.width / 0.78;
+      return clamp((px - rect.width * 0.60) / pxm, -LIMIT, LIMIT);
+    } else {
+      var r0 = state.rod;
+      var gg = rodGeom(rect.width, rect.height);
+      return clamp((px - gg.leftX) / gg.pxm, RAIL_MIN, RAIL_MAX);
+    }
+  }
+
+  sceneCv.addEventListener('pointerdown', function (ev) {
+    if (state.paused) return;
+    dragging = true;
+    sceneCv.classList.add('drag');
+    sceneCv.setPointerCapture(ev.pointerId);
+
+    // 手动拖动时自动关闭“自动往复 / 自由滑行”，避免互相干扰
+    if (state.mode === 'coil' && state.coil.auto) {
+      state.coil.auto = false;
+      document.getElementById('inAuto').checked = false;
+      document.getElementById('rowFreq').style.opacity = '.45';
+    }
+    if (state.mode === 'rod' && state.rod.free) {
+      state.rod.free = false;
+      document.getElementById('inFree').checked = false;
+    }
+
+    var x = pointerWorldX(ev);
+    if (state.mode === 'coil') { state.coil.target = x; state.coil.v = 0; }
+    else { state.rod.target = x; state.rod.v = 0; }
+  });
+  sceneCv.addEventListener('pointermove', function (ev) {
+    if (!dragging || state.paused) return;
+    var x = pointerWorldX(ev);
+    if (state.mode === 'coil') state.coil.target = x; else state.rod.target = x;
+  });
+  function endDrag(ev) {
+    dragging = false;
+    sceneCv.classList.remove('drag');
+    try { sceneCv.releasePointerCapture(ev.pointerId); } catch (e) { }
+  }
+  sceneCv.addEventListener('pointerup', endDrag);
+  sceneCv.addEventListener('pointercancel', endDrag);
+
+  // 播放控制
+  var btnPlay = document.getElementById('btnPlay');
+
+  function hintText(m) {
+    return m === 'coil'
+      ? '按住磁铁左右拖动，观察电流计表针与曲线'
+      : '按住导体棒左右拖动（拖得越快，电流越大、灯泡越亮）';
+  }
+
+  function setPaused(p) {
+    state.paused = p;
+    btnPlay.classList.toggle('paused', p);
+    document.getElementById('hint').textContent = p ? '已暂停 · 按空格继续' : hintText(state.mode);
+    document.getElementById('playState').textContent = p
+      ? '已暂停 · 空格键或画面左上角按钮继续'
+      : '播放中 · 空格键或画面左上角按钮暂停';
+  }
+
+  btnPlay.addEventListener('click', function () { setPaused(!state.paused); });
+  window.addEventListener('keydown', function (ev) {
+    if (ev.code === 'Space' || ev.key === ' ') {
+      ev.preventDefault();
+      setPaused(!state.paused);
+    }
+  });
+
+  // 模式切换
+  var tabs = document.querySelectorAll('.tab');
+  function setMode(m) {
+    if (m === state.mode) return;
+    state.mode = m;
+    Array.prototype.forEach.call(tabs, function (t) {
+      t.classList.toggle('active', t.getAttribute('data-mode') === m);
+    });
+    document.getElementById('coilCtl').classList.toggle('hidden', m !== 'coil');
+    document.getElementById('rodCtl').classList.toggle('hidden', m !== 'rod');
+    document.getElementById('meterTitle').textContent = m === 'coil' ? '灵敏电流计 G' : '电流表 A';
+    document.getElementById('chartTitle').textContent = m === 'coil'
+      ? '感应电动势 ε — t（注意正负交替）'
+      : '动生电动势 ε = BLv — t';
+    document.getElementById('hint').textContent = hintText(m);
+    state.trace.length = 0;
+    state.scaleMax = m === 'coil' ? 0.01 : 0.05;
+    state.needle = 0;
+    state.t = 0;
+    if (m === 'coil') {
+      state.coil.x = state.coil.target = -0.24;
+      state.coil.v = 0;
+    } else {
+      state.rod.x = state.rod.target = 0.10;
+      state.rod.v = 0;
+    }
+    buildReadouts();
+  }
+
+  Array.prototype.forEach.call(tabs, function (tb) {
+    tb.addEventListener('click', function () {
+      var m = tb.getAttribute('data-mode');
+      if (m === 'lab') {
+        switchToLab();
+      } else {
+        switchFromLab();
+        setMode(m);
+      }
+    });
+  });
+
+  /* ===== 第三个仿真：探究感应电流产生的条件（内嵌在线实验） ===== */
+  var LAB_DATA_URL = 'data:text/html;base64,' + 'PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9InpoLUNOIj4KPGhlYWQ+CjxtZXRhIGNoYXJzZXQ9IlVURi04Ij4KPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCxpbml0aWFsLXNjYWxlPTEsbWF4aW11bS1zY2FsZT0xLHVzZXItc2NhbGFibGU9bm8iPgo8dGl0bGU+5o6i56m25oSf5bqU55S15rWB5Lqn55Sf55qE5p2h5Lu2IMK3IOWcqOe6v+WunumqjO+8iOWbvjEzLjMtM++8iTwvdGl0bGU+CjxzdHlsZT4KICA6cm9vdHsKICAgIC0tYmcxOiNlZWYzZjk7LS1iZzI6I2RmZThmMzstLWluazojMWIyNzMzOy0tc3ViOiM1YzZiN2E7CiAgICAtLWJsdWU6IzE1NjVjMDstLW9yYW5nZTojZTY1MTAwOy0tcmVkOiNkMzJmMmY7LS1saW5lOiNjN2QzZTA7CiAgICAtLWNhcmQ6I2ZmZmZmZjstLW9rOiMyZTdkMzI7CiAgfQogICp7Ym94LXNpemluZzpib3JkZXItYm94Oy13ZWJraXQtdGFwLWhpZ2hsaWdodC1jb2xvcjp0cmFuc3BhcmVudH0KICBodG1sLGJvZHl7bWFyZ2luOjA7aGVpZ2h0OjEwMCU7Zm9udC1mYW1pbHk6Ik1pY3Jvc29mdCBZYUhlaSIsIlBpbmdGYW5nIFNDIixzYW5zLXNlcmlmO2NvbG9yOnZhcigtLWluayk7CiAgICBiYWNrZ3JvdW5kOmxpbmVhci1ncmFkaWVudCgxNjBkZWcsdmFyKC0tYmcxKSx2YXIoLS1iZzIpKTtvdmVyZmxvdzpoaWRkZW59CiAgLmFwcHtoZWlnaHQ6MTAwdmg7ZGlzcGxheTpmbGV4O2ZsZXgtZGlyZWN0aW9uOmNvbHVtbn0KICBoZWFkZXJ7ZmxleDowIDAgYXV0bztkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2dhcDoxNHB4O3BhZGRpbmc6OXB4IDE2cHg7CiAgICBiYWNrZ3JvdW5kOnJnYmEoMjU1LDI1NSwyNTUsLjg1KTtib3JkZXItYm90dG9tOjFweCBzb2xpZCB2YXIoLS1saW5lKTsKICAgIGJveC1zaGFkb3c6MCAycHggMTBweCByZ2JhKDMwLDYwLDEwMCwuMDYpO2ZsZXgtd3JhcDp3cmFwfQogIGhlYWRlciBoMXtmb250LXNpemU6MTdweDttYXJnaW46MDtmb250LXdlaWdodDo4MDA7bGV0dGVyLXNwYWNpbmc6LjNweH0KICBoZWFkZXIgaDEgc21hbGx7Zm9udC13ZWlnaHQ6NTAwO2NvbG9yOnZhcigtLXN1Yik7Zm9udC1zaXplOjEycHg7bWFyZ2luLWxlZnQ6OHB4fQogIC5idG5ze2Rpc3BsYXk6ZmxleDtnYXA6OHB4O21hcmdpbi1sZWZ0OmF1dG87ZmxleC13cmFwOndyYXB9CiAgYnV0dG9ue2ZvbnQ6aW5oZXJpdDtjdXJzb3I6cG9pbnRlcjtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmUpO2JhY2tncm91bmQ6I2ZmZjtjb2xvcjp2YXIoLS1pbmspOwogICAgYm9yZGVyLXJhZGl1czo4cHg7cGFkZGluZzo3cHggMTNweDtmb250LXNpemU6MTNweDtmb250LXdlaWdodDo2MDA7dHJhbnNpdGlvbjouMTVzfQogIGJ1dHRvbjpob3Zlcntib3JkZXItY29sb3I6dmFyKC0tYmx1ZSk7Y29sb3I6dmFyKC0tYmx1ZSl9CiAgYnV0dG9uLnByaW1hcnl7YmFja2dyb3VuZDp2YXIoLS1ibHVlKTtjb2xvcjojZmZmO2JvcmRlci1jb2xvcjp2YXIoLS1ibHVlKX0KICBidXR0b24ucHJpbWFyeTpob3ZlcntiYWNrZ3JvdW5kOiMwZDRmYTA7Y29sb3I6I2ZmZn0KICBidXR0b24ud2FybntiYWNrZ3JvdW5kOnZhcigtLW9yYW5nZSk7Y29sb3I6I2ZmZjtib3JkZXItY29sb3I6dmFyKC0tb3JhbmdlKX0KICBidXR0b24ud2Fybjpob3ZlcntiYWNrZ3JvdW5kOiNjNzQzMDA7Y29sb3I6I2ZmZn0KICBidXR0b24ub257YmFja2dyb3VuZDp2YXIoLS1vayk7Y29sb3I6I2ZmZjtib3JkZXItY29sb3I6dmFyKC0tb2spfQogIG1haW57ZmxleDoxIDEgYXV0bztwb3NpdGlvbjpyZWxhdGl2ZTttaW4taGVpZ2h0OjA7bWFyZ2luOjhweCAxMnB4IDA7Ym9yZGVyLXJhZGl1czoxNHB4OwogICAgYmFja2dyb3VuZDp2YXIoLS1jYXJkKTtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmUpO2JveC1zaGFkb3c6MCA2cHggMjJweCByZ2JhKDMwLDYwLDEwMCwuMDgpO292ZXJmbG93OmhpZGRlbn0KICAjY3Z7ZGlzcGxheTpibG9jazt3aWR0aDoxMDAlO2hlaWdodDoxMDAlO3RvdWNoLWFjdGlvbjpub25lfQogIGZvb3RlcntmbGV4OjAgMCBhdXRvO2Rpc3BsYXk6Z3JpZDtncmlkLXRlbXBsYXRlLWNvbHVtbnM6MjMwcHggMWZyO2dhcDoxMnB4O3BhZGRpbmc6MTBweCAxMnB4IDEycHh9CiAgLnJlYWRvdXR7YmFja2dyb3VuZDojZmZmO2JvcmRlcjoxcHggc29saWQgdmFyKC0tbGluZSk7Ym9yZGVyLXJhZGl1czoxMnB4O3BhZGRpbmc6MTBweCAxMnB4OwogICAgZGlzcGxheTpmbGV4O2ZsZXgtZGlyZWN0aW9uOmNvbHVtbjtqdXN0aWZ5LWNvbnRlbnQ6Y2VudGVyO2dhcDo3cHh9CiAgLnJlYWRvdXQgLmJpZ3tmb250LXNpemU6MjZweDtmb250LXdlaWdodDo4MDA7Y29sb3I6dmFyKC0tYmx1ZSk7bGluZS1oZWlnaHQ6MX0KICAucmVhZG91dCAuYmlnLm9yYW5nZXtjb2xvcjp2YXIoLS1vcmFuZ2UpfQogIC5yZWFkb3V0IC5sYmx7Zm9udC1zaXplOjEycHg7Y29sb3I6dmFyKC0tc3ViKX0KICAuc3RhdGV7Zm9udC1zaXplOjEzcHg7Zm9udC13ZWlnaHQ6NzAwO3BhZGRpbmc6NXB4IDlweDtib3JkZXItcmFkaXVzOjdweDt0ZXh0LWFsaWduOmNlbnRlcjsKICAgIGJhY2tncm91bmQ6I2VlZjFmNTtjb2xvcjojNjA3MDdlfQogIC5zdGF0ZS5jaGFuZ2V7YmFja2dyb3VuZDojZmZmMGU2O2NvbG9yOnZhcigtLW9yYW5nZSk7Ym94LXNoYWRvdzppbnNldCAwIDAgMCAxcHggI2ZmY2M5ZX0KICAucGFuZWx7YmFja2dyb3VuZDojZmZmO2JvcmRlcjoxcHggc29saWQgdmFyKC0tbGluZSk7Ym9yZGVyLXJhZGl1czoxMnB4O3BhZGRpbmc6OHB4IDEycHg7b3ZlcmZsb3c6YXV0b30KICB0YWJsZXt3aWR0aDoxMDAlO2JvcmRlci1jb2xsYXBzZTpjb2xsYXBzZTtmb250LXNpemU6MTNweH0KICB0aCx0ZHtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmUpO3BhZGRpbmc6NnB4IDEwcHg7dGV4dC1hbGlnbjpsZWZ0fQogIHRoZWFkIHRoe2JhY2tncm91bmQ6I2VhZjFmYTtjb2xvcjojMjc0YTcyO2ZvbnQtd2VpZ2h0OjgwMH0KICB0Ym9keSB0cjpudGgtY2hpbGQoMm4pe2JhY2tncm91bmQ6I2ZhZmNmZn0KICB0ZC5yZXN7Zm9udC13ZWlnaHQ6ODAwO2NvbG9yOiM4YTk3YTQ7d2hpdGUtc3BhY2U6bm93cmFwfQogIHRkLnJlcy55ZXN7Y29sb3I6dmFyKC0tcmVkKX0KICB0ZC5yZXMubm97Y29sb3I6dmFyKC0tb2spfQogIC5jb25jbHttYXJnaW4tdG9wOjhweDtmb250LXNpemU6MTIuNXB4O2xpbmUtaGVpZ2h0OjEuNTU7Y29sb3I6IzMzNDtiYWNrZ3JvdW5kOiNmNGY4ZmQ7CiAgICBib3JkZXItbGVmdDo0cHggc29saWQgdmFyKC0tYmx1ZSk7Ym9yZGVyLXJhZGl1czo2cHg7cGFkZGluZzo3cHggMTBweH0KICAuY29uY2wgYntjb2xvcjp2YXIoLS1ibHVlKX0KICBAbWVkaWEgKG1heC13aWR0aDo5MDBweCl7CiAgICBmb290ZXJ7Z3JpZC10ZW1wbGF0ZS1jb2x1bW5zOjFmcn0KICAgIC5yZWFkb3V0e2ZsZXgtZGlyZWN0aW9uOnJvdzthbGlnbi1pdGVtczpjZW50ZXI7Z2FwOjE2cHh9CiAgICBoZWFkZXIgaDF7Zm9udC1zaXplOjE1cHh9CiAgfQo8L3N0eWxlPgo8L2hlYWQ+Cjxib2R5Pgo8ZGl2IGNsYXNzPSJhcHAiPgogIDxoZWFkZXI+CiAgICA8aDE+5o6i56m25oSf5bqU55S15rWB5Lqn55Sf55qE5p2h5Lu2PHNtYWxsPuWbvjEzLjMtM+OAgOe6v+WciCBBIOaOpeeUtea6kCDCtyDnur/lnIggQiDmjqXnlLXmtYHorqE8L3NtYWxsPjwvaDE+CiAgICA8ZGl2IGNsYXNzPSJidG5zIj4KICAgICAgPGJ1dHRvbiBpZD0iYnRuU3dpdGNoIiBjbGFzcz0icHJpbWFyeSI+6Zet5ZCI5byA5YWzPC9idXR0b24+CiAgICAgIDxidXR0b24gaWQ9ImJ0blNsb3ciPuaFouaUvu+8muWFszwvYnV0dG9uPgogICAgICA8YnV0dG9uIGlkPSJidG5BdXRvIj7oh6rliqjmvJTnpLo8L2J1dHRvbj4KICAgICAgPGJ1dHRvbiBpZD0iYnRuUmVzZXQiPumHjee9rjwvYnV0dG9uPgogICAgPC9kaXY+CiAgPC9oZWFkZXI+CiAgPG1haW4gaWQ9IndyYXAiPjxjYW52YXMgaWQ9ImN2Ij48L2NhbnZhcz48L21haW4+CiAgPGZvb3Rlcj4KICAgIDxkaXYgY2xhc3M9InJlYWRvdXQiPgogICAgICA8ZGl2PjxkaXYgY2xhc3M9ImxibCI+57q/5ZyIIEEg55S15rWBIEk8c3ViPkE8L3N1Yj48L2Rpdj48ZGl2IGNsYXNzPSJiaWciIGlkPSJySUEiPjAuMDAgPHNwYW4gc3R5bGU9ImZvbnQtc2l6ZToxM3B4Ij5BPC9zcGFuPjwvZGl2PjwvZGl2PgogICAgICA8ZGl2PjxkaXYgY2xhc3M9ImxibCI+56m/6L+HIEIg55qE56OB6YCa6YePIM6m77yI55u45a+577yJPC9kaXY+PGRpdiBjbGFzcz0iYmlnIG9yYW5nZSIgaWQ9InJQaGkiPjAuMDA8L2Rpdj48L2Rpdj4KICAgICAgPGRpdiBjbGFzcz0ic3RhdGUiIGlkPSJyU3RhdGUiPs6mIOS4jeWPmCDihpIg5peg5oSf5bqU55S15rWBPC9kaXY+CiAgICA8L2Rpdj4KICAgIDxkaXYgY2xhc3M9InBhbmVsIj4KICAgICAgPHRhYmxlPgogICAgICAgIDx0aGVhZD48dHI+PHRoIHN0eWxlPSJ3aWR0aDo1NiUiPuW8gOWFs+WSjOWPmOmYu+WZqOeahOeKtuaAgTwvdGg+PHRoPue6v+WciCBCIOS4reaYr+WQpuacieeUtea1gTwvdGg+PC90cj48L3RoZWFkPgogICAgICAgIDx0Ym9keT4KICAgICAgICAgIDx0cj48dGQ+5byA5YWz6Zet5ZCI556s6Ze0PC90ZD48dGQgY2xhc3M9InJlcyIgaWQ9InJlY0Nsb3NlIj7lvoXmtYs8L3RkPjwvdHI+CiAgICAgICAgICA8dHI+PHRkPuW8gOWFs+aWreW8gOeerOmXtDwvdGQ+PHRkIGNsYXNzPSJyZXMiIGlkPSJyZWNPcGVuIj7lvoXmtYs8L3RkPjwvdHI+CiAgICAgICAgICA8dHI+PHRkPuW8gOWFs+mXreWQiOaXtu+8jOa7keWKqOWPmOmYu+WZqOS4jeWKqDwvdGQ+PHRkIGNsYXNzPSJyZXMiIGlkPSJyZWNTdGVhZHkiPuW+hea1izwvdGQ+PC90cj4KICAgICAgICAgIDx0cj48dGQ+5byA5YWz6Zet5ZCI5pe277yM6L+F6YCf56e75Yqo5ruR5Yqo5Y+Y6Zi75Zmo55qE5ruR54mHPC90ZD48dGQgY2xhc3M9InJlcyIgaWQ9InJlY1NsaWRlIj7lvoXmtYs8L3RkPjwvdHI+CiAgICAgICAgPC90Ym9keT4KICAgICAgPC90YWJsZT4KICAgICAgPGRpdiBjbGFzcz0iY29uY2wiPjxiPue7k+iuuu+8mjwvYj7lj6ropoHnqb/ov4fpl63lkIjnur/lnIggQiDnmoTno4HpgJrph48gzqYgPGI+5Y+R55Sf5Y+Y5YyWPC9iPu+8jOe6v+WciCBCIOS4reWwseacieaEn+W6lOeUtea1geOAgs6mIOeahOWPmOWMluadpeiHque6v+WciCBBIOS4reeUtea1geeahOWPmOWMlu+8iOejgeWcuuW8uuW8seWPmOWMlu+8ie+8m+eUtea1geaBkuWumuOAgc6mIOS4jeWPmOaXtu+8jEIg5Lit5rKh5pyJ55S15rWB44CC6Zet5ZCI556s6Ze05LiO5pat5byA556s6Ze05oyH6ZKI5YGP6L2s5pa55ZCRPGI+55u45Y+NPC9iPuOAgjwvZGl2PgogICAgPC9kaXY+CiAgPC9mb290ZXI+CjwvZGl2PgoKPHNjcmlwdD4KKGZ1bmN0aW9uKCl7CiJ1c2Ugc3RyaWN0IjsKdmFyIGN2PWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjdicpLCB3cmFwPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCd3cmFwJyksIGN0eD1jdi5nZXRDb250ZXh0KCcyZCcpOwp2YXIgRFc9MTI0MCwgREg9NjEwLCBzYz0xLCBvZmZYPTAsIG9mZlk9MCwgZHByPTE7CgpmdW5jdGlvbiByZXNpemUoKXsKICB2YXIgcj13cmFwLmdldEJvdW5kaW5nQ2xpZW50UmVjdCgpOwogIGRwcj1NYXRoLm1pbih3aW5kb3cuZGV2aWNlUGl4ZWxSYXRpb3x8MSwyKTsKICBjdi53aWR0aD1NYXRoLm1heCgxLE1hdGgucm91bmQoci53aWR0aCpkcHIpKTsKICBjdi5oZWlnaHQ9TWF0aC5tYXgoMSxNYXRoLnJvdW5kKHIuaGVpZ2h0KmRwcikpOwogIGN2LnN0eWxlLndpZHRoPXIud2lkdGgrJ3B4JzsgY3Yuc3R5bGUuaGVpZ2h0PXIuaGVpZ2h0KydweCc7CiAgc2M9TWF0aC5taW4oci53aWR0aC9EVywgci5oZWlnaHQvREgpOwogIG9mZlg9KHIud2lkdGgtRFcqc2MpLzI7IG9mZlk9KHIuaGVpZ2h0LURIKnNjKS8yOwogIGN0eC5zZXRUcmFuc2Zvcm0oZHByKnNjLDAsMCxkcHIqc2MsZHByKm9mZlgsZHByKm9mZlkpOwp9CndpbmRvdy5hZGRFdmVudExpc3RlbmVyKCdyZXNpemUnLHJlc2l6ZSk7CgovKiAtLS0tLS0tLS0tIOeKtuaAgSAtLS0tLS0tLS0tICovCnZhciBVPTYsIFIwPTIsIFJNQVg9MTgsIEdBSU49MjAsIFRBVT0wLjM0Owp2YXIgc3Q9e3N3aXRjaE9uOmZhbHNlLHBvczowLjU1LElBOjAsbmVlZGxlOjAsc2xvdzpmYWxzZSxkcmFnZ2luZzpmYWxzZSxhdXRvOmZhbHNlfTsKdmFyIHJlYz17Y2xvc2U6J+W+hea1iycsb3Blbjon5b6F5rWLJyxzdGVhZHk6J+W+hea1iycsc2xpZGU6J+W+hea1iyd9Owp2YXIgcHJldlN3aXRjaD1mYWxzZSwgcHJldlBvcz1zdC5wb3MsIHN0ZWFkeVRpbWVyPTAsIGxhc3Q9cGVyZm9ybWFuY2Uubm93KCksIGZsb3c9MDsKCmZ1bmN0aW9uIHRhcmdldElBKCl7IHJldHVybiBzdC5zd2l0Y2hPbiA/IFUvKFIwK1JNQVgqKDEtc3QucG9zKSkgOiAwOyB9CmZ1bmN0aW9uIHRhdU5vdygpeyByZXR1cm4gc3Quc2xvdyA/IFRBVSozLjIgOiBUQVU7IH0KZnVuY3Rpb24gc2V0UmVjKGssdixlbCl7IHJlY1trXT12OyB2YXIgZT1kb2N1bWVudC5nZXRFbGVtZW50QnlJZChlbCk7IGUudGV4dENvbnRlbnQ9djsKICBlLmNsYXNzTmFtZT0ncmVzICcrKHYuaW5kZXhPZign5pyJJyk9PT0wPyd5ZXMnOih2LmluZGV4T2YoJ+aXoCcpPT09MD8nbm8nOicnKSk7IH0KZnVuY3Rpb24gcmVzZXRSZWMoKXsgWydjbG9zZXxyZWNDbG9zZScsJ29wZW58cmVjT3BlbicsJ3N0ZWFkeXxyZWNTdGVhZHknLCdzbGlkZXxyZWNTbGlkZSddLmZvckVhY2goZnVuY3Rpb24ocCl7CiAgdmFyIGE9cC5zcGxpdCgnfCcpOyBzZXRSZWMoYVswXSwn5b6F5rWLJyxhWzFdKTsgfSk7IH0KCi8qIC0tLS0tLS0tLS0g5Lqk5LqS54Ot5Yy677yI6K6+6K6h5Z2Q5qCH77yJIC0tLS0tLS0tLS0gKi8KdmFyIFNXSVRDSD17eDoxNTAseToxNjgsdzoxNTAsaDo3NH07CnZhciBSSEVPPXt4OjcwLHk6MzUyLHc6MzIyLGg6MTIwLHNsb3RYMDoxMjAsc2xvdFgxOjM0MCxzbG90WTozOTh9Owp2YXIgY29pbENYPTY1NSwgY29pbENZPTQwMDsKZnVuY3Rpb24gdG9EZXNpZ24oZSl7CiAgdmFyIHI9Y3YuZ2V0Qm91bmRpbmdDbGllbnRSZWN0KCk7CiAgdmFyIGN4PShlLnRvdWNoZXM/ZS50b3VjaGVzWzBdLmNsaWVudFg6ZS5jbGllbnRYKS1yLmxlZnQ7CiAgdmFyIGN5PShlLnRvdWNoZXM/ZS50b3VjaGVzWzBdLmNsaWVudFk6ZS5jbGllbnRZKS1yLnRvcDsKICByZXR1cm4ge3g6KGN4LW9mZlgpL3NjLCB5OihjeS1vZmZZKS9zY307Cn0KZnVuY3Rpb24gaGl0KHAscil7IHJldHVybiBwLng+PXIueCYmcC54PD1yLngrci53JiZwLnk+PXIueSYmcC55PD1yLnkrci5oOyB9CmZ1bmN0aW9uIHNsaWRlclgoKXsgcmV0dXJuIFJIRU8uc2xvdFgwKyhSSEVPLnNsb3RYMS1SSEVPLnNsb3RYMCkqc3QucG9zOyB9CgpmdW5jdGlvbiB0b2dnbGVTd2l0Y2goKXsKICBzdC5zd2l0Y2hPbj0hc3Quc3dpdGNoT247CiAgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2J0blN3aXRjaCcpLnRleHRDb250ZW50PXN0LnN3aXRjaE9uPyfmlq3lvIDlvIDlhbMnOifpl63lkIjlvIDlhbMnOwogIGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdidG5Td2l0Y2gnKS5jbGFzc05hbWU9c3Quc3dpdGNoT24/J3dhcm4nOidwcmltYXJ5JzsKfQpjdi5hZGRFdmVudExpc3RlbmVyKCdwb2ludGVyZG93bicsZnVuY3Rpb24oZSl7CiAgaWYoc3QuYXV0bykgcmV0dXJuOwogIHZhciBwPXRvRGVzaWduKGUpOwogIGlmKGhpdChwLFNXSVRDSCkpeyB0b2dnbGVTd2l0Y2goKTsgcmV0dXJuOyB9CiAgaWYocC54Pj1SSEVPLnNsb3RYMC0xNiYmcC54PD1SSEVPLnNsb3RYMSsxNiYmcC55Pj1SSEVPLnNsb3RZLTQyJiZwLnk8PVJIRU8uc2xvdFkrNDIpewogICAgc3QuZHJhZ2dpbmc9dHJ1ZTsgY3Yuc2V0UG9pbnRlckNhcHR1cmUoZS5wb2ludGVySWQpOyB1cGRhdGVTbGlkZXIocCk7CiAgfQp9KTsKY3YuYWRkRXZlbnRMaXN0ZW5lcigncG9pbnRlcm1vdmUnLGZ1bmN0aW9uKGUpewogIGlmKCFzdC5kcmFnZ2luZ3x8c3QuYXV0bykgcmV0dXJuOyB1cGRhdGVTbGlkZXIodG9EZXNpZ24oZSkpOwp9KTsKZnVuY3Rpb24gdXBkYXRlU2xpZGVyKHApewogIHZhciB2PShwLngtUkhFTy5zbG90WDApLyhSSEVPLnNsb3RYMS1SSEVPLnNsb3RYMCk7CiAgc3QucG9zPU1hdGgubWF4KDAsTWF0aC5taW4oMSx2KSk7Cn0KWydwb2ludGVydXAnLCdwb2ludGVyY2FuY2VsJ10uZm9yRWFjaChmdW5jdGlvbihldil7Y3YuYWRkRXZlbnRMaXN0ZW5lcihldixmdW5jdGlvbigpe3N0LmRyYWdnaW5nPWZhbHNlO30pO30pOwoKZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2J0blN3aXRjaCcpLm9uY2xpY2s9ZnVuY3Rpb24oKXsgaWYoIXN0LmF1dG8pIHRvZ2dsZVN3aXRjaCgpOyB9Owpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnYnRuU2xvdycpLm9uY2xpY2s9ZnVuY3Rpb24oKXsKICBzdC5zbG93PSFzdC5zbG93OyB0aGlzLnRleHRDb250ZW50PSfmhaLmlL7vvJonKyhzdC5zbG93PyflvIAnOiflhbMnKTsgdGhpcy5jbGFzc05hbWU9c3Quc2xvdz8nb24nOicnOwp9Owpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnYnRuUmVzZXQnKS5vbmNsaWNrPWZ1bmN0aW9uKCl7CiAgc3Quc3dpdGNoT249ZmFsc2U7IHN0LnBvcz0wLjU1OyBzdC5JQT0wOyBzdC5uZWVkbGU9MDsgc3QuYXV0bz1mYWxzZTsKICBwcmV2U3dpdGNoPWZhbHNlOyBwcmV2UG9zPXN0LnBvczsgc3RlYWR5VGltZXI9MDsgcmVzZXRSZWMoKTsKICB2YXIgYj1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnYnRuU3dpdGNoJyk7IGIudGV4dENvbnRlbnQ9J+mXreWQiOW8gOWFsyc7IGIuY2xhc3NOYW1lPSdwcmltYXJ5JzsKfTsKdmFyIHNsZWVwPWZ1bmN0aW9uKG1zKXtyZXR1cm4gbmV3IFByb21pc2UoZnVuY3Rpb24ocil7c2V0VGltZW91dChyLG1zKTt9KTt9Owpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnYnRuQXV0bycpLm9uY2xpY2s9YXN5bmMgZnVuY3Rpb24oKXsKICBpZihzdC5hdXRvKSByZXR1cm47IHN0LmF1dG89dHJ1ZTsgdGhpcy50ZXh0Q29udGVudD0n5ryU56S65Lit4oCmJzsKICBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnYnRuUmVzZXQnKS5vbmNsaWNrKCk7IHN0LmF1dG89dHJ1ZTsgdGhpcy50ZXh0Q29udGVudD0n5ryU56S65Lit4oCmJzsKICBhd2FpdCBzbGVlcCg1MDApOwogIHRvZ2dsZVN3aXRjaCgpOyBhd2FpdCBzbGVlcCgxNTAwKTsgICAgICAgICAgICAvLyDpl63lkIjnnqzpl7QKICB0b2dnbGVTd2l0Y2goKTsgYXdhaXQgc2xlZXAoMTUwMCk7ICAgICAgICAgICAgLy8g5pat5byA556s6Ze0CiAgdG9nZ2xlU3dpdGNoKCk7IGF3YWl0IHNsZWVwKDE3MDApOyAgICAgICAgICAgIC8vIOmXreWQiOeos+aAgQogIGZvcih2YXIgaT0wO2k8MjY7aSsrKXsgc3QucG9zPTAuNTUrMC4zOCpNYXRoLnNpbihpLzMuMik7IGF3YWl0IHNsZWVwKDU1KTsgfSAvLyDnp7vliqjmu5HniYcKICBzdC5wb3M9MC41NTsgYXdhaXQgc2xlZXAoMTAwMCk7CiAgc3QuYXV0bz1mYWxzZTsgdGhpcy50ZXh0Q29udGVudD0n6Ieq5Yqo5ryU56S6JzsKfTsKCi8qIC0tLS0tLS0tLS0g54mp55CG5pu05pawIC0tLS0tLS0tLS0gKi8KZnVuY3Rpb24gdXBkYXRlKGR0KXsKICB2YXIgdGd0PXRhcmdldElBKCk7CiAgdmFyIGQ9KHRndC1zdC5JQSkqKDEtTWF0aC5leHAoLWR0L3RhdU5vdygpKSk7CiAgc3QuSUErPWQ7CiAgdmFyIG50PU1hdGgubWF4KC0xLE1hdGgubWluKDEsLWQqR0FJTikpOwogIHN0Lm5lZWRsZSs9KG50LXN0Lm5lZWRsZSkqTWF0aC5taW4oMSxkdCo0MCk7CiAgaWYoTWF0aC5hYnMoc3QubmVlZGxlKTwwLjAwNCkgc3QubmVlZGxlPTA7CiAgZmxvdys9ZHQqKDAuNCtzdC5JQSowLjUpOwoKICAvLyDkuovku7bmo4DmtYsgLT4g5aGr6KGoCiAgaWYoc3Quc3dpdGNoT24mJiFwcmV2U3dpdGNoKXsgc2V0UmVjKCdjbG9zZScsJ+acie+8iOaMh+mSiOWBj+i9rO+8iScsJ3JlY0Nsb3NlJyk7IH0KICBpZighc3Quc3dpdGNoT24mJnByZXZTd2l0Y2gpeyBzZXRSZWMoJ29wZW4nLCfmnInvvIjlj43lkJHlgY/ovazvvIknLCdyZWNPcGVuJyk7IH0KICBwcmV2U3dpdGNoPXN0LnN3aXRjaE9uOwoKICB2YXIgdmVsPU1hdGguYWJzKHN0LnBvcy1wcmV2UG9zKS9NYXRoLm1heChkdCwwLjAwMSk7CiAgcHJldlBvcz1zdC5wb3M7CiAgaWYoc3Quc3dpdGNoT24mJnZlbD4wLjM1KXsgc2V0UmVjKCdzbGlkZScsJ+acie+8iOaMh+mSiOWBj+i9rO+8iScsJ3JlY1NsaWRlJyk7IH0KICBpZihzdC5zd2l0Y2hPbiYmTWF0aC5hYnModGd0LXN0LklBKTwwLjAyJiZ2ZWw8MC4yJiYhc3QuZHJhZ2dpbmcpewogICAgc3RlYWR5VGltZXIrPWR0OyBpZihzdGVhZHlUaW1lcj4xLjEpIHNldFJlYygnc3RlYWR5Jywn5pegJywncmVjU3RlYWR5Jyk7CiAgfSBlbHNlIHN0ZWFkeVRpbWVyPTA7CgogIC8vIOivu+aVsAogIGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdySUEnKS5pbm5lckhUTUw9c3QuSUEudG9GaXhlZCgyKSsnIDxzcGFuIHN0eWxlPSJmb250LXNpemU6MTNweCI+QTwvc3Bhbj4nOwogIGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdyUGhpJykudGV4dENvbnRlbnQ9KHN0LklBKjMuMikudG9GaXhlZCgyKTsKICB2YXIgY2hhbmdpbmc9TWF0aC5hYnMoZCk+MWUtNHx8dmVsPjAuMzU7CiAgdmFyIHJzPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdyU3RhdGUnKTsKICBycy50ZXh0Q29udGVudD1jaGFuZ2luZz8nzqYg5q2j5Zyo5Y+Y5YyWIOKGkiDmnInmhJ/lupTnlLXmtYEnOifOpiDkuI3lj5gg4oaSIOaXoOaEn+W6lOeUtea1gSc7CiAgcnMuY2xhc3NOYW1lPSdzdGF0ZScrKGNoYW5naW5nPycgY2hhbmdlJzonJyk7Cn0KCi8qIC0tLS0tLS0tLS0g57uY5Zu+5bel5YW3IC0tLS0tLS0tLS0gKi8KZnVuY3Rpb24gcnIoeCx5LHcsaCxyKXtjdHguYmVnaW5QYXRoKCk7Y3R4Lm1vdmVUbyh4K3IseSk7Y3R4LmFyY1RvKHgrdyx5LHgrdyx5K2gscik7CiAgY3R4LmFyY1RvKHgrdyx5K2gseCx5K2gscik7Y3R4LmFyY1RvKHgseStoLHgseSxyKTtjdHguYXJjVG8oeCx5LHgrdyx5LHIpO2N0eC5jbG9zZVBhdGgoKTt9CmZ1bmN0aW9uIGVsbGlwc2UoY3gsY3kscngscnkpe2N0eC5iZWdpblBhdGgoKTtjdHguZWxsaXBzZShjeCxjeSxyeCxyeSwwLDAsTWF0aC5QSSoyKTt9CmZ1bmN0aW9uIHR4dChzLHgseSxzaXplLGNvbG9yLGFsaWduLHdlaWdodCl7Y3R4LmZvbnQ9KHdlaWdodHx8JycpKycgJytzaXplKydweCAiTWljcm9zb2Z0IFlhSGVpIixzYW5zLXNlcmlmJzsKICBjdHguZmlsbFN0eWxlPWNvbG9yfHwnIzFiMjczMyc7Y3R4LnRleHRBbGlnbj1hbGlnbnx8J2xlZnQnO2N0eC50ZXh0QmFzZWxpbmU9J21pZGRsZSc7Y3R4LmZpbGxUZXh0KHMseCx5KTt9CmZ1bmN0aW9uIHdpcmUocHRzLGNvbG9yLHcpewogIGN0eC5iZWdpblBhdGgoKTtjdHgubW92ZVRvKHB0c1swXVswXSxwdHNbMF1bMV0pOwogIGZvcih2YXIgaT0xO2k8cHRzLmxlbmd0aDtpKyspIGN0eC5saW5lVG8ocHRzW2ldWzBdLHB0c1tpXVsxXSk7CiAgY3R4LnN0cm9rZVN0eWxlPWNvbG9yO2N0eC5saW5lV2lkdGg9d3x8MztjdHgubGluZUNhcD0ncm91bmQnO2N0eC5saW5lSm9pbj0ncm91bmQnO2N0eC5zdHJva2UoKTsKfQpmdW5jdGlvbiBkb3RPbihwdHMsdCxjb2xvcixyKXsKICB2YXIgc2Vncz1bXSx0b3Q9MCxpOwogIGZvcihpPTA7aTxwdHMubGVuZ3RoLTE7aSsrKXt2YXIgbD1NYXRoLmh5cG90KHB0c1tpKzFdWzBdLXB0c1tpXVswXSxwdHNbaSsxXVsxXS1wdHNbaV1bMV0pO3NlZ3MucHVzaChsKTt0b3QrPWw7fQogIHZhciBkPSgodCUxKSsxKSUxKnRvdDsKICBmb3IoaT0wO2k8c2Vncy5sZW5ndGg7aSsrKXsKICAgIGlmKGQ8PXNlZ3NbaV0pe3ZhciBmPWQvc2Vnc1tpXTt2YXIgeD1wdHNbaV1bMF0rKHB0c1tpKzFdWzBdLXB0c1tpXVswXSkqZjsKICAgICAgdmFyIHk9cHRzW2ldWzFdKyhwdHNbaSsxXVsxXS1wdHNbaV1bMV0pKmY7CiAgICAgIGN0eC5iZWdpblBhdGgoKTtjdHguYXJjKHgseSxyfHw0LDAsTWF0aC5QSSoyKTtjdHguZmlsbFN0eWxlPWNvbG9yO2N0eC5maWxsKCk7cmV0dXJuO30KICAgIGQtPXNlZ3NbaV07CiAgfQp9CmZ1bmN0aW9uIGFycm93KHgseSxhbmcsc2l6ZSxjb2xvcil7CiAgY3R4LnNhdmUoKTtjdHgudHJhbnNsYXRlKHgseSk7Y3R4LnJvdGF0ZShhbmcpO2N0eC5iZWdpblBhdGgoKTsKICBjdHgubW92ZVRvKHNpemUsMCk7Y3R4LmxpbmVUbygtc2l6ZSowLjcsLXNpemUqMC42KTtjdHgubGluZVRvKC1zaXplKjAuNyxzaXplKjAuNik7Y3R4LmNsb3NlUGF0aCgpOwogIGN0eC5maWxsU3R5bGU9Y29sb3I7Y3R4LmZpbGwoKTtjdHgucmVzdG9yZSgpOwp9CgovKiAtLS0tLS0tLS0tIOWZqOadkOe7mOWItiAtLS0tLS0tLS0tICovCmZ1bmN0aW9uIGRyYXdQb3dlcih4LHksdyxoKXsKICBjdHguc2F2ZSgpO2N0eC5zaGFkb3dDb2xvcj0ncmdiYSgwLDAsMCwuMTgpJztjdHguc2hhZG93Qmx1cj0xMjtjdHguc2hhZG93T2Zmc2V0WT01OwogIHJyKHgseSx3LGgsMTApO3ZhciBnPWN0eC5jcmVhdGVMaW5lYXJHcmFkaWVudCgwLHksMCx5K2gpO2cuYWRkQ29sb3JTdG9wKDAsJyNmYWZhZmEnKTtnLmFkZENvbG9yU3RvcCgxLCcjZDlkZGUyJyk7CiAgY3R4LmZpbGxTdHlsZT1nO2N0eC5maWxsKCk7Y3R4LnJlc3RvcmUoKTsKICBycih4LHksdyxoLDEwKTtjdHguc3Ryb2tlU3R5bGU9JyM5YWEzYWMnO2N0eC5saW5lV2lkdGg9MS41O2N0eC5zdHJva2UoKTsKICB0eHQoJ+WtpueUn+eUtea6kCcseCt3LzIseSsyMCwxNSwnIzM3NDc0ZicsJ2NlbnRlcicsJ2JvbGQnKTsKICAvLyDmmL7npLrlsY8KICBycih4KzE4LHkrMzQsdy0zNiw0MCw2KTtjdHguZmlsbFN0eWxlPScjMTIyMDJiJztjdHguZmlsbCgpOwogIHR4dCgnNi4wIFYgIERDJyx4K3cvMix5KzU0LDE3LCcjN0NGQzlBJywnY2VudGVyJywnYm9sZCcpOwogIC8vIOaXi+mSrgogIGN0eC5iZWdpblBhdGgoKTtjdHguYXJjKHgrNDAseSsxMDAsMTUsMCxNYXRoLlBJKjIpO2N0eC5maWxsU3R5bGU9JyNiMGI3YmYnO2N0eC5maWxsKCk7CiAgY3R4LnN0cm9rZVN0eWxlPScjNmI3NDgwJztjdHguc3Ryb2tlKCk7YXJyb3coeCs0MCx5KzEwMCwtMC43LDksJyMzNzQ3NGYnKTsKICB0eHQoJ+eUteWOiycseCs0MCx5KzEyMiwxMSwnIzYwNzA3ZScsJ2NlbnRlcicpOwogIC8vIOaOpee6v+afsQogIGZ1bmN0aW9uIHBvc3QocHgscHksYyl7Y3R4LmJlZ2luUGF0aCgpO2N0eC5hcmMocHgscHksOCwwLE1hdGguUEkqMik7Y3R4LmZpbGxTdHlsZT1jO2N0eC5maWxsKCk7CiAgICBjdHguc3Ryb2tlU3R5bGU9JyM1NTUnO2N0eC5saW5lV2lkdGg9MS41O2N0eC5zdHJva2UoKTt9CiAgcG9zdCh4K3ctNDYseSs5NiwnI2QzMmYyZicpO3Bvc3QoeCt3LTE4LHkrOTYsJyMyMjInKTsKICB0eHQoJysnLHgrdy00Nix5KzExNCwxMiwnI2QzMmYyZicsJ2NlbnRlcicsJ2JvbGQnKTt0eHQoJ+KIkicseCt3LTE4LHkrMTE0LDEyLCcjMjIyJywnY2VudGVyJywnYm9sZCcpOwp9CmZ1bmN0aW9uIGRyYXdTd2l0Y2goKXsKICB2YXIgcj1TV0lUQ0gseD1yLngseT1yLnksdz1yLncsaD1yLmg7CiAgcnIoeCx5K2gtMjAsdywyMCw1KTtjdHguZmlsbFN0eWxlPScjOGQ2ZTUyJztjdHguZmlsbCgpOwogIGZ1bmN0aW9uIGJhc2UocHgpe2N0eC5iZWdpblBhdGgoKTtjdHguYXJjKHB4LHkraC0yMCw3LDAsTWF0aC5QSSoyKTtjdHguZmlsbFN0eWxlPScjYzlhMjI3JztjdHguZmlsbCgpOwogICAgY3R4LnN0cm9rZVN0eWxlPScjNmQ1YTEyJztjdHguc3Ryb2tlKCk7fQogIGJhc2UoeCsyNik7YmFzZSh4K3ctMjYpOwogIC8vIOmXuOWIgAogIGN0eC5zYXZlKCk7Y3R4LnRyYW5zbGF0ZSh4KzI2LHkraC0yNCk7CiAgdmFyIGFuZz1zdC5zd2l0Y2hPbj8wOi0wLjYyO2N0eC5yb3RhdGUoYW5nKTsKICBjdHguYmVnaW5QYXRoKCk7Y3R4Lm1vdmVUbygwLDApO2N0eC5saW5lVG8ody01MiwwKTtjdHguc3Ryb2tlU3R5bGU9JyNiMDhkNTcnO2N0eC5saW5lV2lkdGg9NztjdHgubGluZUNhcD0ncm91bmQnO2N0eC5zdHJva2UoKTsKICBjdHguYmVnaW5QYXRoKCk7Y3R4Lm1vdmVUbyh3LTUyLDApO2N0eC5saW5lVG8ody01Mis5LDApO2N0eC5zdHJva2VTdHlsZT0nI2UwYzk4YSc7Y3R4LmxpbmVXaWR0aD0xMTtjdHguc3Ryb2tlKCk7CiAgY3R4LnJlc3RvcmUoKTsKICB0eHQoc3Quc3dpdGNoT24/J+W8gOWFs++8mumXreWQiCc6J+W8gOWFs++8muaWreW8gCcseCt3LzIseS00LDEzLHN0LnN3aXRjaE9uPycjMmU3ZDMyJzonI2U2NTEwMCcsJ2NlbnRlcicsJ2JvbGQnKTsKICB0eHQoJ++8iOeCueWHu+WPr+WIh+aNou+8iScseCt3LzIseStoKzE4LDExLCcjOGE5N2E0JywnY2VudGVyJyk7Cn0KZnVuY3Rpb24gZHJhd1JoZW9zdGF0KCl7CiAgdmFyIHI9UkhFTyx4PXIueCx5PXIueSx3PXIudyxoPXIuaDsKICBycih4LHksdyxoLDkpO2N0eC5maWxsU3R5bGU9J3JnYmEoMjU1LDI1NSwyNTUsLjcpJztjdHguZmlsbCgpO2N0eC5zdHJva2VTdHlsZT12YXJfbGluZTtjdHgubGluZVdpZHRoPTEuMjtjdHguc3Ryb2tlKCk7CiAgLy8g6Zm255O3566hCiAgdmFyIGN5PXIuc2xvdFk7CiAgcnIoci5zbG90WDAtOCxjeS0xNixyLnNsb3RYMS1yLnNsb3RYMCsxNiwzMiwxNik7Y3R4LmZpbGxTdHlsZT0nI2VmZTZkMic7Y3R4LmZpbGwoKTsKICBjdHguc3Ryb2tlU3R5bGU9JyNjOWI4OTUnO2N0eC5saW5lV2lkdGg9MS41O2N0eC5zdHJva2UoKTsKICAvLyDnlLXpmLvkuJ0KICBjdHguc3Ryb2tlU3R5bGU9JyM4YTZiM2YnO2N0eC5saW5lV2lkdGg9MjsKICBmb3IodmFyIGk9MDtpPDQwO2krKyl7dmFyIHB4PXIuc2xvdFgwK2kqKHIuc2xvdFgxLXIuc2xvdFgwKS80MDsKICAgIGN0eC5iZWdpblBhdGgoKTtjdHgubW92ZVRvKHB4LGN5LTEzKTtjdHgubGluZVRvKHB4KzIsY3krMTMpO2N0eC5zdHJva2UoKTt9CiAgLy8g6YeR5bGe5p2GCiAgd2lyZShbW3Iuc2xvdFgwLTE2LGN5LTMwXSxbci5zbG90WDErMTYsY3ktMzBdXSwnIzlhYTNhYycsNSk7CiAgLy8g5ruR54mHCiAgdmFyIHN4PXNsaWRlclgoKTsKICBjdHguc2F2ZSgpO2N0eC5zaGFkb3dDb2xvcj0ncmdiYSgwLDAsMCwuMjUpJztjdHguc2hhZG93Qmx1cj02O2N0eC5zaGFkb3dPZmZzZXRZPTM7CiAgcnIoc3gtMTEsY3ktNDAsMjIsNTQsNSk7Y3R4LmZpbGxTdHlsZT1zdC5kcmFnZ2luZz8nI2ZmOGE1MCc6JyNlZjZjMDAnO2N0eC5maWxsKCk7Y3R4LnJlc3RvcmUoKTsKICBycihzeC0xMSxjeS00MCwyMiw1NCw1KTtjdHguc3Ryb2tlU3R5bGU9JyNiNDUzMDknO2N0eC5saW5lV2lkdGg9MS41O2N0eC5zdHJva2UoKTsKICB3aXJlKFtbc3gsY3ktMTRdLFtzeCxjeSsxNF1dLCcjMzc0NzRmJywzKTsKICB0eHQoJ+a7keWKqOWPmOmYu+WZqCcseCt3LzIseSsxOCwxNCwnIzM3NDc0ZicsJ2NlbnRlcicsJ2JvbGQnKTsKICB0eHQoJ++8iOaLluWKqOapmeiJsua7keeJh++8iScseCt3LzIseStoLTYsMTEsJyM4YTk3YTQnLCdjZW50ZXInKTsKICAvLyDmjqXnur/mn7EKICBbW3Iuc2xvdFgwLTgsY3krMzRdLFtyLnNsb3RYMSs4LGN5KzM0XV0uZm9yRWFjaChmdW5jdGlvbihwKXsKICAgIGN0eC5iZWdpblBhdGgoKTtjdHguYXJjKHBbMF0scFsxXSw2LDAsTWF0aC5QSSoyKTtjdHguZmlsbFN0eWxlPScjYzlhMjI3JztjdHguZmlsbCgpO2N0eC5zdHJva2VTdHlsZT0nIzZkNWExMic7Y3R4LnN0cm9rZSgpO30pOwp9CnZhciB2YXJfbGluZT0nI2M3ZDNlMCc7CmZ1bmN0aW9uIGRyYXdTb2xlbm9pZChjeCxjeSxyeCxoLGNvbG9yLHR1cm5zLHRvcCl7CiAgLy8g562S6Lqr5riQ5Y+YCiAgdmFyIGc9Y3R4LmNyZWF0ZUxpbmVhckdyYWRpZW50KGN4LXJ4LDAsY3grcngsMCk7CiAgZy5hZGRDb2xvclN0b3AoMCx0aW50KGNvbG9yLC0wLjI4KSk7Zy5hZGRDb2xvclN0b3AoLjQ1LHRpbnQoY29sb3IsMC4xOCkpO2cuYWRkQ29sb3JTdG9wKDEsdGludChjb2xvciwtMC4zKSk7CiAgY3R4LmZpbGxTdHlsZT1nO2N0eC5maWxsUmVjdChjeC1yeCxjeS1oLzIscngqMixoKTsKICAvLyDpobYv5bqV5qSt5ZyGCiAgZWxsaXBzZShjeCxjeS1oLzIscngscngqMC4zNCk7Y3R4LmZpbGxTdHlsZT10aW50KGNvbG9yLDAuMjgpO2N0eC5maWxsKCk7Y3R4LnN0cm9rZVN0eWxlPXRpbnQoY29sb3IsLTAuNCk7Y3R4LmxpbmVXaWR0aD0xLjU7Y3R4LnN0cm9rZSgpOwogIGVsbGlwc2UoY3gsY3kraC8yLHJ4LHJ4KjAuMzQpO2N0eC5maWxsU3R5bGU9dGludChjb2xvciwtMC4xMik7Y3R4LmZpbGwoKTtjdHguc3Ryb2tlKCk7CiAgLy8g57uV57q/CiAgY3R4LnN0cm9rZVN0eWxlPXRpbnQoY29sb3IsLTAuNDIpO2N0eC5saW5lV2lkdGg9Mi4yOwogIGZvcih2YXIgaT0wO2k8PXR1cm5zO2krKyl7CiAgICB2YXIgeXk9Y3ktaC8yK2kqaC90dXJuczsKICAgIGN0eC5iZWdpblBhdGgoKTtjdHguZWxsaXBzZShjeCx5eSxyeCxyeCowLjM0LDAsMCxNYXRoLlBJKTtjdHguc3Ryb2tlKCk7CiAgfQogIC8vIOmhtumDqOW8gOWPowogIGVsbGlwc2UoY3gsY3ktaC8yLHJ4KjAuNzIscngqMC4yMik7Y3R4LmZpbGxTdHlsZT10b3A7Y3R4LmZpbGwoKTtjdHguc3Ryb2tlU3R5bGU9dGludChjb2xvciwtMC41KTtjdHguc3Ryb2tlKCk7Cn0KZnVuY3Rpb24gdGludChoZXgsYW10KXsKICB2YXIgcj1wYXJzZUludChoZXguc2xpY2UoMSwzKSwxNiksZz1wYXJzZUludChoZXguc2xpY2UoMyw1KSwxNiksYj1wYXJzZUludChoZXguc2xpY2UoNSw3KSwxNik7CiAgZnVuY3Rpb24gYyh2KXt2PU1hdGgucm91bmQodisoYW10PjA/KDI1NS12KSphbXQ6diphbXQpKTtyZXR1cm4gTWF0aC5tYXgoMCxNYXRoLm1pbigyNTUsdikpO30KICByZXR1cm4gJ3JnYignK2MocikrJywnK2MoZykrJywnK2MoYikrJyknOwp9CmZ1bmN0aW9uIGRyYXdDb2lscygpewogIHZhciBjeD1jb2lsQ1gsY3k9Y29pbENZOwogIC8vIOe6v+WciELvvIjlpJbvvIzlia/nur/lnIjvvIzmqZnpk5zoibLvvIkKICBkcmF3U29sZW5vaWQoY3gsY3ksODgsMTk2LCcjYzk2YTFiJywxMiwnIzNhMmExYycpOwogIC8vIOe6v+WciEHvvIjlhoXvvIzljp/nur/lnIjvvIzok53oibLvvInmj5LlnKhC5LitCiAgZHJhd1NvbGVub2lkKGN4LGN5LDQ2LDE1MCwnIzFlNmZiOCcsOSwnIzEyMycpOwogIC8vIOejgeaEn+e6v++8iOepv+i/h0HvvIzlr4bluqYv5Lqu5bqm6ZqPSUHvvIkKICB2YXIgbj1NYXRoLnJvdW5kKDMrc3QuSUEqMi40KSwgYWxwaGE9MC4xOCtNYXRoLm1pbigwLjc1LHN0LklBKjAuMjgpOwogIGN0eC5zdHJva2VTdHlsZT0ncmdiYSgyMSwxMDEsMTkyLCcrYWxwaGEudG9GaXhlZCgzKSsnKSc7Y3R4LmxpbmVXaWR0aD0yOwogIGZvcih2YXIgaT0wO2k8bjtpKyspewogICAgdmFyIHB4PWN4LTM0K2kqNjgvTWF0aC5tYXgoMSxuLTEpOwogICAgY3R4LmJlZ2luUGF0aCgpO2N0eC5tb3ZlVG8ocHgsY3ktOTYpO2N0eC5saW5lVG8ocHgsY3krOTYpO2N0eC5zdHJva2UoKTsKICAgIGFycm93KHB4LGN5LTk2LC1NYXRoLlBJLzIsNiwncmdiYSgyMSwxMDEsMTkyLCcrYWxwaGEudG9GaXhlZCgzKSsnKScpOwogIH0KICAvLyDmoIfms6gKICB0eHQoJ0HvvIjljp/nur/lnIjvvIknLGN4Kzk2LGN5LTUyLDEzLCcjMTU2NWMwJywnbGVmdCcsJ2JvbGQnKTsKICB0eHQoJ+aOpeeUtea6kCcsY3grOTYsY3ktMzIsMTEsJyM1YzZiN2EnLCdsZWZ0Jyk7CiAgdHh0KCdC77yI5Ymv57q/5ZyI77yJJyxjeCs5NixjeSs1NiwxMywnI2U2NTEwMCcsJ2xlZnQnLCdib2xkJyk7CiAgdHh0KCfmjqXnlLXmtYHorqEnLGN4Kzk2LGN5Kzc2LDExLCcjNWM2YjdhJywnbGVmdCcpOwogIC8vIOeUtea1geaWueWQkeeCue+8iEHlm57ot6/vvIzpmo9JQe+8iQogIGlmKHN0LklBPjAuMDIpeyBmb3IodmFyIGs9MDtrPDM7aysrKSBkb3RPbihbW2N4LTQ2LGN5LTcwXSxbY3gtNDYsY3krNzBdLFtjeCs0NixjeSs3MF0sW2N4KzQ2LGN5LTcwXSxbY3gtNDYsY3ktNzBdXSwKICAgIChmbG93KjAuNStrLzMpLCcjZmZmJywzLjIpOyB9CiAgdHh0KCdB44CBQiDkupLkuI3nm7jov54nLGN4LGN5KzEyOCwxMiwnIzhhOTdhNCcsJ2NlbnRlcicpOwp9CmZ1bmN0aW9uIGRyYXdHYWx2YW5vbWV0ZXIoeCx5LHcsaCl7CiAgY3R4LnNhdmUoKTtjdHguc2hhZG93Q29sb3I9J3JnYmEoMCwwLDAsLjIpJztjdHguc2hhZG93Qmx1cj0xNDtjdHguc2hhZG93T2Zmc2V0WT02OwogIHJyKHgseSx3LGgsMTIpO3ZhciBnPWN0eC5jcmVhdGVMaW5lYXJHcmFkaWVudCgwLHksMCx5K2gpO2cuYWRkQ29sb3JTdG9wKDAsJyNiNTgzNGEnKTtnLmFkZENvbG9yU3RvcCgxLCcjOGQ2MjM3Jyk7CiAgY3R4LmZpbGxTdHlsZT1nO2N0eC5maWxsKCk7Y3R4LnJlc3RvcmUoKTsKICBycih4LHksdyxoLDEyKTtjdHguc3Ryb2tlU3R5bGU9JyM2ZDRjMmEnO2N0eC5saW5lV2lkdGg9MjtjdHguc3Ryb2tlKCk7CiAgLy8g6KGo55uYCiAgdmFyIHBjeD14K3cvMixwY3k9eStoKjAuNjIsUj1NYXRoLm1pbih3KjAuNDAsaCowLjQ2KTsKICBjdHguYmVnaW5QYXRoKCk7Y3R4LmFyYyhwY3gscGN5LFIrMTQsTWF0aC5QSSwwKTtjdHgubGluZVRvKHBjeCtSKzE0LHBjeSszNCk7Y3R4LmxpbmVUbyhwY3gtUi0xNCxwY3krMzQpO2N0eC5jbG9zZVBhdGgoKTsKICBjdHguZmlsbFN0eWxlPScjZjdmM2U4JztjdHguZmlsbCgpO2N0eC5zdHJva2VTdHlsZT0nIzVjNDMyNic7Y3R4LmxpbmVXaWR0aD0yO2N0eC5zdHJva2UoKTsKICAvLyDliLvluqYKICBjdHguc3Ryb2tlU3R5bGU9JyM1YzQzMjYnO2N0eC5maWxsU3R5bGU9JyM1YzQzMjYnOwogIGZvcih2YXIgaT0tNjtpPD02O2krKyl7CiAgICB2YXIgYT1NYXRoLlBJLShpKzYpLzEyKk1hdGguUEk7CiAgICB2YXIgeDE9cGN4K01hdGguY29zKGEpKihSLTIpLHkxPXBjeS1NYXRoLnNpbihhKSooUi0yKTsKICAgIHZhciB4Mj1wY3grTWF0aC5jb3MoYSkqKFItKGklMz09PTA/MTY6OSkpLHkyPXBjeS1NYXRoLnNpbihhKSooUi0oaSUzPT09MD8xNjo5KSk7CiAgICBjdHgubGluZVdpZHRoPWklMz09PTA/MjoxO2N0eC5iZWdpblBhdGgoKTtjdHgubW92ZVRvKHgxLHkxKTtjdHgubGluZVRvKHgyLHkyKTtjdHguc3Ryb2tlKCk7CiAgICBpZihpJTM9PT0wKSB0eHQoU3RyaW5nKC0zMDAraSoxMDApLHBjeCtNYXRoLmNvcyhhKSooUi0zMCkscGN5LU1hdGguc2luKGEpKihSLTMwKSsyLDEwLCcjNWM0MzI2JywnY2VudGVyJyk7CiAgfQogIHR4dCgnRycscGN4LHBjeS1SKjAuNDIsMTUsJyM1YzQzMjYnLCdjZW50ZXInLCdib2xkJyk7CiAgdHh0KCfngbXmlY/nlLXmtYHorqEnLHBjeCx5KzIyLDEzLCcjZjdmM2U4JywnY2VudGVyJywnYm9sZCcpOwogIC8vIOaMh+mSiAogIHZhciBhMj1NYXRoLlBJLzIgLSBzdC5uZWVkbGUqKE1hdGguUEkqMC40Mik7CiAgdmFyIG54PXBjeCtNYXRoLmNvcyhhMikqKFItMTIpLG55PXBjeS1NYXRoLnNpbihhMikqKFItMTIpOwogIGN0eC5iZWdpblBhdGgoKTtjdHgubW92ZVRvKHBjeCxwY3kpO2N0eC5saW5lVG8obngsbnkpO2N0eC5zdHJva2VTdHlsZT0nI2QzMmYyZic7Y3R4LmxpbmVXaWR0aD0yLjY7Y3R4LmxpbmVDYXA9J3JvdW5kJztjdHguc3Ryb2tlKCk7CiAgY3R4LmJlZ2luUGF0aCgpO2N0eC5hcmMocGN4LHBjeSw1LDAsTWF0aC5QSSoyKTtjdHguZmlsbFN0eWxlPScjMzMzJztjdHguZmlsbCgpOwogIC8vIOaOpee6v+afsQogIGZ1bmN0aW9uIHBvc3QocHgscHksYyxsKXtjdHguYmVnaW5QYXRoKCk7Y3R4LmFyYyhweCxweSw4LDAsTWF0aC5QSSoyKTtjdHguZmlsbFN0eWxlPWM7Y3R4LmZpbGwoKTsKICAgIGN0eC5zdHJva2VTdHlsZT0nIzMzMyc7Y3R4LnN0cm9rZSgpO3R4dChsLHB4LHB5KzE4LDExLCcjZjdmM2U4JywnY2VudGVyJywnYm9sZCcpO30KICBwb3N0KHgrNDAseStoLTE2LCcjZDMyZjJmJywnKycpO3Bvc3QoeCt3LTQwLHkraC0xNiwnIzIyMicsJ+KIkicpOwp9CgovKiAtLS0tLS0tLS0tIOWvvOe6vyAtLS0tLS0tLS0tICovCnZhciBQPXsKICBwc1BsdXM6WzQ3MCsyMzAtNDYsNDArOTZdLCBwc01pbnVzOls0NzArMjMwLTE4LDQwKzk2XSwKICBzd0w6W1NXSVRDSC54KzI2LFNXSVRDSC55K1NXSVRDSC5oLTIwXSwgc3dSOltTV0lUQ0gueCtTV0lUQ0gudy0yNixTV0lUQ0gueStTV0lUQ0guaC0yMF0sCiAgcmhMOltSSEVPLnNsb3RYMC04LFJIRU8uc2xvdFkrMzRdLCByaFI6W1JIRU8uc2xvdFgxKzgsUkhFTy5zbG90WSszNF0sCiAgY29pbEFMOltjb2lsQ1gtNDYsY29pbENZLTY0XSwgY29pbEFSOltjb2lsQ1grNDYsY29pbENZLTY0XSwKICBjb2lsQkw6W2NvaWxDWC04OCxjb2lsQ1krNzBdLCBjb2lsQlI6W2NvaWxDWCs4OCxjb2lsQ1krNzBdLAogIGdQbHVzOls5NTArNDAsMTMwKzIzMC0xNl0sIGdNaW51czpbOTUwKzI1MC00MCwxMzArMjMwLTE2XQp9OwpmdW5jdGlvbiBkcmF3V2lyZXMoKXsKICB2YXIgcmVkPScjZDMyZjJmJywgYmxrPScjMjUyNTI1JzsKICAvLyDliJ3nuqflm57ot68KICB2YXIgcHJpbT1bCiAgICBbUC5wc01pbnVzLFs0MzAsMTUwXSxbMzAwLDE1MF0sUC5zd0xdLCAgICAgICAgICAgLy8g55S15rqQ4oiSIOKGkiDlvIDlhbPlt6YKICAgIFtQLnN3UixbMzYwLDMwMF0sUC5yaExdLCAgICAgICAgICAgICAgICAgICAgICAgICAgLy8g5byA5YWz5Y+zIOKGkiDlj5jpmLvlmajlt6YKICAgIFtQLnJoUixbNDcwLDM2MF0sUC5jb2lsQUxdLCAgICAgICAgICAgICAgICAgICAgICAgLy8g5Y+Y6Zi75Zmo5Y+zIOKGkiBB5bemCiAgICBbUC5jb2lsQVIsWzg2MCwyMjBdLFs3NjAsMTIwXSxQLnBzUGx1c10gICAgICAgICAgIC8vIEHlj7Mg4oaSIOeUtea6kCsKICBdOwogIHByaW0uZm9yRWFjaChmdW5jdGlvbihwdHMpe3dpcmUocHRzLGJsaywzLjIpO30pOwogIGlmKHN0LklBPjAuMDIpIHByaW0uZm9yRWFjaChmdW5jdGlvbihwdHMpeyBmb3IodmFyIGs9MDtrPDI7aysrKSBkb3RPbihwdHMsZmxvdyowLjM1K2svMiwnI2ZmZTA4MicsMy42KTsgfSk7CiAgLy8g5qyh57qn5Zue6LevCiAgdmFyIHNlYz1bCiAgICBbUC5jb2lsQkwsWzcwMCw1NjBdLFs5MDAsNTYwXSxQLmdNaW51c10sCiAgICBbUC5nUGx1cyxbMTA4MCw0NzBdLFs5ODAsNTIwXSxQLmNvaWxCUl0KICBdOwogIHNlYy5mb3JFYWNoKGZ1bmN0aW9uKHB0cyl7d2lyZShwdHMscmVkLDIuNik7fSk7CiAgaWYoTWF0aC5hYnMoc3QubmVlZGxlKT4wLjAyKSBzZWMuZm9yRWFjaChmdW5jdGlvbihwdHMpeyBmb3IodmFyIGs9MDtrPDI7aysrKSBkb3RPbihwdHMsZmxvdyowLjkqKHN0Lm5lZWRsZT4wPzE6LTEpK2svMiwnI2ZmZDU0ZicsMy40KTsgfSk7Cn0KCi8qIC0tLS0tLS0tLS0g5Li75riy5p+TIC0tLS0tLS0tLS0gKi8KZnVuY3Rpb24gcmVuZGVyKCl7CiAgY3R4LnNhdmUoKTtjdHguc2V0VHJhbnNmb3JtKGRwciwwLDAsZHByLDAsMCk7Y3R4LmNsZWFyUmVjdCgwLDAsY3Yud2lkdGgsY3YuaGVpZ2h0KTtjdHgucmVzdG9yZSgpOwogIC8vIOagh+mimAogIHR4dCgn5o6i56m25oSf5bqU55S15rWB5Lqn55Sf55qE5p2h5Lu2JywyMCwyNiwxOCwnIzFiMjczMycsJ2xlZnQnLCdib2xkJyk7CiAgdHh0KCflm74xMy4zLTPjgIDlrp7pqozoo4Xnva4nLDIwLDUwLDEyLCcjOGE5N2E0JywnbGVmdCcpOwogIGRyYXdXaXJlcygpOwogIGRyYXdQb3dlcig0NzAsNDAsMjMwLDEyMCk7CiAgZHJhd1N3aXRjaCgpOwogIGRyYXdSaGVvc3RhdCgpOwogIGRyYXdDb2lscygpOwogIGRyYXdHYWx2YW5vbWV0ZXIoOTUwLDEzMCwyNTAsMjMwKTsKICAvLyDmj5DnpLrmsJTms6EKICBycigyMCw1MjAsMzMwLDY0LDEwKTtjdHguZmlsbFN0eWxlPSdyZ2JhKDIxLDEwMSwxOTIsLjA4KSc7Y3R4LmZpbGwoKTtjdHguc3Ryb2tlU3R5bGU9JyNiY2Q0ZWUnO2N0eC5zdHJva2UoKTsKICB0eHQoJ+aTjeS9nOaPkOekuu+8mueCueWHu+W8gOWFsyAvIOaLluWKqOa7keeJhycsMzQsNTQyLDEzLCcjMTU2NWMwJywnbGVmdCcsJ2JvbGQnKTsKICB0eHQoJ+inguWvn+eUtea1geiuoeaMh+mSiOaYr+WQpuWBj+i9rCcsMzQsNTY2LDEyLCcjNWM2YjdhJywnbGVmdCcpOwp9CgovKiAtLS0tLS0tLS0tIOW+queOryAtLS0tLS0tLS0tICovCmZ1bmN0aW9uIGxvb3Aobm93KXsKICB2YXIgZHQ9TWF0aC5taW4oMC4wNSwobm93LWxhc3QpLzEwMDApO2xhc3Q9bm93OwogIHVwZGF0ZShkdCk7cmVuZGVyKCk7cmVxdWVzdEFuaW1hdGlvbkZyYW1lKGxvb3ApOwp9CnJlc2l6ZSgpO3JlcXVlc3RBbmltYXRpb25GcmFtZShsb29wKTsKfSkoKTsKPC9zY3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=';
+  var labView = document.getElementById('labView');
+  var labFrame = document.getElementById('labFrame');
+  var labLoaded = false;
+  var stageEl = document.querySelector('.stage');
+  var normalKids = [];
+  Array.prototype.forEach.call(stageEl.children, function (c) {
+    if (c.id !== 'labView') normalKids.push(c);
+  });
+  function switchToLab() {
+    if (!labLoaded) { labFrame.src = LAB_DATA_URL; labLoaded = true; }
+    normalKids.forEach(function (c) { c.style.display = 'none'; });
+    labView.style.display = 'block';
+  }
+  function switchFromLab() {
+    labView.style.display = 'none';
+    normalKids.forEach(function (c) { c.style.display = ''; });
+  }
+
+
+  // 参数绑定
+  function bindRange(id, outId, fn, fmt) {
+    var el = document.getElementById(id);
+    var out = document.getElementById(outId);
+    var upd = function () {
+      var v = parseFloat(el.value);
+      fn(v);
+      out.textContent = fmt(v);
+    };
+    el.addEventListener('input', upd);
+    upd();
+  }
+
+  bindRange('inSpeed', 'outSpeed', function (v) { state.speed = v / 100; }, function (v) { return (v / 100).toFixed(1) + '×'; });
+  bindRange('inN', 'outN', function (v) { state.coil.N = v; }, function (v) { return v + ' 匝'; });
+  bindRange('inR', 'outR', function (v) { state.coil.rad = v / 1000; }, function (v) { return (v / 10).toFixed(1) + ' cm'; });
+  bindRange('inM', 'outM', function (v) { state.coil.m = v / 10; }, function (v) { return (v / 10).toFixed(1); });
+  bindRange('inF', 'outF', function (v) { state.coil.freq = v / 100; }, function (v) { return (v / 100).toFixed(2) + ' Hz'; });
+  bindRange('inB', 'outB', function (v) { state.rod.B = v / 100; }, function (v) { return (v / 100).toFixed(2) + ' T'; });
+  bindRange('inL', 'outL', function (v) { state.rod.L = v / 100; }, function (v) { return v + ' cm'; });
+  bindRange('inRc', 'outRc', function (v) { state.rod.Rc = v / 10; }, function (v) { return (v / 10).toFixed(1) + ' Ω'; });
+
+  document.getElementById('inAuto').addEventListener('change', function (e) {
+    state.coil.auto = e.target.checked;
+    document.getElementById('rowFreq').style.opacity = state.coil.auto ? '1' : '.45';
+    if (state.coil.auto) {
+      state.t = 0;
+      state.trace.length = 0;
+    } else {
+      state.coil.target = state.coil.x;
+      state.coil.v = 0;
+    }
+  });
+  document.getElementById('inField').addEventListener('change', function (e) {
+    state.coil.showField = e.target.checked;
+  });
+  document.getElementById('inFree').addEventListener('change', function (e) {
+    var r = state.rod;
+    r.free = e.target.checked;
+    if (r.free) {
+      r.x = RAIL_MIN + 0.08;
+      r.v = 0.32;
+      state.t = 0;
+      state.trace.length = 0;
+    } else {
+      r.target = r.x;
+      r.v = 0;
+    }
+  });
+  document.getElementById('btnReset').addEventListener('click', function () {
+    state.coil.x = state.coil.target = -0.24;
+    state.coil.v = 0;
+    state.trace.length = 0;
+    state.t = 0;
+  });
+  document.getElementById('btnReset2').addEventListener('click', function () {
+    state.rod.x = state.rod.target = 0.10;
+    state.rod.v = 0;
+    state.trace.length = 0;
+    state.t = 0;
+  });
+
+  // 初始化
+  buildReadouts();
+  document.getElementById('inAuto').checked = true;
+  state.coil.auto = true;
+  document.getElementById('rowFreq').style.opacity = '1';
+  if (location.hash === '#rod') setMode('rod');
+  if (location.hash === '#lab') switchToLab();
+  if (location.hash === '#auto') {
+    var cb = document.getElementById('inAuto');
+    cb.checked = true;
+    state.coil.auto = true;
+    document.getElementById('rowFreq').style.opacity = '1';
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
