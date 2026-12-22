@@ -335,7 +335,7 @@ var CAPTIONS = {
     { at: 9.0, cn: ['反过来：圆上的点等间隔，影子却两头密、中间疏。'], en: 'Equally spaced points, crowded shadows at the ends, sparse in the middle.' }
   ],
   eqcircle: [
-    { at: 0.6, cn: ['这就是等效圆：圆心是平衡位置，半径是振幅 A。'], en: 'The reference circle: centre = equilibrium, radius = amplitude A.' },
+    { at: 0.6, cn: ['这就是等效圆：圆心是平衡位置，半径是振幅 A。', '圆上点逆时针转，小球从平衡位置向上。'], en: 'Reference circle: centre = equilibrium, radius = A. Counterclockwise → the ball rises from equilibrium.' },
     { at: 6.0, cn: ['圆上点转多快，振子就振多快：ω = √(k/m)。'], en: 'How fast the point goes round is how fast the oscillator vibrates: ω = √(k/m).' },
     { at: 11.0, cn: ['转一圈用 T = 2π/ω，正好是一次全振动。'], en: 'One revolution takes T = 2π/ω — exactly one full oscillation.' }
   ],
@@ -436,7 +436,8 @@ var coverClock = 0;   /* 首页常驻时钟：封面振子一直振，直到切�
 function drawCover(localT){
   var cx = 620, cy = 880, R = 325;   /* 图形放大 1.3 倍 */
   var w = 1.6;
-  var th = w * coverClock;
+  /* 递减相位：圆上物体逆时针，弹簧小球从平衡位置向上 */
+  var th = Math.PI / 2 - w * coverClock;
 
   // 大字（上移）
   text('简谐运动 · 等效圆', W / 2, 232, {
@@ -567,7 +568,8 @@ function drawShadow(localT){
   var i, ang, px, py;
 
   for (i = 0; i < N; i++){
-    ang = (i / N) * Math.PI * 2;
+    /* 从圆最右侧起，逆时针等间隔排布 */
+    ang = Math.PI / 2 - (i / N) * Math.PI * 2;
     px = cx + R * Math.sin(ang);
     py = cy - R * Math.cos(ang);
     if ((i / N) > reveal) continue;
@@ -591,8 +593,8 @@ function drawShadow(localT){
     ctx.restore();
   }
 
-  // 运动的点 + 它的影子
-  var th = 1.05 * localT;
+  // 运动的点 + 它的影子（逆时针）
+  var th = Math.PI / 2 - 1.05 * localT;
   var mx = cx + R * Math.sin(th), my = cy - R * Math.cos(th);
   dashLine(mx, my, wallX - 6, my, 'rgba(255,210,140,.5)', [7, 9], 2);
   ball(mx, my, 13, C.cyanRGB, 1);
@@ -630,7 +632,8 @@ function drawEqCircle(localT){
   var cx = 620, cy = 880, R = 292;
   var sx = 1540, top = 430, eqY = 880, A = R;  // 振幅像素 = 圆半径 R：小球最高/最低点与圆顶/圆底严格等高
   var T = 4.0, w = 2 * Math.PI / T;
-  var th = w * localT;
+  /* 逆时针：t=0 时圆点在正右（与平衡位置同高），振子在平衡位置且随后向上 */
+  var th = Math.PI / 2 - w * localT;
 
   text('等效圆：把振动摊开成圆周运动', W / 2, 318, {
     size: 60, weight: 700, color: C.gold,
@@ -662,14 +665,19 @@ function drawEqCircle(localT){
   text('A', mx + 26, my - 24, { size: 42, math: true, italic: true, color: '#ffe1aa' });
   text('半径 = 振幅', cx - R - 12, cy - R - 46, { size: 27, color: 'rgba(255,208,106,.8)', align: 'left' });
 
-  // ω 弧形箭头
+  // ω 弧形箭头（逆时针：角度递减方向）
   ctx.save();
+  var ar = 62, a0 = -1.05, a1 = -2.45;
   ctx.beginPath();
-  ctx.arc(cx, cy, 62, -2.55, -1.05);
+  ctx.arc(cx, cy, ar, a0, a1, true);
   ctx.strokeStyle = 'rgba(95,224,176,.82)'; ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
+  arrow(cx + ar * Math.cos(a1 + 0.28), cy + ar * Math.sin(a1 + 0.28),
+        cx + ar * Math.cos(a1), cy + ar * Math.sin(a1),
+        'rgba(95,224,176,.9)', 3, 14);
   text('ω', cx + 66, cy - 74, { size: 38, color: 'rgba(95,224,176,.95)', math: true, italic: true });
+  text('逆时针', cx - 12, cy - 116, { size: 24, color: 'rgba(95,224,176,.78)' });
 
   // P 的高度 → 振子：同相位投影
   var by = eqY - A * Math.cos(th);
@@ -745,7 +753,7 @@ function drawSine(localT){
   ctx.shadowBlur = 18;
   for (var x = px0; x <= penX; x += 2){
     var tt = ((x - px0) / (px1 - px0)) * span;
-    var yy = cyCurve - amp * Math.cos(2 * Math.PI * tt / period);
+    var yy = cyCurve - amp * Math.sin(2 * Math.PI * tt / period);
     if (x === px0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
   }
   ctx.stroke();
@@ -754,12 +762,12 @@ function drawSine(localT){
   // 中线
   dashLine(px0 - 10, cyCurve, px1 + 10, cyCurve, 'rgba(150,200,240,.45)', [10, 10], 2);
 
-  // 圆的相位与图中一致
-  var th = 2 * Math.PI * tCur / period;
+  // 圆的相位与图中一致（逆时针，从平衡位置向上）
+  var th = Math.PI / 2 - 2 * Math.PI * tCur / period;
   var dx = cx + R * Math.sin(th), dy = cy - R * Math.cos(th);
 
   // ===== 竖直弹簧振子：夹在等效圆与正弦图之间，三者等高同步 =====
-  // dy = cy - R·cos(th) 恰好等于圆上点高度与曲线同相位高度，故振子与二者严格同步
+  // dy = cy - R·cos(th) = cy - R·sin(2πt/T)，恰好等于圆上点高度与曲线同相位高度，故振子与二者严格同步
   var sx = 812;                 // 振子中轴：圆右缘≈705 与曲线板左缘≈916 之间
   var top = 622;                // 固定端高度（高于振子最高点 695）
   var sBallR = 27;              // 振子球半径
@@ -781,9 +789,9 @@ function drawSine(localT){
   ctx.restore();
   ball(dx, dy, 9, C.cyanRGB, 1);
 
-  // 振幅标注（画在第二个波峰处）
+  // 振幅标注（画在第二个波峰处：正弦曲线波峰在 T/4、5T/4…）
   var periodPx = (px1 - px0) / 1.9;
-  var ax = px0 + periodPx;
+  var ax = px0 + periodPx * 1.25;
   if (penX > ax + 24){
     arrow(ax, cyCurve, ax, cyCurve - amp + 10, 'rgba(255,225,170,.8)', 2, 12);
     arrow(ax, cyCurve - amp, ax, cyCurve - 10, 'rgba(255,225,170,.8)', 2, 12);
@@ -793,7 +801,7 @@ function drawSine(localT){
   }
 
   // 笔尖
-  var penY = cyCurve - amp * Math.cos(2 * Math.PI * tCur / period);
+  var penY = cyCurve - amp * Math.sin(2 * Math.PI * tCur / period);
   // 水平投影辅助线：圆心点高度 = 振子球高度 = 曲线上同高度的点（三者等高）
   dashLine(px0, penY, px1, penY, 'rgba(160,215,255,.22)', [6, 10], 1.6);
   // 圆上点 → 振子球 → 曲线笔尖，一条水平虚线贯穿，体现同步投影
@@ -807,8 +815,8 @@ function drawSpeed(localT){
   var cx = 520, cy = 930, R = 245;
   var sx = 1620, top = 600, A = 190;
   var T = 3.2, w = 2 * Math.PI / T;
-  // 相位锚定：localT = 0.4 s 时点正在最右（中间位置，速度最大）
-  var th = Math.PI / 2 + w * (localT - 0.4);
+  // 相位锚定：localT = 0.4 s 时点正在最右（平衡位置，速度最大且向上），逆时针
+  var th = Math.PI / 2 - w * (localT - 0.4);
 
   text('中间：最快', W / 2, 322, {
     size: 72, weight: 700, color: C.gold,
@@ -823,7 +831,8 @@ function drawSpeed(localT){
   var dx = cx + R * Math.sin(th), dy = cy - R * Math.cos(th);
   // 影子（振子）的速度：竖直分量 ∝ |sin θ|
   var speed = Math.abs(Math.sin(th));
-  var vdir = Math.sin(th) >= 0 ? 1 : -1;
+  /* 逆时针：sin θ > 0 时影子向上（画布 y 减小） */
+  var vdir = Math.sin(th) >= 0 ? -1 : 1;
 
   // 圆心到点
   ctx.save();
@@ -886,7 +895,7 @@ function drawAnti(localT){
 
   for (var i = 0; i < items.length; i++){
     var it = items[i];
-    var by = eqY - it.A * Math.cos(2 * Math.PI * localT / it.T);
+    var by = eqY - it.A * Math.sin(2 * Math.PI * localT / it.T);
     ceiling(it.x, top, 150, 'rgba(150,185,220,.5)');
     spring(it.x, top, by - 26, 26, 9, 'rgba(200,225,248,.8)', 4);
     ball(it.x, by, 28, it.rgb, 1);
@@ -899,7 +908,8 @@ function drawAnti(localT){
 /* ================= 场景：05 到处都是它 ================= */
 function drawEvery(localT){
   var w = 2 * Math.PI / 2.4;
-  var th = w * localT;
+  /* 中心参考圆逆时针，与各振动同步 */
+  var th = Math.PI / 2 - w * localT;
 
   text('都是转圈的影子', W / 2, 322, {
     size: 64, weight: 700, color: C.gold,
@@ -1040,7 +1050,7 @@ var CHAPTER_NAMES = {
 var CHAPTER_KEYS = {
   cover: '振动不是「来回晃」，而是匀速圆周运动在一条直线上的投影。',
   shadow: '圆上等间隔的点，投到墙上却两头密、中间疏 —— 影子的速度在变。',
-  eqcircle: '等效圆：圆心是平衡位置，半径是振幅 A，角速度 ω = √(k/m)；点的投影就是振子位移。',
+  eqcircle: '等效圆：圆心是平衡位置，半径是振幅 A，角速度 ω = √(k/m)；圆上点逆时针转动，从右侧出发向上，其竖直投影正好对应弹簧小球从平衡位置向上运动。',
   sine: '把影子的高度随时间画出来，就是正弦曲线；圆的半径就是振幅 A。',
   speed: '过中间时影子速度最大，到两端速度为零、加速度最大。',
   anti: 'T = 2π√(m/k)，公式里没有 A：摆得大，不等于摆得慢。',
