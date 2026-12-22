@@ -198,7 +198,7 @@
 
   // ---------- 参数与状态 ----------
   var P = {zoom:1, speed:1, k:200, gamma:0, m:0.1};   // m: kg
-  var S = {x:0.1144, v:0, t:0, running:false, armed:false, show:{eq:true,pos:true,disp:true}};
+  var S = {x:0, v:0, t:0, running:false, armed:false, touched:false, show:{eq:true,pos:true,disp:true}};
   var hist = [];                 // {t,x,v,a,Ep,Ek}
   var WIN = 0.12;                // 图表时间窗(仿真秒)——与原版一致，约显示一个周期
   var MAX_X = 0.2;               // 初始位移上限(m)
@@ -240,7 +240,8 @@
     S.armed=false;
   }
   function reset(x0){
-    S.x = x0==null?0.1144:x0; S.v=0; S.t=0; S.running=false;
+    S.x = x0==null?initXof(simCv.getBoundingClientRect().width,simCv.getBoundingClientRect().height):x0;
+    S.v=0; S.t=0; S.running=false; S.touched=x0!=null;
     seedHistory(); syncPlay(); drawAll();
   }
 
@@ -258,6 +259,8 @@
   function radiusOf(h){return Math.max(20,Math.min(34,h*0.09));}
   // 原版自然长度 = w*eqRatio - WALL_X - R；按 SPRING_LEN 缩放后平衡位置同步平移
   function eqXof(w,h){var R=radiusOf(h); return WALL_X + R + SPRING_LEN*(w*eqRatio - WALL_X - R);}
+  // 小球初始位置对齐下方播放/重置按钮正上方（水平居中）：eqX + S.x*pxPerM = w/2
+  function initXof(w,h){return (w/2 - eqXof(w,h))/pxPerM;}
 
   function drawScene(){
     var g=fit(simCv), ctx=g.ctx, W=g.w, H=g.h;
@@ -454,6 +457,7 @@
   }
   $('playBtn').addEventListener('click',function(){
     S.running=!S.running;
+    if(S.running){ S.touched=true; }
     if(S.running && !S.armed){ hist.length=0; S.t=0; S.armed=true; }  // 首次播放：丢弃静止线，开始真实记录
     syncPlay();
   });
@@ -490,7 +494,7 @@
     if(!nearBall(ev))return;
     dragging=true;simCv.classList.add('drag');
     try{simCv.setPointerCapture(ev.pointerId);}catch(e){}
-    S.v=0;S.t=0;S.x=toX(ev);seedHistory();drawAll();
+    S.touched=true;S.v=0;S.t=0;S.x=toX(ev);seedHistory();drawAll();
   });
   simCv.addEventListener('pointermove',function(ev){
     if(!dragging)return;
@@ -519,7 +523,13 @@
     requestAnimationFrame(frame);
   }
 
-  window.addEventListener('resize',drawAll);
+  window.addEventListener('resize',function(){
+    if(!S.touched && !S.running){
+      var r=simCv.getBoundingClientRect();
+      S.x=initXof(r.width,r.height); seedHistory();
+    }
+    drawAll();
+  });
   reset();syncPlay();requestAnimationFrame(frame);
 })();
 </script>
