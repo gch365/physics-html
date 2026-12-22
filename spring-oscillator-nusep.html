@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>单弹簧振子 · 高仿仿真</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+  :root{
+    --navy:#272E3F; --blue:#1890FF; --panel:#f0f5fa; --line:#D1D1D1;
+    --ink:rgba(0,0,0,.85); --amber:#f59e0b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;color:var(--ink);background:#fff;overflow:hidden;font-size:14px}
+
+  /* 顶部导航 */
+  .header-bar{height:54px;background:var(--navy);display:flex;align-items:center;justify-content:center;position:relative}
+  .header-title{color:#f9f9f9;font-size:17px;letter-spacing:2px;font-weight:600}
+  .header-badge{position:absolute;right:18px;color:#8b93a7;font-size:12px}
+  .page-box{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:2px}
+  .page{height:54px;line-height:54px;padding:0 22px;color:#c9cfdb;font-size:14px;cursor:pointer;user-select:none}
+  .page-active{color:var(--blue);border-bottom:2px solid var(--blue);background:#000;font-weight:600}
+
+  /* 主体三栏 */
+  .main{display:flex;height:calc(100vh - 54px)}
+  .aside{width:300px;min-width:300px;background:var(--panel);border:1px solid var(--line);overflow-y:auto}
+  .aside::-webkit-scrollbar{width:6px}.aside::-webkit-scrollbar-thumb{background:#c3ccd8;border-radius:3px}
+  .stage{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff;position:relative}
+  .right{width:300px;min-width:300px;display:flex;flex-direction:column;background:#f0f2f5;border-left:1px solid var(--line)}
+
+  .param-title{padding:14px 18px 8px;font-size:16px;font-weight:700;color:#1f2937}
+  .param-title .bar{display:inline-block;width:5px;height:16px;background:linear-gradient(#1890ff,#52c41a);border-radius:2px;margin-right:8px;vertical-align:-2px}
+  .slider-moule{padding:9px 18px}
+  .slider-moule label{display:flex;justify-content:space-between;font-size:13px;color:#333;margin-bottom:6px}
+  .slider-moule label .val{border:1px solid #cfd8e3;background:#fff;border-radius:3px;padding:0 8px;min-width:64px;text-align:center;color:#1f2937;font-weight:600}
+  .range-row{display:flex;align-items:center;gap:8px}
+  input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:6px;border-radius:4px;background:linear-gradient(90deg,#91d5ff,#1890ff);outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #1890ff;box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #1890ff;cursor:pointer}
+  .ticks{display:flex;justify-content:space-between;font-size:11px;color:#9aa5b1;margin-top:3px}
+  .speed-box{margin:6px 12px;padding:10px 12px;background:linear-gradient(90deg,rgba(245,158,11,.14),rgba(245,158,11,.03));border-left:3px solid var(--amber);border-radius:6px}
+  .speed-box label{color:#b45309;font-weight:700}
+  .speed-box input[type=range]{background:linear-gradient(90deg,#fcd34d,#f59e0b)}
+  .speed-box input[type=range]::-webkit-slider-thumb{border-color:#f59e0b}
+  .speed-hint{font-size:11px;color:#b45309;margin-top:4px}
+  .tool-title{margin-top:8px;padding:12px 18px 6px;font-size:15px;font-weight:700;border-top:1px solid #e2e8f0}
+  .tools{display:flex;gap:14px;padding:8px 18px;flex-wrap:wrap}
+  .tool-card{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#475569}
+  .tool-card svg{border:1px solid #d6dee8;background:#fff;border-radius:4px}
+
+  /* 舞台 */
+  .stage-top{flex:1;min-height:0;position:relative;background:#fff}
+  #sim{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #sim.drag{cursor:grabbing}
+  .stage-btns{display:flex;gap:10px;justify-content:center;padding:6px 0 10px;flex-wrap:wrap}
+  .btn-blue{background:linear-gradient(#438edd,#1b6fc4);color:#fff;border:1px solid #1b6fc4;border-radius:4px;padding:5px 12px;font-size:13px;cursor:pointer;box-shadow:0 2px 3px rgba(0,0,0,.15)}
+  .btn-blue:hover{filter:brightness(1.08)}
+  .btn-blue.off{background:#fff;color:#64748b;border-color:#cbd5e1;box-shadow:none}
+  .play-ctl{display:flex;gap:20px;justify-content:center;align-items:center;padding:2px 0 12px}
+  .icon-btn{width:52px;height:36px;border:1px solid #1890ff;background:#fff;border-radius:4px;cursor:pointer;display:grid;place-items:center;color:#1890ff}
+  .icon-btn:hover{background:#e6f7ff}
+
+  /* 右侧图表 */
+  .chart-box{flex:1;display:flex;flex-direction:column;margin:8px;background:#fff;border:1px solid #e2e8f0;border-radius:3px;min-height:0}
+  .chart-legend{display:flex;gap:10px;flex-wrap:wrap;padding:6px 8px 2px;font-size:11px;color:#475569}
+  .chart-legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:3px;margin-right:3px}
+  .chart-canvas-wrap{flex:1;min-height:0;position:relative}
+  .chart-canvas-wrap canvas{width:100%;height:100%;display:block}
+
+  .guide-btn{position:fixed;right:18px;bottom:16px;background:linear-gradient(#40a9ff,#1890ff);color:#fff;border:none;border-radius:6px;padding:10px 18px;font-size:14px;cursor:pointer;box-shadow:0 4px 12px rgba(24,144,255,.4);z-index:20}
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:30}
+  .mask.show{display:flex}
+  .modal{background:#fff;border-radius:10px;max-width:560px;width:90%;padding:22px 26px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+  .modal h3{font-size:18px;margin-bottom:12px;color:#1f2937}
+  .modal p{font-size:13px;line-height:1.9;color:#475569;margin-bottom:8px}
+  .modal .close{margin-top:14px;background:#1890ff;color:#fff;border:none;border-radius:5px;padding:8px 20px;cursor:pointer}
+  .hint{position:absolute;left:12px;top:10px;font-size:12px;color:#94a3b8;pointer-events:none}
+  @media (max-width:1000px){.right{width:240px;min-width:240px}.aside{width:250px;min-width:250px}}
+</style>
+</head>
+<body>
+  <div class="header-bar">
+    <div class="page-box"><div class="page page-active">单弹簧振子</div></div>
+    <div class="header-title">弹簧振子</div>
+    <div class="header-badge">交互仿真 · 含仿真速度</div>
+  </div>
+
+  <div class="main">
+    <!-- 左侧参数 -->
+    <aside class="aside">
+      <div class="param-title"><span class="bar"></span>调节参数</div>
+      <div class="slider-moule">
+        <label>场景缩放 <span class="val" id="v_zoom">1</span></label>
+        <div class="range-row"><input type="range" id="zoom" min="1" max="5" step="0.1" value="1"></div>
+        <div class="ticks"><span>1</span><span>5</span></div>
+      </div>
+
+      <div class="speed-box">
+        <label>仿真速度 (×) <span class="val" id="v_speed" style="border-color:#f59e0b;color:#b45309">1.0</span></label>
+        <div class="range-row"><input type="range" id="speed" min="0.1" max="5" step="0.1" value="1"></div>
+        <div class="ticks"><span>0.1</span><span>1</span><span>3</span><span>5</span></div>
+        <div class="speed-hint">放慢观察细节 · 加快快速比较</div>
+      </div>
+
+      <div class="slider-moule">
+        <label>劲度系数 k₁(N/m) <span class="val" id="v_k">200</span></label>
+        <div class="range-row"><input type="range" id="k" min="0" max="1000" step="10" value="200"></div>
+        <div class="ticks"><span>0</span><span>1000</span></div>
+      </div>
+      <div class="slider-moule">
+        <label>阻尼系数 γ₁(N·s/m) <span class="val" id="v_gamma">0</span></label>
+        <div class="range-row"><input type="range" id="gamma" min="0" max="10" step="0.1" value="0"></div>
+        <div class="ticks"><span>0</span><span>10</span></div>
+      </div>
+      <div class="slider-moule">
+        <label>小球1质量 m₁(g) <span class="val" id="v_m">100</span></label>
+        <div class="range-row"><input type="range" id="m" min="10" max="1000" step="10" value="100"></div>
+        <div class="ticks"><span>10</span><span>1000</span></div>
+      </div>
+
+      <div class="tool-title">工具栏</div>
+      <div class="tools">
+        <div class="tool-card">
+          <svg width="156" height="156" viewBox="0 0 52 52">
+            <circle cx="26" cy="28" r="20" fill="#fff" stroke="#4b5563" stroke-width="2"/>
+            <circle cx="26" cy="28" r="16" fill="none" stroke="#d1d5db" stroke-width="1"/>
+            <line x1="26" y1="28" x2="26" y2="14" stroke="#e74c3c" stroke-width="2" stroke-linecap="round"/>
+            <line x1="26" y1="28" x2="36" y2="32" stroke="#374151" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="26" cy="28" r="2" fill="#374151"/>
+            <rect x="21" y="3" width="10" height="5" rx="2" fill="#4b5563"/>
+            <text id="stopwatchText" x="26" y="42" font-size="9" text-anchor="middle" fill="#374151">0.00s</text>
+          </svg>
+          <span>秒表</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 舞台 -->
+    <section class="stage">
+      <div class="stage-top">
+        <div class="hint">拖动小球设定初始位移</div>
+        <canvas id="sim"></canvas>
+      </div>
+      <div class="stage-btns">
+        <button class="btn-blue" id="btnEq">小球1平衡位置</button>
+        <button class="btn-blue" id="btnPos">小球1位置</button>
+        <button class="btn-blue" id="btnDisp">小球1位移</button>
+      </div>
+      <div class="play-ctl">
+        <button class="icon-btn" id="playBtn" title="播放/暂停">
+          <svg id="playIcon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button class="icon-btn" id="resetBtn" title="重置">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- 右侧图表 -->
+    <aside class="right">
+      <div class="chart-box">
+        <div class="chart-legend">
+          <span><i style="background:#e74c3c"></i>x1(mm)</span>
+          <span><i style="background:#2ecc71"></i>v1(dm/s)</span>
+          <span><i style="background:#3456c8"></i>a1(m/s²)</span>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="motionChart"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-legend">
+          <span><i style="background:#e74c3c"></i>E弹(J)</span>
+          <span><i style="background:#2ecc71"></i>E动(J)</span>
+          <span><i style="background:#3456c8"></i>E动+E弹(J)</span>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="energyChart"></canvas></div>
+      </div>
+    </aside>
+  </div>
+
+  <button class="guide-btn" id="guideBtn">引导说明</button>
+  <div class="mask" id="mask">
+    <div class="modal">
+      <h3>单弹簧振子 · 使用说明</h3>
+      <p>1. 在中间舞台用鼠标或手指<strong>拖动小球</strong>设定初始位移，松手后从静止释放。</p>
+      <p>2. 左侧可调节<strong>场景缩放、劲度系数 k、阻尼系数 γ、小球质量 m</strong>，实时生效。</p>
+      <p>3. 新增<strong>仿真速度</strong>滑块：放慢可看清振动细节，加快可快速比较不同参数。</p>
+      <p>4. 右侧上方为位移/速度/加速度随时间变化，下方为弹性势能、动能与总能量曲线；有阻尼时总能量逐渐衰减。</p>
+      <p>5. 点击播放/暂停控制运动，重置键回到初始位置；底部按钮可切换平衡位置、位置与位移标注。</p>
+      <button class="close" id="closeGuide">完成</button>
+    </div>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){return document.getElementById(id)};
+
+  // ---------- 参数与状态 ----------
+  var P = {zoom:1, speed:1, k:200, gamma:0, m:0.1};   // m: kg
+  var S = {x:0.1144, v:0, t:0, running:false, armed:false, show:{eq:true,pos:true,disp:true}};
+  var hist = [];                 // {t,x,v,a,Ep,Ek}
+  var WIN = 0.12;                // 图表时间窗(仿真秒)——与原版一致，约显示一个周期
+  var MAX_X = 0.2;               // 初始位移上限(m)
+  var SAMPLE_DT = 0.0002;        // 采样间隔(仿真秒)，与积分同量级，保证曲线平滑
+  // 速度基准：原版每帧推进 1000×1e-6=0.001s（约 0.06×实时），高仿按真实时间推进。
+  // 乘 0.1 后，滑块 1X 的实际速度≈原版 1X，滑块读数与原版一一对应。
+  var SPEED_SCALE = 0.1;
+
+  function accel(x,v){ return (-P.k*x - P.gamma*v)/P.m; }
+  function omega0(){ return Math.sqrt(P.k/P.m); }
+  function period(){
+    var w0=omega0(), b=P.gamma/(2*P.m), w2=w0*w0-b*b;
+    return w2>0 ? 2*Math.PI/Math.sqrt(w2) : null;
+  }
+  function step(dt){
+    var x=S.x,v=S.v,m=P.m,k=P.k,g=P.gamma;
+    function f(xx,vv){return {dx:vv,dv:(-k*xx-g*vv)/m};}
+    var a1=f(x,v), a2=f(x+a1.dx*dt/2,v+a1.dv*dt/2),
+        a3=f(x+a2.dx*dt/2,v+a2.dv*dt/2), a4=f(x+a3.dx*dt,v+a3.dv*dt);
+    S.x += dt/6*(a1.dx+2*a2.dx+2*a3.dx+a4.dx);
+    S.v += dt/6*(a1.dv+2*a2.dv+2*a3.dv+a4.dv);
+    S.t += dt;
+  }
+  function sample(){
+    var Ep=0.5*P.k*S.x*S.x, Ek=0.5*P.m*S.v*S.v;
+    hist.push({t:S.t,x:S.x,v:S.v,a:accel(S.x,S.v),Ep:Ep,Ek:Ek});
+    var cut=S.t-WIN;
+    while(hist.length>2 && hist[0].t<cut) hist.shift();
+    if(hist.length>4000) hist.splice(0,hist.length-4000);
+  }
+  // 静止状态：整窗填充当前恒定值（位移不变、速度为零），图表显示水平线，数据不动
+  function seedHistory(){
+    hist.length=0;
+    var x=S.x, v=0, a=accel(x,v), Ep=0.5*P.k*x*x, Ek=0;
+    var N=Math.ceil(WIN/SAMPLE_DT);
+    for(var i=0;i<=N;i++){
+      hist.push({t:i*SAMPLE_DT, x:x, v:v, a:a, Ep:Ep, Ek:Ek});
+    }
+    S.armed=false;
+  }
+  function reset(x0){
+    S.x = x0==null?0.1144:x0; S.v=0; S.t=0; S.running=false;
+    seedHistory(); syncPlay(); drawAll();
+  }
+
+  // ---------- 画布工具 ----------
+  function fit(cv){
+    var r=cv.getBoundingClientRect(), dpr=Math.min(devicePixelRatio||1,2);
+    var w=Math.max(1,Math.round(r.width)), h=Math.max(1,Math.round(r.height));
+    if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;}
+    var ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+    return {ctx:ctx,w:w,h:h};
+  }
+  var simCv=$('sim');
+  var eqRatio=0.62, pxPerM=1100;  // 像素/米（1×缩放）
+  var WALL_X=46, SPRING_LEN=0.5;  // 弹簧长度系数：缩短为原来的一半
+  function radiusOf(h){return Math.max(20,Math.min(34,h*0.09));}
+  // 弹簧自然长度 = 平衡位置 - 墙 - 球半径；缩短一半后平衡位置相应左移
+  function eqXof(w,h){return (w*eqRatio + WALL_X + radiusOf(h))/2;}
+
+  function drawScene(){
+    var g=fit(simCv), ctx=g.ctx, W=g.w, H=g.h;
+    ctx.clearRect(0,0,W,H);
+    // 场景缩放：以舞台中心为锚点，整体放大主画面（球、弹簧、墙、地面一起放大）
+    var anchorX=eqXof(W,H), anchorY=H*0.62;
+    ctx.save();
+    ctx.translate(anchorX,anchorY);
+    ctx.scale(P.zoom,P.zoom);
+    ctx.translate(-anchorX,-anchorY);
+    var wallX=WALL_X, groundY=H*0.66, R=radiusOf(H);
+    var eqX=eqXof(W,H), ppm=pxPerM;
+    var ballX=Math.max(wallX+R+6,Math.min(W-R-6, eqX+S.x*ppm));
+    var ballY=groundY-R-4;
+
+    // 地面
+    ctx.strokeStyle='#4b5563';ctx.lineWidth=4;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(wallX,groundY);ctx.lineTo(W-14,groundY);ctx.stroke();
+    // 墙
+    ctx.fillStyle='#4b5563';ctx.fillRect(wallX-10,groundY-H*0.34,10,H*0.34);
+    ctx.strokeStyle='#9aa3af';ctx.lineWidth=1.5;
+    for(var i=0;i<6;i++){var yy=groundY-H*0.34+i*(H*0.34/6)+6;ctx.beginPath();ctx.moveTo(wallX-10,yy);ctx.lineTo(wallX-18,yy-7);ctx.stroke();}
+
+    // 弹簧（1:1 复刻原版：螺旋线圈 + 纵向灰→黑→灰金属渐变）
+    var sx=wallX, ex=ballX-R, coils=7, span=Math.max(24,ex-sx), amp=13;
+    var coilW=span/coils*0.86;                 // 单个线圈的水平宽度
+    var lead=Math.min(10,span*0.06);           // 两端直线段
+    // 纵向渐变：与原版 page4-paint1 完全一致（灰128→黑0→灰128）
+    var metal=ctx.createLinearGradient(0,ballY-amp,0,ballY+amp);
+    metal.addColorStop(0,   'rgb(128,128,128)');
+    metal.addColorStop(0.5, 'rgb(0,0,0)');
+    metal.addColorStop(1,   'rgb(128,128,128)');
+    ctx.beginPath();
+    ctx.moveTo(sx,ballY);ctx.lineTo(sx+lead,ballY);   // 左侧引出线
+    // 连续螺旋：沿 x 前进，y 按余弦上下摆动，形成一圈圈椭圆线圈
+    var coilStart=sx+lead, coilEnd=ex-lead, coilSpan=coilEnd-coilStart;
+    var steps=coils*24;
+    for(var i=0;i<=steps;i++){
+      var u=i/steps;
+      var xx=coilStart+coilSpan*u;
+      var yy=ballY-amp*Math.cos(u*coils*2*Math.PI);
+      ctx.lineTo(xx,yy);
+    }
+    ctx.lineTo(ex,ballY);                               // 右侧引出线接到小球
+    ctx.strokeStyle=metal;ctx.lineWidth=Math.max(1.5,Math.min(3,H*0.014)*0.6);
+    ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+
+    // 平衡位置虚线
+    if(S.show.eq){
+      ctx.save();ctx.setLineDash([5,5]);ctx.strokeStyle='#ef4444';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(eqX,groundY-H*0.3);ctx.lineTo(eqX,groundY+6);ctx.stroke();ctx.restore();
+      ctx.fillStyle='#ef4444';ctx.font='12px "Microsoft YaHei"';ctx.textAlign='center';
+      ctx.fillText('平衡位置',eqX,groundY-H*0.3-8);
+    }
+    // 位移标注
+    if(S.show.disp && Math.abs(S.x)>0.001){
+      var ay=groundY+20,dir=ballX>=eqX?1:-1;
+      ctx.strokeStyle='#f59e0b';ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.moveTo(eqX,ay);ctx.lineTo(ballX,ay);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(ballX,ay);ctx.lineTo(ballX-dir*8,ay-4);ctx.lineTo(ballX-dir*8,ay+4);ctx.closePath();ctx.fillStyle='#f59e0b';ctx.fill();
+      ctx.fillStyle='#b45309';ctx.font='bold 12px "Microsoft YaHei"';ctx.textAlign=dir>0?'left':'right';
+      ctx.fillText('Δx = '+(S.x*1000).toFixed(1)+'mm',(eqX+ballX)/2,ay-6);
+    }
+    // 位置标记
+    if(S.show.pos){
+      ctx.fillStyle='#1890ff';ctx.font='12px "Microsoft YaHei"';ctx.textAlign='center';
+      ctx.fillText('小球1位置',ballX,ballY-R-30);
+    }
+    // 小球
+    var bg=ctx.createRadialGradient(ballX-R*0.35,ballY-R*0.4,R*0.1,ballX,ballY,R);
+    bg.addColorStop(0,'#7dd3fc');bg.addColorStop(.5,'#1890ff');bg.addColorStop(1,'#0c6dc4');
+    ctx.fillStyle=bg;ctx.beginPath();ctx.arc(ballX,ballY,R,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='bold 12px "Microsoft YaHei"';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('小球1',ballX,ballY);ctx.textBaseline='alphabetic';
+    // 数值标签
+    ctx.fillStyle='rgba(0,0,0,.75)';roundRect(ctx,wallX+4,groundY-H*0.34-4,74,24,5);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='bold 13px sans-serif';ctx.textAlign='left';
+    ctx.fillText(Math.abs(S.x).toFixed(4)+' m',wallX+12,groundY-H*0.34+12);
+    ctx.restore();
+  }
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+  }
+
+  // ---------- 图表 ----------
+  var chartZoom = {motion:1, energy:1};   // 缩放倍数（>1 放大时间轴）
+  function drawChart(cv,series,zeroLine,kind){
+    var g=fit(cv),ctx=g.ctx,W=g.w,H=g.h;
+    ctx.clearRect(0,0,W,H);
+    var L=34,R=10,T=10,B=26,x0=L,x1=W-R,y0=T,y1=H-B;
+    var span = WIN/chartZoom[kind];                       // 当前可视时间跨度
+    var tMax = Math.max(span, S.t);                       // 右端时间
+    var tMin = tMax - span;                               // 左端时间
+
+    // 网格
+    ctx.strokeStyle='#e5e7eb';ctx.lineWidth=1;
+    for(var i=0;i<=4;i++){var yy=y0+(y1-y0)*i/4;ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(x1,yy);ctx.stroke();}
+    for(var j=0;j<=6;j++){var xx=x0+(x1-x0)*j/6;ctx.beginPath();ctx.moveTo(xx,y0);ctx.lineTo(xx,y1);ctx.stroke();}
+    if(zeroLine){ctx.strokeStyle='#cbd5e1';ctx.beginPath();ctx.moveTo(x0,(y0+y1)/2);ctx.lineTo(x1,(y0+y1)/2);ctx.stroke();}
+
+    // 横轴：绝对时间刻度（与原版一致），保留 3 位小数
+    ctx.fillStyle='#9aa3af';ctx.font='9px sans-serif';ctx.textAlign='center';
+    for(var j=0;j<=6;j++){
+      var tv=tMin+span*j/6, xx=x0+(x1-x0)*j/6;
+      ctx.fillText(tv>=0?tv.toFixed(3):'0',xx,H-14);
+    }
+    ctx.font='10px sans-serif';ctx.fillText('t(s)',(x0+x1)/2,H-3);
+
+    // 纵轴刻度（每条曲线各自量程，标注在左侧）
+    var scales = series.map(function(s){
+      var max=0;
+      for(var i=0;i<hist.length;i++){var val=Math.abs(s.get(hist[i]));if(isFinite(val)&&val>max)max=val;}
+      return max>0?max:1;
+    });
+    if(zeroLine){
+      ctx.textAlign='right';ctx.fillStyle='#9aa3af';ctx.font='9px sans-serif';
+      ctx.fillText(fmtAxis(scales[0]),x0-3,y0+10);
+      ctx.fillText('0',x0-3,(y0+y1)/2+3);
+      ctx.fillText('−'+fmtAxis(scales[0]),x0-3,y1);
+    }else{
+      ctx.textAlign='right';ctx.fillStyle='#9aa3af';ctx.font='9px sans-serif';
+      ctx.fillText(fmtAxis(scales[2]),x0-3,y0+10);
+      ctx.fillText('0',x0-3,y1+3);
+    }
+
+    // 曲线
+    var pts=hist.filter(function(p){return p.t>=tMin-0.001 && p.t<=tMax+0.001;});
+    if(pts.length<2)return;
+    series.forEach(function(s,si){
+      var sc=scales[si];
+      ctx.strokeStyle=s.color;ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';
+      ctx.beginPath();var started=false;
+      pts.forEach(function(p){
+        var xx=x0+(x1-x0)*(p.t-tMin)/span;
+        var val=s.get(p)/sc;
+        var yy=zeroLine?(y0+y1)/2-val*(y1-y0)/2*0.92 : y1-val*(y1-y0)*0.92;
+        if(!isFinite(yy))return;
+        if(!started){ctx.moveTo(xx,yy);started=true;}else ctx.lineTo(xx,yy);
+      });
+      ctx.stroke();
+    });
+  }
+  function fmtAxis(v){
+    if(v>=100)return v.toFixed(0);
+    if(v>=10)return v.toFixed(1);
+    if(v>=1)return v.toFixed(2);
+    return v.toFixed(3);
+  }
+  function drawMotion(){
+    drawChart($('motionChart'),[
+      {color:'#e74c3c',get:function(p){return p.x*1000;}},
+      {color:'#2ecc71',get:function(p){return p.v;}},
+      {color:'#3456c8',get:function(p){return p.a;}}
+    ],true,'motion');
+  }
+  function drawEnergy(){
+    drawChart($('energyChart'),[
+      {color:'#e74c3c',get:function(p){return p.Ep;}},
+      {color:'#2ecc71',get:function(p){return p.Ek;}},
+      {color:'#3456c8',get:function(p){return p.Ep+p.Ek;}}
+    ],false,'energy');
+  }
+  function drawAll(){drawScene();drawMotion();drawEnergy();}
+
+  // ---------- 控件 ----------
+  function bindSlider(id,key,fmt,scale){
+    var el=$(id), out=$('v_'+id);
+    el.addEventListener('input',function(){
+      var raw=parseFloat(el.value);
+      P[key]=scale?scale(raw):raw;
+      out.textContent=fmt(raw);
+      drawAll();
+    });
+  }
+  bindSlider('zoom','zoom',function(v){return v.toFixed(1);});
+  bindSlider('speed','speed',function(v){return v.toFixed(1);});
+  bindSlider('k','k',function(v){return String(v);});
+  bindSlider('gamma','gamma',function(v){return v.toFixed(1);});
+  bindSlider('m','m',function(v){return String(v);},function(v){return v/1000;});
+
+  function toggleBtn(id,key){
+    var b=$(id);
+    b.addEventListener('click',function(){S.show[key]=!S.show[key];b.classList.toggle('off',!S.show[key]);drawScene();});
+  }
+  toggleBtn('btnEq','eq');toggleBtn('btnPos','pos');toggleBtn('btnDisp','disp');
+
+  var playIcon=$('playIcon');
+  function syncPlay(){
+    playIcon.innerHTML=S.running
+      ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>'
+      : '<path d="M8 5v14l11-7z"/>';
+  }
+  $('playBtn').addEventListener('click',function(){
+    S.running=!S.running;
+    if(S.running && !S.armed){ hist.length=0; S.t=0; S.armed=true; }  // 首次播放：丢弃静止线，开始真实记录
+    syncPlay();
+  });
+  $('resetBtn').addEventListener('click',function(){reset();});
+
+  $('guideBtn').addEventListener('click',function(){$('mask').classList.add('show');});
+  $('closeGuide').addEventListener('click',function(){$('mask').classList.remove('show');});
+  $('mask').addEventListener('click',function(e){if(e.target===$('mask'))$('mask').classList.remove('show');});
+
+
+  // ---------- 拖动小球 ----------
+  var dragging=false;
+  function screenToLogical(ev){
+    var r=simCv.getBoundingClientRect();
+    var ax=eqXof(r.width,r.height), ay=r.height*0.62, z=P.zoom;
+    return {
+      x:(ev.clientX-r.left-ax)/z+ax,
+      y:(ev.clientY-r.top-ay)/z+ay,
+      w:r.width, h:r.height
+    };
+  }
+  function nearBall(ev){
+    var L=screenToLogical(ev), eqX=eqXof(L.w,L.h), ppm=pxPerM;
+    var bx=eqX+S.x*ppm, by=L.h*0.66-radiusOf(L.h)-4;
+    var tol=48/P.zoom;
+    return Math.abs(L.x-bx)<tol && Math.abs(L.y-by)<tol;
+  }
+  function toX(ev){
+    var L=screenToLogical(ev), eqX=eqXof(L.w,L.h), ppm=pxPerM;
+    var x=(L.x-eqX)/ppm;
+    return Math.max(-MAX_X,Math.min(MAX_X,x));
+  }
+  simCv.addEventListener('pointerdown',function(ev){
+    if(!nearBall(ev))return;
+    dragging=true;simCv.classList.add('drag');
+    try{simCv.setPointerCapture(ev.pointerId);}catch(e){}
+    S.v=0;S.t=0;S.x=toX(ev);seedHistory();drawAll();
+  });
+  simCv.addEventListener('pointermove',function(ev){
+    if(!dragging)return;
+    S.x=toX(ev);S.v=0;
+    seedHistory();drawAll();
+  });
+  function endDrag(ev){if(!dragging)return;dragging=false;simCv.classList.remove('drag');try{simCv.releasePointerCapture(ev.pointerId);}catch(e){}seedHistory();drawAll();}
+  simCv.addEventListener('pointerup',endDrag);
+  simCv.addEventListener('pointercancel',endDrag);
+  simCv.addEventListener('lostpointercapture',function(){dragging=false;simCv.classList.remove('drag');});
+
+  // ---------- 主循环 ----------
+  var last=0;
+  function fmt(v){if(!isFinite(v))return '—';if(Math.abs(v)<0.005)return '0.00';if(Math.abs(v)>=10000)return v.toExponential(1);return v.toFixed(2);}
+  function frame(ts){
+    if(!last)last=ts;
+    var real=Math.min(0.05,(ts-last)/1000);last=ts;
+    if(S.running&&!dragging){
+      var simDt=real*P.speed*SPEED_SCALE;
+      var sub=Math.max(1,Math.min(2000,Math.ceil(simDt/SAMPLE_DT)));
+      var h=simDt/sub;
+      for(var i=0;i<sub;i++){ step(h); sample(); }
+    }
+    drawAll();
+    $('stopwatchText').textContent=S.t.toFixed(2)+'s';
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize',drawAll);
+  reset();syncPlay();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
