@@ -24,10 +24,10 @@
 
   /* 主体三栏 */
   .main{display:flex;height:calc(100vh - 54px)}
-  .aside{width:300px;min-width:300px;background:var(--panel);border:1px solid var(--line);overflow-y:auto}
+  .aside{width:300px;min-width:300px;background:var(--panel);border:1px solid var(--line);overflow-y:auto;padding-bottom:56px}
   .aside::-webkit-scrollbar{width:6px}.aside::-webkit-scrollbar-thumb{background:#c3ccd8;border-radius:3px}
   .stage{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff;position:relative}
-  .right{width:300px;min-width:300px;display:flex;flex-direction:column;background:#f0f2f5;border-left:1px solid var(--line)}
+  .right{width:420px;min-width:420px;display:flex;flex-direction:column;background:#f0f2f5;border-left:1px solid var(--line)}
 
   .param-title{padding:14px 18px 8px;font-size:16px;font-weight:700;color:#1f2937}
   .param-title .bar{display:inline-block;width:5px;height:16px;background:linear-gradient(#1890ff,#52c41a);border-radius:2px;margin-right:8px;vertical-align:-2px}
@@ -62,13 +62,17 @@
   .icon-btn:hover{background:#e6f7ff}
 
   /* 右侧图表 */
-  .chart-box{flex:1;display:flex;flex-direction:column;margin:8px;background:#fff;border:1px solid #e2e8f0;border-radius:3px;min-height:0}
-  .chart-legend{display:flex;gap:10px;flex-wrap:wrap;padding:6px 8px 2px;font-size:11px;color:#475569}
-  .chart-legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:3px;margin-right:3px}
+  .right.maximized{position:fixed;left:0;right:0;top:54px;bottom:0;width:auto;min-width:0;z-index:25;flex-direction:row;background:#f0f2f5;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  .chart-box{flex:1;display:flex;flex-direction:column;margin:8px;background:#fff;border:1px solid #e2e8f0;border-radius:3px;min-height:0;position:relative;cursor:zoom-in}
+  .chart-box::after{content:"双击放大";position:absolute;right:8px;top:6px;font-size:10px;color:#94a3b8;pointer-events:none}
+  .right.maximized .chart-box{cursor:zoom-out;margin:10px}
+  .right.maximized .chart-box::after{content:"双击还原"}
+  .chart-legend{display:flex;gap:14px;flex-wrap:wrap;padding:8px 10px 4px;font-size:13px;color:#475569}
+  .chart-legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:3px;margin-right:4px}
   .chart-canvas-wrap{flex:1;min-height:0;position:relative}
   .chart-canvas-wrap canvas{width:100%;height:100%;display:block}
 
-  .guide-btn{position:fixed;right:18px;bottom:16px;background:linear-gradient(#40a9ff,#1890ff);color:#fff;border:none;border-radius:6px;padding:10px 18px;font-size:14px;cursor:pointer;box-shadow:0 4px 12px rgba(24,144,255,.4);z-index:20}
+  .guide-btn{position:fixed;left:18px;bottom:16px;background:linear-gradient(#40a9ff,#1890ff);color:#fff;border:none;border-radius:6px;padding:10px 18px;font-size:14px;cursor:pointer;box-shadow:0 4px 12px rgba(24,144,255,.4);z-index:20}
   .mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:30}
   .mask.show{display:flex}
   .modal{background:#fff;border-radius:10px;max-width:560px;width:90%;padding:22px 26px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
@@ -76,7 +80,7 @@
   .modal p{font-size:13px;line-height:1.9;color:#475569;margin-bottom:8px}
   .modal .close{margin-top:14px;background:#1890ff;color:#fff;border:none;border-radius:5px;padding:8px 20px;cursor:pointer}
   .hint{position:absolute;left:12px;top:10px;font-size:12px;color:#94a3b8;pointer-events:none}
-  @media (max-width:1000px){.right{width:240px;min-width:240px}.aside{width:250px;min-width:250px}}
+  @media (max-width:1000px){.right{width:320px;min-width:320px}.aside{width:250px;min-width:250px}}
 </style>
 </head>
 <body>
@@ -187,6 +191,7 @@
       <p>3. 新增<strong>仿真速度</strong>滑块：放慢可看清振动细节，加快可快速比较不同参数。</p>
       <p>4. 右侧上方为位移/速度/加速度随时间变化，下方为弹性势能、动能与总能量曲线；有阻尼时总能量逐渐衰减。</p>
       <p>5. 点击播放/暂停控制运动，重置键回到初始位置；底部按钮可切换平衡位置、位置与位移标注。</p>
+      <p>6. <strong>双击右侧任一图表</strong>可全屏放大（再双击或按 Esc 还原），便于课堂投屏看清位移、速度、加速度与能量曲线。</p>
       <button class="close" id="closeGuide">完成</button>
     </div>
   </div>
@@ -357,7 +362,8 @@
   function drawChart(cv,series,zeroLine,kind){
     var g=fit(cv),ctx=g.ctx,W=g.w,H=g.h;
     ctx.clearRect(0,0,W,H);
-    var L=34,R=10,T=10,B=26,x0=L,x1=W-R,y0=T,y1=H-B;
+    var big=document.querySelector('.right').classList.contains('maximized');
+    var L=big?56:44, R=big?20:14, T=big?18:14, B=big?42:34, x0=L,x1=W-R,y0=T,y1=H-B;
     var span = WIN/chartZoom[kind];                       // 当前可视时间跨度
     var tMax = Math.max(span, S.t);                       // 右端时间
     var tMin = tMax - span;                               // 左端时间
@@ -369,12 +375,12 @@
     if(zeroLine){ctx.strokeStyle='#cbd5e1';ctx.beginPath();ctx.moveTo(x0,(y0+y1)/2);ctx.lineTo(x1,(y0+y1)/2);ctx.stroke();}
 
     // 横轴：绝对时间刻度（与原版一致），保留 3 位小数
-    ctx.fillStyle='#9aa3af';ctx.font='9px sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#8792a2';ctx.font=(big?14:11)+'px sans-serif';ctx.textAlign='center';
     for(var j=0;j<=6;j++){
       var tv=tMin+span*j/6, xx=x0+(x1-x0)*j/6;
-      ctx.fillText(tv>=0?tv.toFixed(3):'0',xx,H-14);
+      ctx.fillText(tv>=0?tv.toFixed(3):'0',xx,H-(big?24:19));
     }
-    ctx.font='10px sans-serif';ctx.fillText('t(s)',(x0+x1)/2,H-3);
+    ctx.font=(big?15:12)+'px sans-serif';ctx.fillText('t(s)',(x0+x1)/2,H-(big?5:4));
 
     // 纵轴刻度（每条曲线各自量程，标注在左侧）
     var scales = series.map(function(s){
@@ -383,14 +389,14 @@
       return max>0?max:1;
     });
     if(zeroLine){
-      ctx.textAlign='right';ctx.fillStyle='#9aa3af';ctx.font='9px sans-serif';
-      ctx.fillText(fmtAxis(scales[0]),x0-3,y0+10);
-      ctx.fillText('0',x0-3,(y0+y1)/2+3);
-      ctx.fillText('−'+fmtAxis(scales[0]),x0-3,y1);
+      ctx.textAlign='right';ctx.fillStyle='#8792a2';ctx.font=(big?14:11)+'px sans-serif';
+      ctx.fillText(fmtAxis(scales[0]),x0-(big?7:5),y0+(big?15:12));
+      ctx.fillText('0',x0-(big?7:5),(y0+y1)/2+(big?5:4));
+      ctx.fillText('−'+fmtAxis(scales[0]),x0-(big?7:5),y1);
     }else{
-      ctx.textAlign='right';ctx.fillStyle='#9aa3af';ctx.font='9px sans-serif';
-      ctx.fillText(fmtAxis(scales[2]),x0-3,y0+10);
-      ctx.fillText('0',x0-3,y1+3);
+      ctx.textAlign='right';ctx.fillStyle='#8792a2';ctx.font=(big?14:11)+'px sans-serif';
+      ctx.fillText(fmtAxis(scales[2]),x0-(big?7:5),y0+(big?15:12));
+      ctx.fillText('0',x0-(big?7:5),y1+(big?5:4));
     }
 
     // 曲线
@@ -398,7 +404,7 @@
     if(pts.length<2)return;
     series.forEach(function(s,si){
       var sc=scales[si];
-      ctx.strokeStyle=s.color;ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';
+      ctx.strokeStyle=s.color;ctx.lineWidth=big?3.6:2.8;ctx.lineJoin='round';ctx.lineCap='round';
       ctx.beginPath();var started=false;
       pts.forEach(function(p){
         var xx=x0+(x1-x0)*(p.t-tMin)/span;
@@ -526,6 +532,19 @@
     $('stopwatchText').textContent=S.t.toFixed(2)+'s';
     requestAnimationFrame(frame);
   }
+
+  // 双击右侧图表：全屏放大/还原，便于课堂投屏观察四条时间曲线
+  var rightEl=document.querySelector('.right');
+  function toggleChartMax(){
+    rightEl.classList.toggle('maximized');
+    drawAll();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.chart-box'),function(box){
+    box.addEventListener('dblclick',toggleChartMax);
+  });
+  window.addEventListener('keydown',function(ev){
+    if(ev.key==='Escape' && rightEl.classList.contains('maximized')) toggleChartMax();
+  });
 
   window.addEventListener('resize',drawAll);
   reset();syncPlay();requestAnimationFrame(frame);
