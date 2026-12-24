@@ -200,7 +200,8 @@ const featured = [
   }
 }
 function showViewer(){ viewer.style.display='block'; fitViewer(); }
-  function hideViewer(fromPop){ viewer.style.display='none'; viewer.src='about:blank'; loading.classList.remove('show'); if(!fromPop) setHash('', true); }
+  function navViewer(url){ try{ if(viewer.getAttribute('src') && viewer.contentWindow){ viewer.contentWindow.location.replace(url); } else { viewer.src=url; } }catch(e){ viewer.src=url; } }
+  function hideViewer(fromPop){ viewer.style.display='none'; navViewer('about:blank'); loading.classList.remove('show'); if(!fromPop) setHash('', true); }
   function expUrl(coll, exp){
     if(coll === 'root') return './' + exp.split('/').map(encodeURIComponent).join('/');
     const file = (coll === 'f01') ? exp : (exp + '.html');
@@ -237,7 +238,7 @@ function showViewer(){ viewer.style.display='block'; fitViewer(); }
     }
   };
     viewer.onerror=function(){ loading.classList.remove('show'); };
-    viewer.src = expUrl(coll, exp);
+    navViewer(expUrl(coll, exp));
     showViewer();
   }
   function openExp(coll, exp){ loadExp(coll, exp, true); }
@@ -383,7 +384,13 @@ function showViewer(){ viewer.style.display='block'; fitViewer(); }
   // 刷新或分享链接时自动恢复上次打开的演示
   (function(){
     var h = readHash();
-    if(h) loadExp(h.coll, h.exp, false);
+    if(h){
+      // 从外部链接/新标签直接打开带 hash 的演示页时，历史栈里没有主页条目，
+      // 后退会退回空白页。先把当前条目替换为主页，再压入演示条目，
+      // 使「后退」直接回到站点主页。
+      history.replaceState(null, '', location.pathname + location.search);
+      loadExp(h.coll, h.exp, true);
+    }
   })();
   window.addEventListener('popstate', function(){
     var h = readHash();
