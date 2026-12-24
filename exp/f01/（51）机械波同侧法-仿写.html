@@ -69,25 +69,24 @@
 
 <script>
 "use strict";
-const W = 1160, H = 440, Y0 = 180, X0 = 60, LEN = 1080, STEP = 12, $ = id => document.getElementById(id);
+const W = 1160, H = 440, Y0 = 220, X0 = 60, LEN = 1080, STEP = 10, $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
 
 let A = 100, v = 60, T = 3, rate = 1, simT = 0, playing = true;
 let snap = null, snapT = null;               // 快照 y 数组与时刻
 let showOne = false;
-const NQ = 10;                               // 跟踪的第 N 个质点（间距 STEP px）
+const NQ = 9;                                // 跟踪第 10 个质点（间距 STEP px）
 const hist = [];                             // 跟踪质点 y-t 历史
 
-const K = () => 2 * Math.PI / (v * T);       // k = ω/v = 2π/λ
-const yAt = (x, t) => { const xx = Math.min(x, v * t); if (x > v * t) return 0; return A * Math.sin(2 * Math.PI / T * (t - xx / v)); };
+const yAt = (x, t) => { if (x > v * t) return 0; return A * Math.sin(2 * Math.PI / T * (t - x / v)); };
 const vyAt = (x, t) => { if (x > v * t) return 0; return A * 2 * Math.PI / T * Math.cos(2 * Math.PI / T * (t - x / v)); };
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
   grid();
-  /* 快照（冻结蓝虚线） */
+  /* 快照（冻结蓝虚线，样式与「波的多解性」一致） */
   if (snap) {
-    ctx.strokeStyle = "#3b82f6"; ctx.setLineDash([7, 5]); ctx.lineWidth = 2;
+    ctx.strokeStyle = "#3b82f6"; ctx.setLineDash([6, 5]); ctx.lineWidth = 2;
     ctx.beginPath();
     for (let x = 0; x <= LEN; x += 4) {
       const px = X0 + x, py = Y0 - snap[Math.round(x / STEP)];
@@ -95,46 +94,56 @@ function draw() {
     }
     ctx.stroke(); ctx.setLineDash([]);
   }
-  /* 波形（红点） */
+  /* 波形点阵与同侧法速度箭头 */
   const front = Math.min(v * simT, LEN);
   for (let x = 0; x <= LEN; x += STEP) {
     const y = yAt(x, simT);
-    const up = vyAt(x, simT) > 0;
-    ctx.beginPath(); ctx.arc(X0 + x, Y0 - y, 4, 0, 7);
+    ctx.beginPath(); ctx.arc(X0 + x, Y0 - y, 3.4, 0, 7);
     ctx.fillStyle = x <= front ? "#dc2626" : "#94a3b8"; ctx.fill();
-    /* 速度方向箭头（同侧法）：每 3 点画一个。屏幕y向下为正，vy>0(向上)对应屏幕y减小，故dir取反 */
+    /* 蓝色箭头：质点振动方向 vy>0 向上（屏幕 y 减小），每 3 点画一个 */
     if (x <= front && (x / STEP) % 3 === 0) {
       const vy = vyAt(x, simT);
       if (Math.abs(vy) > 6) {
         const dir = -Math.sign(vy);
-        arrow(X0 + x, Y0 - y + dir * 9, X0 + x, Y0 - y + dir * 26, "#2563eb", null);
+        arrow(X0 + x, Y0 - y + dir * 10, X0 + x, Y0 - y + dir * 28, "#2563eb", null);
       }
     }
   }
-  /* 波前虚线 + 传播方向 */
+  /* 波前虚线 + 波前速度箭头 */
   ctx.strokeStyle = "#dc2626"; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(X0 + front, Y0 - 170); ctx.lineTo(X0 + front, Y0 + 170); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X0 + front, Y0 - 150); ctx.lineTo(X0 + front, Y0 + 150); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = "#dc2626"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("波前", X0 + front, Y0 - 182);
-  arrow(X0 + LEN - 150, Y0 - 150, X0 + LEN - 80, Y0 - 150, "#1f2933", "波传播方向 v", 0, -0.5);
+  const fx = Math.max(X0 + front, X0 + 130);
+  arrow(fx - 14, Y0 - 130, fx + 40, Y0 - 130, "#dc2626", "波前 v");
+  /* 传播方向标注（固定右上，不与时间文字重叠） */
+  arrow(X0 + LEN - 210, Y0 - 130, X0 + LEN - 140, Y0 - 130, "#1f2933", "波传播方向 v");
   /* 平衡线 */
   ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(X0 - 20, Y0); ctx.lineTo(X0 + LEN + 30, Y0); ctx.stroke();
-  ctx.fillStyle = "#94a3b8"; ctx.font = "12px sans-serif"; ctx.textAlign = "left";
-  ctx.fillText("x（平衡位置）", X0 + LEN - 66, Y0 + 18);
-
-  /* 跟踪质点 */
+  ctx.fillStyle = "#94a3b8"; ctx.font = "12px sans-serif"; ctx.textAlign = "right";
+  ctx.fillText("x（平衡位置）", X0 + LEN + 20, Y0 + 20);
+  /* 左端波源（紫色发光，与「波的多解性」一致） */
+  const ys = yAt(0, simT);
+  ctx.save(); ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 8;
+  ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(X0, Y0 - ys, 7, 0, 7); ctx.fill(); ctx.restore();
+  ctx.fillStyle = "#7c3aed"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("波源", X0, Y0 + 170);
+  /* 同侧法图例（左上标注，蓝色箭头含义） */
+  arrow(X0 + 20, Y0 + 150, X0 + 20, Y0 + 122, "#2563eb", null);
+  ctx.fillStyle = "#2563eb"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("质点速度方向（同侧法）", X0 + 34, Y0 + 138);
+  /* 跟踪质点与其 y-t 小图 */
   if (showOne) {
     const xq = NQ * STEP, yq = yAt(xq, simT);
     ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(X0 + xq, Y0 - 160); ctx.lineTo(X0 + xq, Y0 + 160); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(X0 + xq, Y0 - yq, 6, 0, 7); ctx.fill();
+    ctx.save(); ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 8;
+    ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(X0 + xq, Y0 - yq, 6, 0, 7); ctx.fill(); ctx.restore();
     ctx.fillStyle = "#7c3aed"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
     ctx.fillText("第" + (NQ + 1) + "个质点", X0 + xq, Y0 - 172);
-    /* y-t 小图 */
-    const gx = X0 + 640, gy = Y0 + 60, gw = 380, gh = 130;
-    ctx.strokeStyle = "#cbd5e1"; ctx.strokeRect(gx, gy, gw, gh);
+    const gx = 690, gy = 268, gw = 410, gh = 140;
+    ctx.fillStyle = "rgba(255,255,255,.94)"; ctx.fillRect(gx, gy, gw, gh);
+    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1; ctx.strokeRect(gx, gy, gw, gh);
     ctx.strokeStyle = "#e2e8f0";
     ctx.beginPath(); ctx.moveTo(gx, gy + gh / 2); ctx.lineTo(gx + gw, gy + gh / 2); ctx.stroke();
     ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 1.8; ctx.beginPath();
@@ -146,7 +155,7 @@ function draw() {
       st ? ctx.lineTo(px, py) : ctx.moveTo(px, py); st = true;
     }
     ctx.stroke();
-    ctx.fillStyle = "#7c3aed"; ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+    ctx.fillStyle = "#7c3aed"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "left";
     ctx.fillText("y–t（最近 12 s）", gx + 6, gy - 6);
   }
   /* 时间 */
@@ -164,13 +173,13 @@ function grid() {
 }
 function arrow(x1, y1, x2, y2, color, label) {
   const ang = Math.atan2(y2 - y1, x2 - x1);
-  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.4;
   ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x2, y2);
-  ctx.lineTo(x2 - 8 * Math.cos(ang - .45), y2 - 8 * Math.sin(ang - .45));
-  ctx.lineTo(x2 - 8 * Math.cos(ang + .45), y2 - 8 * Math.sin(ang + .45));
+  ctx.lineTo(x2 - 9 * Math.cos(ang - .42), y2 - 9 * Math.sin(ang - .42));
+  ctx.lineTo(x2 - 9 * Math.cos(ang + .42), y2 - 9 * Math.sin(ang + .42));
   ctx.closePath(); ctx.fill();
-  if (label) { ctx.font = "bold 12px sans-serif"; ctx.textAlign = "left"; ctx.fillText(label, x2 + 6, y2 - 6); }
+  if (label) { ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center"; ctx.fillText(label, x2, y2 - 10); }
 }
 
 let last = performance.now();
