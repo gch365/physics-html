@@ -35,12 +35,13 @@
   <div class="graph-box">
     <div class="title">绳波传播 · 快照对比 · 看点：波向右传播，各质点速度方向（蓝箭头）总在波形与传播方向的同侧</div>
     <canvas id="cv" width="1160" height="440"></canvas>
-    <div class="caption">左端波源向上起振，波以速度 v 向右传播（黑箭头）。每个质点只上下振动：其速度方向 vy = ∂y/∂t（蓝色箭头）。"同侧法"判断：质点振动方向与波传播方向位于波形的同一侧——波向右传时，上坡段质点向下振、下坡段质点向上振（即"上坡下、下坡上"）。点「📷 捕获快照」把当前波形冻结成蓝色虚线（"拍照片"），与之后的红色波形对比即可直观看到波形平移与各质点越过的位移；「👁 看一个点」跟踪第 10 个质点（紫色），显示其振动—时间小图，帮助建立"质点不随波迁移"的概念。仿自齐老师动画"机械波同侧法，拍照片"演示视频。</div>
+    <div class="caption">左端波源先向上起振，点「↑ 波源向上起振」可切换为向下起振；波以速度 v 向右传播（黑箭头）。每个质点只上下振动：其速度方向 vy = ∂y/∂t（蓝色箭头）。"同侧法"判断：质点振动方向与波传播方向位于波形的同一侧——波向右传时，上坡段质点向下振、下坡段质点向上振（即"上坡下、下坡上"）。点「📷 捕获快照」把当前波形冻结成蓝色虚线（"拍照片"），与之后的红色波形对比即可直观看到波形平移与各质点越过的位移；「👁 看一个点」跟踪第 10 个质点（紫色），显示其振动—时间小图，帮助建立"质点不随波迁移"的概念。仿自齐老师动画"机械波同侧法，拍照片"演示视频。</div>
   </div>
   <div class="params">
     <h3>动画控制</h3>
     <div class="btns"><button id="snap" class="sec">📷 捕获快照</button><button id="one" class="sec">👁 看一个点</button></div>
     <div class="btns"><button id="play">⏸ 暂停</button><button id="reset" class="sec">⟲ 重置</button><button id="clear" class="sec">🧹 清除快照</button></div>
+    <div class="btns"><button id="dir" class="sec">↑ 波源向上起振</button></div>
     <div class="ctl">
       <div class="lab"><b class="red">振幅 A (px)</b><span id="aV" class="red">100</span></div>
       <input type="range" id="amp" min="40" max="130" step="5" value="100">
@@ -63,23 +64,24 @@
       <div class="row"><span class="k">波前位置</span><span class="v" id="rf">0 px</span></div>
       <div class="row"><span class="k">快照时刻</span><span class="v" id="rsc">未拍摄</span></div>
       <div class="row"><span class="k">跟踪质点</span><span class="v" id="rone">关</span></div>
+      <div class="row"><span class="k">波源起振方向</span><span class="v" id="rdir">向上</span></div>
     </div>
   </div>
 </div>
 
 <script>
 "use strict";
-const W = 1160, H = 440, Y0 = 220, X0 = 60, LEN = 1080, STEP = 10, $ = id => document.getElementById(id);
+const W = 1160, H = 440, Y0 = 220, X0 = 60, LEN = 1080, STEP = 5, $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
 
-let A = 100, v = 60, T = 3, rate = 1, simT = 0, playing = true;
+let A = 100, v = 60, T = 3, rate = 1, simT = 0, playing = true, dir = 1;   // dir=1 向上起振，-1 向下起振
 let snap = null, snapT = null;               // 快照 y 数组与时刻
 let showOne = false;
 const NQ = 9;                                // 跟踪第 10 个质点（间距 STEP px）
 const hist = [];                             // 跟踪质点 y-t 历史
 
-const yAt = (x, t) => { if (x > v * t) return 0; return A * Math.sin(2 * Math.PI / T * (t - x / v)); };
-const vyAt = (x, t) => { if (x > v * t) return 0; return A * 2 * Math.PI / T * Math.cos(2 * Math.PI / T * (t - x / v)); };
+const yAt = (x, t) => { if (x > v * t) return 0; return dir * A * Math.sin(2 * Math.PI / T * (t - x / v)); };
+const vyAt = (x, t) => { if (x > v * t) return 0; return dir * A * 2 * Math.PI / T * Math.cos(2 * Math.PI / T * (t - x / v)); };
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
@@ -94,20 +96,24 @@ function draw() {
     }
     ctx.stroke(); ctx.setLineDash([]);
   }
-  /* 波形点阵与同侧法速度箭头 */
+  /* 波形点阵：已起振红点加密一倍（STEP=5），未起振灰点保持原间距（2×STEP=10） */
   const front = Math.min(v * simT, LEN);
-  for (let x = 0; x <= LEN; x += STEP) {
+  for (let x = 0; x <= front; x += STEP) {
     const y = yAt(x, simT);
-    ctx.beginPath(); ctx.arc(X0 + x, Y0 - y, 3.4, 0, 7);
-    ctx.fillStyle = x <= front ? "#dc2626" : "#94a3b8"; ctx.fill();
-    /* 蓝色箭头：质点振动方向 vy>0 向上（屏幕 y 减小），每 3 点画一个 */
-    if (x <= front && (x / STEP) % 3 === 0) {
+    ctx.beginPath(); ctx.arc(X0 + x, Y0 - y, 2.6, 0, 7);
+    ctx.fillStyle = "#dc2626"; ctx.fill();
+    /* 蓝色箭头：质点振动方向 vy>0 向上（屏幕 y 减小），每 30px 画一个 */
+    if ((x / STEP) % 6 === 0) {
       const vy = vyAt(x, simT);
       if (Math.abs(vy) > 6) {
         const dir = -Math.sign(vy);
         arrow(X0 + x, Y0 - y + dir * 10, X0 + x, Y0 - y + dir * 28, "#2563eb", null);
       }
     }
+  }
+  for (let x = Math.ceil(front / (STEP * 2)) * (STEP * 2); x <= LEN; x += STEP * 2) {
+    ctx.beginPath(); ctx.arc(X0 + x, Y0, 3.4, 0, 7);
+    ctx.fillStyle = "#94a3b8"; ctx.fill();
   }
   /* 波前虚线 + 波前速度箭头 */
   ctx.strokeStyle = "#dc2626"; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5;
@@ -202,6 +208,13 @@ $("snap").onclick = () => {
 $("one").onclick = () => {
   showOne = !showOne; $("rone").textContent = showOne ? "第" + (NQ + 1) + "个" : "关";
   $("one").classList.toggle("sec", !showOne);
+};
+$("dir").onclick = () => {
+  dir = -dir;
+  simT = 0; hist.length = 0; snap = null; snapT = null;
+  $("rsc").textContent = "未拍摄";
+  $("rdir").textContent = dir > 0 ? "向上" : "向下";
+  $("dir").textContent = dir > 0 ? "↑ 波源向上起振" : "↓ 波源向下起振";
 };
 $("amp").oninput = e => { A = +e.target.value; $("aV").textContent = A; };
 $("vel").oninput = e => { v = +e.target.value; $("vV").textContent = v; };
