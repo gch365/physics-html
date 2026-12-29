@@ -253,6 +253,11 @@
         <input type="range" id="L_vRange" min="0.8" max="1.6" step="0.05" value="1.2">
         <span class="val" id="L_vVal">1.20 m/s</span>
       </label>
+      <label class="slider">
+        <span class="k">仿真速度</span>
+        <input type="range" id="L_speedRange" min="0.25" max="3" step="0.05" value="1">
+        <span class="val" id="L_speedVal">1.00×</span>
+      </label>
     </div>
     <div class="row">
       <span class="chips-title">显示</span>
@@ -286,7 +291,7 @@
     </div>
   </div>
 
-  <div class="hint">空格键：开始 / 暂停　　R 键：复位　　拖动滑块可改变频率与波速，观察波长和疏密的变化</div>
+  <div class="hint">空格键：开始 / 暂停　　R 键：复位　　拖动滑块可改变频率与波速，观察波长和疏密的变化<br>仿真速度只调节动画播放快慢（0.25×～3.00× 慢放 / 快放），不改变频率 f、波速 v 与波长 λ</div>
 
 </div>
   </div>
@@ -316,6 +321,11 @@
         <span class="k">波速 v</span>
         <input type="range" id="H_vRange" min="0.8" max="1.6" step="0.05" value="1.2">
         <span class="val" id="H_vVal">1.20 m/s</span>
+      </label>
+      <label class="slider">
+        <span class="k">仿真速度</span>
+        <input type="range" id="H_speedRange" min="0.25" max="3" step="0.05" value="1">
+        <span class="val" id="H_speedVal">1.00×</span>
       </label>
     </div>
     <div class="row">
@@ -349,7 +359,7 @@
     </div>
   </div>
 
-  <div class="hint">空格键：开始 / 暂停　　R 键：复位　　拖动滑块可改变频率与波速，观察波长变化</div>
+  <div class="hint">空格键：开始 / 暂停　　R 键：复位　　拖动滑块可改变频率与波速，观察波长变化<br>仿真速度只调节动画播放快慢（0.25×～3.00× 慢放 / 快放），不改变频率 f、波速 v 与波长 λ</div>
 
 </div>
   </div>
@@ -364,6 +374,8 @@
   var ctx = cv.getContext('2d');
   var stage = document.getElementById('L_stage');
   var FONT = '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+  // 纵波 / 横波共享的仿真速度倍率，切换标签时保持一致
+  var SIM = window.__waveSim || (window.__waveSim = { speed: 1 });
 
   var S = {
     t: 0,
@@ -730,7 +742,7 @@
     last = now;
     if (!isFinite(dt) || dt < 0) dt = 0;
     if (dt > 0.05) dt = 0.05;
-    if (S.playing) S.t += dt;
+    if (S.playing) S.t += dt * SIM.speed;
     draw();
     updateReadouts();
     requestAnimationFrame(loop);
@@ -775,6 +787,26 @@
     vVal.textContent = S.v.toFixed(2) + ' m/s';
     updateReadouts();
   });
+
+  var prefix = vRange.id.charAt(0);
+  var otherPrefix = prefix === 'L' ? 'H' : 'L';
+  var speedRange = document.getElementById(prefix + '_speedRange');
+  var speedVal = document.getElementById(prefix + '_speedVal');
+  var otherRange = document.getElementById(otherPrefix + '_speedRange');
+  var otherVal = document.getElementById(otherPrefix + '_speedVal');
+  function syncSpeedUI(){
+    speedRange.value = SIM.speed;
+    speedVal.textContent = SIM.speed.toFixed(2) + '×';
+    if (otherRange){
+      otherRange.value = SIM.speed;
+      otherVal.textContent = SIM.speed.toFixed(2) + '×';
+    }
+  }
+  speedRange.addEventListener('input', function(){
+    SIM.speed = parseFloat(speedRange.value);
+    syncSpeedUI();
+  });
+  syncSpeedUI();
 
   function bindCb(id, key){
     var el = document.getElementById(id);
@@ -826,6 +858,8 @@
   var stage = document.getElementById('H_stage');
 
   var FONT = '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+  // 与纵波共享仿真速度倍率
+  var SIM = window.__waveSim || (window.__waveSim = { speed: 1 });
 
   var S = {
     t: 0,
@@ -1186,7 +1220,7 @@
     last = now;
     if (!isFinite(dt) || dt < 0) dt = 0;
     if (dt > 0.05) dt = 0.05;
-    if (S.playing) S.t += dt;
+    if (S.playing) S.t += dt * SIM.speed;
     draw();
     updateReadouts();
     requestAnimationFrame(loop);
@@ -1231,6 +1265,26 @@
     vVal.textContent = S.v.toFixed(2) + ' m/s';
     updateReadouts();
   });
+
+  var prefix = vRange.id.charAt(0);
+  var otherPrefix = prefix === 'L' ? 'H' : 'L';
+  var speedRange = document.getElementById(prefix + '_speedRange');
+  var speedVal = document.getElementById(prefix + '_speedVal');
+  var otherRange = document.getElementById(otherPrefix + '_speedRange');
+  var otherVal = document.getElementById(otherPrefix + '_speedVal');
+  function syncSpeedUI(){
+    speedRange.value = SIM.speed;
+    speedVal.textContent = SIM.speed.toFixed(2) + '×';
+    if (otherRange){
+      otherRange.value = SIM.speed;
+      otherVal.textContent = SIM.speed.toFixed(2) + '×';
+    }
+  }
+  speedRange.addEventListener('input', function(){
+    SIM.speed = parseFloat(speedRange.value);
+    syncSpeedUI();
+  });
+  syncSpeedUI();
 
   function bindCb(id, key){
     var el = document.getElementById(id);
