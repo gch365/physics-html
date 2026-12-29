@@ -11,7 +11,27 @@
   #main { display:flex; gap:16px; padding:16px; flex-wrap:wrap; align-items:flex-start; }
   .graph-box { background:#fff; border:1px solid #e3e8ef; border-radius:10px; padding:10px; flex:1 1 560px; min-width:340px; }
   .title { font-size:14px; font-weight:600; margin-bottom:6px; color:#334155; }
-  canvas { width:100%; display:block; background:#fff; border-radius:6px; }
+  .stage { position:relative; }
+  canvas { width:100%; display:block; background:#fff; border-radius:6px; touch-action:none; }
+  canvas.paused { cursor:ns-resize; }
+  canvas.dragging { cursor:grabbing; }
+  /* 主画面右下角控制条：播放/暂停（同一个按键）+ 仿真速度调节 */
+  #stageCtrl {
+    position:absolute; right:14px; bottom:14px; z-index:5;
+    display:flex; align-items:center; gap:8px;
+    background:rgba(255,255,255,.95); border:1px solid #cbd5e1; border-radius:24px;
+    padding:5px 11px 5px 6px; box-shadow:0 3px 14px rgba(15,23,42,.16);
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; font-size:12px; color:#334155;
+  }
+  #stageCtrl #play {
+    border:none; border-radius:18px; background:#1f6feb; color:#fff;
+    padding:7px 14px; font-size:13px; font-weight:600; cursor:pointer; min-width:86px; white-space:nowrap;
+  }
+  #stageCtrl #play:hover { background:#1558c0; }
+  #stageCtrl .spd { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  #stageCtrl .spd b { color:#475569; font-weight:600; }
+  #stageCtrl input[type=range] { width:104px; cursor:pointer; }
+  #stageCtrl #rateFloatV { min-width:38px; text-align:right; font-weight:700; color:#1f6feb; font-variant-numeric:tabular-nums; }
   .params { width:280px; flex:0 0 280px; background:#fff; border:1px solid #e3e8ef; border-radius:10px; padding:14px; }
   .params h3 { margin:0 0 10px; font-size:14px; color:#334155; }
   .btns { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
@@ -33,18 +53,28 @@
 <div id="topbar">机械波同侧法——波形与质点振动方向（GZZX郭老师）</div>
 <div id="main">
   <div class="graph-box">
-    <div class="title">绳波传播 · 快照对比 · 看点：波向右传播，各质点速度方向（蓝箭头）总在波形与传播方向的同侧</div>
-    <canvas id="cv" width="1160" height="440"></canvas>
-    <div class="caption">左端波源先向上起振，点「↑ 波源向上起振」可切换为向下起振；波以速度 v 向右传播（黑箭头）。每个质点只上下振动：其速度方向 vy = ∂y/∂t（蓝色箭头）。"同侧法"判断：质点振动方向与波传播方向位于波形的同一侧——波向右传时，上坡段质点向下振、下坡段质点向上振（即"上坡下、下坡上"）。点「📷 捕获快照」把当前波形冻结成蓝色虚线（"拍照片"），与之后的红色波形对比即可直观看到波形平移与各质点越过的位移；「👁 看一个点」跟踪第 10 个质点（紫色），显示其振动—时间小图，帮助建立"质点不随波迁移"的概念。仿自齐老师动画"机械波同侧法，拍照片"演示视频。</div>
+    <div class="title">绳波传播 · 快照对比 · 看点：无论向左或向右传播，各质点速度方向（蓝箭头）总与波传播方向位于波形的同一侧</div>
+    <div class="stage">
+      <canvas id="cv" width="1160" height="440"></canvas>
+      <div id="stageCtrl">
+        <button id="play" type="button" title="播放 / 暂停（暂停后可拖动任意质点）">⏸ 暂停</button>
+        <span class="spd"><b>速度</b><input type="range" id="rateFloat" min="0.25" max="3" step="0.25" value="1" title="仿真速度"><span id="rateFloatV">1.00×</span></span>
+      </div>
+    </div>
+    <div class="caption">波源先向上起振，点「↑ 波源向上起振」可切换为向下起振；点「→ 向右传播」可切换为「← 向左传播」（波源随之移到右端，波前方向、同侧法口诀与拖动方向均同步改变）。波以速度 v 传播（黑箭头）。每个质点只上下振动：其速度方向 vy = ∂y/∂t（蓝色箭头）。"同侧法"判断：质点振动方向与波传播方向位于波形的同一侧——右行波"上坡下、下坡上"，左行波"上坡上、下坡下"（口诀相反，同侧法始终成立）。<b>暂停后可直接按住并上下拖动绳上任意一个红点：波形沿传播方向平移，其余已起振质点按简谐行波规律跟随上下振动，蓝色速度箭头同步更新</b>（拖动超出当前振幅时振幅自动增大；若在播放中直接拖动画布会先自动暂停）。点「📷 捕获快照」把当前波形冻结成蓝色虚线（"拍照片"），与之后的红色波形对比即可直观看到波形平移与各质点越过的位移；「👁 看一个点」跟踪指定质点（紫色），显示其振动—时间小图，帮助建立"质点不随波迁移"的概念；<b>可直接单击主画面中任意质点，或拖动右侧「跟踪质点」滑块来更换跟踪对象</b>（单击选点不会打断播放，按住拖动仍可手动改变波形）。主画面右下角可一键播放/暂停并调节仿真速度。仿自齐老师动画"机械波同侧法，拍照片"演示视频。</div>
   </div>
   <div class="params">
     <h3>动画控制</h3>
     <div class="btns"><button id="snap" class="sec">📷 捕获快照</button><button id="one" class="sec">👁 看一个点</button></div>
-    <div class="btns"><button id="play">⏸ 暂停</button><button id="reset" class="sec">⟲ 重置</button><button id="clear" class="sec">🧹 清除快照</button></div>
-    <div class="btns"><button id="dir" class="sec">↑ 波源向上起振</button></div>
+    <div class="ctl">
+      <div class="lab"><b class="purple">👁 跟踪质点</b><span class="purple">第 <span id="pickV">10</span> 个 · x=<span id="pickX">45</span> px</span></div>
+      <input type="range" id="pick" min="1" max="217" step="1" value="10" title="选择跟踪质点（也可直接单击主画面中的质点）">
+    </div>
+    <div class="btns"><button id="reset" class="sec">⟲ 重置</button><button id="clear" class="sec">🧹 清除快照</button></div>
+    <div class="btns"><button id="pdir" class="sec">→ 向右传播</button><button id="dir" class="sec">↑ 波源向上起振</button></div>
     <div class="ctl">
       <div class="lab"><b class="red">振幅 A (px)</b><span id="aV" class="red">100</span></div>
-      <input type="range" id="amp" min="40" max="130" step="5" value="100">
+      <input type="range" id="amp" min="40" max="160" step="5" value="100">
     </div>
     <div class="ctl">
       <div class="lab"><b class="blue">波速 v (px/s)</b><span id="vV" class="blue">60</span></div>
@@ -55,7 +85,7 @@
       <input type="range" id="per" min="1" max="6" step="0.25" value="3">
     </div>
     <div class="ctl">
-      <div class="lab"><b>动画速度 (×)</b><span id="rateV">1.0</span></div>
+      <div class="lab"><b>动画速度 (×)</b><span id="rateV">1.00</span></div>
       <input type="range" id="rate" min="0.25" max="3" step="0.25" value="1">
     </div>
     <div class="readout">
@@ -64,7 +94,9 @@
       <div class="row"><span class="k">波前位置</span><span class="v" id="rf">0 px</span></div>
       <div class="row"><span class="k">快照时刻</span><span class="v" id="rsc">未拍摄</span></div>
       <div class="row"><span class="k">跟踪质点</span><span class="v" id="rone">关</span></div>
+      <div class="row"><span class="k">传播方向</span><span class="v" id="rpdir">→ 向右</span></div>
       <div class="row"><span class="k">波源起振方向</span><span class="v" id="rdir">向上</span></div>
+      <div class="row"><span class="k">手动拖动</span><span class="v" id="rdrag">暂停后可拖动</span></div>
     </div>
   </div>
 </div>
@@ -74,14 +106,26 @@
 const W = 1160, H = 440, Y0 = 220, X0 = 60, LEN = 1080, STEP = 5, $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
 
-let A = 100, v = 60, T = 3, rate = 1, simT = 0, playing = true, dir = 1;   // dir=1 向上起振，-1 向下起振
+let A = 100, v = 60, T = 3, rate = 1, simT = 0, playing = true, dir = 1, propDir = 1; // dir=1 向上起振；propDir=1 向右传播，-1 向左传播
 let snap = null, snapT = null;               // 快照 y 数组与时刻
-let showOne = false;
-const NQ = 9;                                // 跟踪第 10 个质点（间距 STEP px）
+let showOne = false, drag = null;            // drag = {x, y} 当前拖动质点（相对坐标，y 向上为正）
+let NQ = 9;                                  // 跟踪质点序号（0 起，默认第 10 个；间距 STEP px）
+const NMAX = Math.floor(LEN / STEP);         // 可选最大序号（第 NMAX+1 个质点）
 const hist = [];                             // 跟踪质点 y-t 历史
 
-const yAt = (x, t) => { if (x > v * t) return 0; return dir * A * Math.sin(2 * Math.PI / T * (t - x / v)); };
-const vyAt = (x, t) => { if (x > v * t) return 0; return dir * A * 2 * Math.PI / T * Math.cos(2 * Math.PI / T * (t - x / v)); };
+/* 距波源的距离：右行波源在 x=0，左行波源在 x=LEN；波前未到达处质点静止 */
+const distAt = x => propDir > 0 ? x : LEN - x;
+const phaseAt = (x, t) => 2 * Math.PI / T * (t - distAt(x) / v);
+const yAt = (x, t) => { if (distAt(x) > v * t) return 0; return dir * A * Math.sin(phaseAt(x, t)); };
+const vyAt = (x, t) => { if (distAt(x) > v * t) return 0; return dir * A * 2 * Math.PI / T * Math.cos(phaseAt(x, t)); };
+
+/* 拖动后按解析式重建最近 12 s 的 y-t 历史，避免时间回退造成折线乱序 */
+function rebuildHist() {
+  hist.length = 0;
+  const t0 = Math.max(0, simT - 12);
+  for (let t = t0; t < simT; t += 0.03) hist.push([t, yAt(NQ * STEP, t)]);
+  hist.push([simT, yAt(NQ * STEP, simT)]);
+}
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
@@ -97,13 +141,17 @@ function draw() {
     ctx.stroke(); ctx.setLineDash([]);
   }
   /* 波形点阵：已起振红点加密一倍（STEP=5），未起振灰点保持原间距（2×STEP=10） */
-  const front = Math.min(v * simT, LEN);
-  for (let x = 0; x <= front; x += STEP) {
+  const front = Math.min(v * simT, LEN);           // 已传播距离
+  const frontX = propDir > 0 ? front : LEN - front; // 波前 x 坐标（相对 X0）
+  const xStart = propDir > 0 ? 0 : frontX, xEnd = propDir > 0 ? frontX : LEN;
+  for (let k = Math.ceil(xStart / STEP); k * STEP <= xEnd + 1e-6; k++) {
+    const x = k * STEP;
+    if (distAt(x) > v * simT + 1e-6) continue;
     const y = yAt(x, simT);
     ctx.beginPath(); ctx.arc(X0 + x, Y0 - y, 2.6, 0, 7);
     ctx.fillStyle = "#dc2626"; ctx.fill();
     /* 蓝色箭头：质点振动方向 vy>0 向上（屏幕 y 减小），每 30px 画一个 */
-    if ((x / STEP) % 6 === 0) {
+    if (((propDir > 0 ? x : LEN - x) / STEP) % 6 === 0) {
       const vy = vyAt(x, simT);
       if (Math.abs(vy) > 6) {
         const dir = -Math.sign(vy);
@@ -111,44 +159,67 @@ function draw() {
       }
     }
   }
-  for (let x = Math.ceil(front / (STEP * 2)) * (STEP * 2); x <= LEN; x += STEP * 2) {
-    ctx.beginPath(); ctx.arc(X0 + x, Y0, 3.4, 0, 7);
-    ctx.fillStyle = "#94a3b8"; ctx.fill();
+  const gr = STEP * 2;
+  if (propDir > 0) {
+    for (let x = Math.ceil((frontX + 0.001) / gr) * gr; x <= LEN; x += gr) {
+      ctx.beginPath(); ctx.arc(X0 + x, Y0, 3.4, 0, 7);
+      ctx.fillStyle = "#94a3b8"; ctx.fill();
+    }
+  } else {
+    for (let x = 0; x <= Math.floor((frontX - 0.001) / gr) * gr; x += gr) {
+      ctx.beginPath(); ctx.arc(X0 + x, Y0, 3.4, 0, 7);
+      ctx.fillStyle = "#94a3b8"; ctx.fill();
+    }
   }
-  /* 波前虚线 + 波前速度箭头 */
+  /* 波前虚线 + 波前速度箭头（方向随传播方向翻转） */
   ctx.strokeStyle = "#dc2626"; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(X0 + front, Y0 - 150); ctx.lineTo(X0 + front, Y0 + 150); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X0 + frontX, Y0 - 150); ctx.lineTo(X0 + frontX, Y0 + 150); ctx.stroke();
   ctx.setLineDash([]);
-  const fx = Math.max(X0 + front, X0 + 130);
-  arrow(fx - 14, Y0 - 130, fx + 40, Y0 - 130, "#dc2626", "波前 v");
-  /* 传播方向标注（固定右上，不与时间文字重叠） */
-  arrow(X0 + LEN - 210, Y0 - 130, X0 + LEN - 140, Y0 - 130, "#1f2933", "波传播方向 v");
+  if (propDir > 0) {
+    const fx = Math.max(X0 + frontX, X0 + 130);
+    arrow(fx - 14, Y0 - 130, fx + 40, Y0 - 130, "#dc2626", "波前 v");
+    arrow(X0 + LEN - 210, Y0 - 130, X0 + LEN - 140, Y0 - 130, "#1f2933", "波传播方向 v");
+  } else {
+    const fx = Math.min(X0 + frontX, X0 + LEN - 130);
+    arrow(fx + 14, Y0 - 130, fx - 40, Y0 - 130, "#dc2626", "波前 v");
+    arrow(X0 + 140, Y0 - 130, X0 + 70, Y0 - 130, "#1f2933", "波传播方向 v");
+  }
   /* 平衡线 */
   ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(X0 - 20, Y0); ctx.lineTo(X0 + LEN + 30, Y0); ctx.stroke();
   ctx.fillStyle = "#94a3b8"; ctx.font = "12px sans-serif"; ctx.textAlign = "right";
   ctx.fillText("x（平衡位置）", X0 + LEN + 20, Y0 + 20);
-  /* 左端波源（紫色发光，与「波的多解性」一致） */
-  const ys = yAt(0, simT);
+  /* 波源（紫色发光：右行在左端，左行在右端） */
+  const srcX = propDir > 0 ? 0 : LEN, ys = yAt(srcX, simT);
   ctx.save(); ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 8;
-  ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(X0, Y0 - ys, 7, 0, 7); ctx.fill(); ctx.restore();
+  ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(X0 + srcX, Y0 - ys, 7, 0, 7); ctx.fill(); ctx.restore();
   ctx.fillStyle = "#7c3aed"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("波源", X0, Y0 + 170);
-  /* 同侧法图例（左上标注，蓝色箭头含义） */
-  arrow(X0 + 20, Y0 + 150, X0 + 20, Y0 + 122, "#2563eb", null);
+  ctx.fillText("波源", X0 + srcX, propDir > 0 ? Y0 + 170 : Y0 - 172);
+  /* 同侧法图例（左下标注，蓝色箭头含义与动态口诀） */
+  arrow(X0 + 20, Y0 + 146, X0 + 20, Y0 + 118, "#2563eb", null);
   ctx.fillStyle = "#2563eb"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "left";
-  ctx.fillText("质点速度方向（同侧法）", X0 + 34, Y0 + 138);
-  /* 跟踪质点与其 y-t 小图 */
+  ctx.fillText("质点速度方向（同侧法）", X0 + 34, Y0 + 134);
+  ctx.fillText(propDir > 0 ? "右行：上坡下、下坡上" : "左行：上坡上、下坡下", X0 + 34, Y0 + 156);
+  /* 手动拖动的质点高亮 */
+  if (drag) {
+    const dy = yAt(drag.x, simT);
+    ctx.save();
+    ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(X0 + drag.x, Y0 - dy, 13, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 10;
+    ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(X0 + drag.x, Y0 - dy, 7, 0, 7); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#b45309"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("拖动质点 y=" + dy.toFixed(0), X0 + drag.x, Y0 - dy - 19);
+  }
+  /* 跟踪质点与其 y-t 小图（位置上移，避开右下角控制条；紫点最后绘制以免被小图遮挡） */
   if (showOne) {
-    const xq = NQ * STEP, yq = yAt(xq, simT);
+    const xq = NQ * STEP, yq = yAt(xq, simT), xqPx = X0 + xq;
     ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.moveTo(X0 + xq, Y0 - 160); ctx.lineTo(X0 + xq, Y0 + 160); ctx.stroke(); ctx.setLineDash([]);
-    ctx.save(); ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 8;
-    ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(X0 + xq, Y0 - yq, 6, 0, 7); ctx.fill(); ctx.restore();
-    ctx.fillStyle = "#7c3aed"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("第" + (NQ + 1) + "个质点", X0 + xq, Y0 - 172);
-    const gx = 690, gy = 268, gw = 410, gh = 140;
-    ctx.fillStyle = "rgba(255,255,255,.94)"; ctx.fillRect(gx, gy, gw, gh);
+    ctx.beginPath(); ctx.moveTo(xqPx, Y0 - 160); ctx.lineTo(xqPx, Y0 + 160); ctx.stroke(); ctx.setLineDash([]);
+    /* 小图放在波尚未到达的一侧，尽量不遮住波形 */
+    const gx = propDir > 0 ? 690 : 120, gy = propDir > 0 ? 252 : 185, gw = 410, gh = 110;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(gx, gy, gw, gh);
     ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1; ctx.strokeRect(gx, gy, gw, gh);
     ctx.strokeStyle = "#e2e8f0";
     ctx.beginPath(); ctx.moveTo(gx, gy + gh / 2); ctx.lineTo(gx + gw, gy + gh / 2); ctx.stroke();
@@ -161,8 +232,17 @@ function draw() {
       st ? ctx.lineTo(px, py) : ctx.moveTo(px, py); st = true;
     }
     ctx.stroke();
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(gx, gy - 17, 232, 16);
     ctx.fillStyle = "#7c3aed"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "left";
-    ctx.fillText("y–t（最近 12 s）", gx + 6, gy - 6);
+    ctx.fillText("y–t（最近 12 s）· 第" + (NQ + 1) + "个质点", gx + 6, gy - 6);
+    /* 跟踪质点高亮与编号（最后绘制，始终可见） */
+    ctx.save(); ctx.shadowColor = "#7c3aed"; ctx.shadowBlur = 8;
+    ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(xqPx, Y0 - yq, 6.5, 0, 7); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(xqPx, Y0 - yq, 10, 0, 7); ctx.stroke();
+    ctx.fillStyle = "#7c3aed"; ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = xqPx > W - 70 ? "right" : (xqPx < 70 ? "left" : "center");
+    ctx.fillText("第" + (NQ + 1) + "个质点", xqPx, Y0 - 172);
   }
   /* 时间 */
   ctx.fillStyle = "#334155"; ctx.font = "bold 13px sans-serif"; ctx.textAlign = "right";
@@ -170,7 +250,7 @@ function draw() {
 
   $("rt").textContent = simT.toFixed(2) + " s";
   $("rl").textContent = (v * T).toFixed(0) + " px";
-  $("rf").textContent = front.toFixed(0) + " px";
+  $("rf").textContent = frontX.toFixed(0) + " px";
 }
 function grid() {
   ctx.strokeStyle = "#eef2f7"; ctx.lineWidth = 1;
@@ -188,6 +268,117 @@ function arrow(x1, y1, x2, y2, color, label) {
   if (label) { ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center"; ctx.fillText(label, x2, y2 - 10); }
 }
 
+/* 播放/暂停与速度：主画面右下角唯一按键 + 右侧滑块双向同步 */
+function setPlaying(p) {
+  playing = p;
+  $("play").textContent = playing ? "⏸ 暂停" : "▶ 播放";
+  cv.classList.toggle("paused", !playing);
+  if (!playing) $("rdrag").textContent = "可拖动任意质点";
+  else if (!drag) $("rdrag").textContent = "暂停后可拖动";
+}
+function setRate(x) {
+  rate = Math.max(0.25, Math.min(3, x));
+  $("rate").value = rate; $("rateFloat").value = rate;
+  $("rateV").textContent = rate.toFixed(2);
+  $("rateFloatV").textContent = rate.toFixed(2) + "×";
+}
+$("play").onclick = () => setPlaying(!playing);
+$("rate").oninput = e => setRate(+e.target.value);
+$("rateFloat").oninput = e => setRate(+e.target.value);
+
+/* 跟踪质点选择：滑块或单击主画面任意质点 */
+function updatePickUI() {
+  $("pick").value = NQ + 1;
+  $("pickV").textContent = NQ + 1;
+  $("pickX").textContent = NQ * STEP;
+  $("rone").textContent = showOne ? "第" + (NQ + 1) + "个" : "关";
+  $("one").classList.toggle("sec", !showOne);
+}
+function setShowOne(on) {
+  showOne = on;
+  if (showOne) rebuildHist();
+  updatePickUI();
+}
+function selectPoint(idx) {
+  const i = Math.max(0, Math.min(NMAX, idx));
+  if (!showOne || i !== NQ) {
+    NQ = i;
+    rebuildHist();
+  }
+  setShowOne(true);
+}
+$("one").onclick = () => setShowOne(!showOne);
+$("pick").oninput = e => selectPoint(+e.target.value - 1);
+
+/* 暂停时拖动任意质点：求使 yAt(xd,t)=yd（且波前已越过 xd）且最接近当前时刻的 t，
+   从而整列简谐行波沿传播方向平移，其余已起振质点按行波规律跟随上下振动。
+   轻点（无位移）则选为跟踪质点，不打断播放、不改动波形。 */
+function canvasPt(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+let ptr = null;
+function dragTo(xd, ydRaw) {
+  drag = { x: xd, y: 0 };
+  if (Math.abs(ydRaw) > A) {
+    A = Math.min(+$("amp").max, Math.ceil(Math.abs(ydRaw) / 5) * 5);
+    $("amp").value = A; $("aV").textContent = A;
+  }
+  const yd = Math.max(-A, Math.min(A, ydRaw));
+  drag.y = yd;
+  const w = 2 * Math.PI / T, base = distAt(xd) / v, dt = 2 * Math.PI / w;
+  const s = Math.max(-1, Math.min(1, yd / (dir * A)));
+  const a = Math.asin(s);
+  const cands = [a < 0 ? a + 2 * Math.PI : a, Math.PI - a];
+  let best = simT, bestD = Infinity;
+  for (const ph0 of cands) {
+    const tMin = base + ph0 / w;
+    const k = Math.max(0, Math.round((simT - tMin) / dt));
+    for (const kk of [k, k + 1]) {
+      const t = tMin + kk * dt;
+      if (t >= base && Math.abs(t - simT) < bestD) { bestD = Math.abs(t - simT); best = t; }
+    }
+  }
+  simT = best;
+  if (showOne) rebuildHist();
+  $("rdrag").textContent = "x=" + xd.toFixed(0) + " px, y=" + yd.toFixed(0) + " px";
+}
+cv.addEventListener("pointerdown", e => {
+  if (e.button !== undefined && e.button !== 0) return;
+  const p = canvasPt(e);
+  const xd = Math.max(0, Math.min(LEN, p.x - X0));
+  ptr = { x: xd, cx: e.clientX, cy: e.clientY, wasPlaying: playing, moved: false };
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault();
+});
+cv.addEventListener("pointermove", e => {
+  if (!ptr) return;
+  if (!ptr.moved && Math.hypot(e.clientX - ptr.cx, e.clientY - ptr.cy) < 4) return;
+  if (!ptr.moved) {
+    ptr.moved = true;
+    if (playing) setPlaying(false);
+    cv.classList.add("dragging");
+  }
+  const p = canvasPt(e);
+  dragTo(Math.max(0, Math.min(LEN, p.x - X0)), Y0 - p.y);
+  e.preventDefault();
+});
+function endDrag(e) {
+  if (!ptr) return;
+  const wasClick = e && e.type === "pointerup" && !ptr.moved;
+  const clickedX = ptr.x, wasPlaying = ptr.wasPlaying;
+  ptr = null; drag = null; cv.classList.remove("dragging");
+  if (wasClick) {
+    selectPoint(Math.round(clickedX / STEP));
+    setPlaying(wasPlaying);
+  } else {
+    $("rdrag").textContent = "可拖动任意质点";
+  }
+}
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", endDrag);
+cv.addEventListener("lostpointercapture", endDrag);
+
 let last = performance.now();
 function loop(now) {
   const dt = Math.min((now - last) / 1000, .05); last = now;
@@ -198,20 +389,22 @@ function loop(now) {
   }
   draw(); requestAnimationFrame(loop);
 }
-$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "⏸ 暂停" : "▶ 播放"; };
-$("reset").onclick = () => { simT = 0; hist.length = 0; };
+$("reset").onclick = () => { simT = 0; hist.length = 0; drag = null; ptr = null; };
 $("clear").onclick = () => { snap = null; snapT = null; $("rsc").textContent = "未拍摄"; };
 $("snap").onclick = () => {
   snap = []; for (let x = 0; x <= LEN; x += STEP) snap.push(yAt(x, simT));
   snapT = simT; $("rsc").textContent = "t = " + simT.toFixed(2) + " s";
 };
-$("one").onclick = () => {
-  showOne = !showOne; $("rone").textContent = showOne ? "第" + (NQ + 1) + "个" : "关";
-  $("one").classList.toggle("sec", !showOne);
+$("pdir").onclick = () => {
+  propDir = -propDir;
+  simT = 0; hist.length = 0; snap = null; snapT = null; drag = null; ptr = null;
+  $("rsc").textContent = "未拍摄";
+  $("rpdir").textContent = propDir > 0 ? "→ 向右" : "← 向左";
+  $("pdir").textContent = propDir > 0 ? "→ 向右传播" : "← 向左传播";
 };
 $("dir").onclick = () => {
   dir = -dir;
-  simT = 0; hist.length = 0; snap = null; snapT = null;
+  simT = 0; hist.length = 0; snap = null; snapT = null; drag = null; ptr = null;
   $("rsc").textContent = "未拍摄";
   $("rdir").textContent = dir > 0 ? "向上" : "向下";
   $("dir").textContent = dir > 0 ? "↑ 波源向上起振" : "↓ 波源向下起振";
@@ -219,7 +412,8 @@ $("dir").onclick = () => {
 $("amp").oninput = e => { A = +e.target.value; $("aV").textContent = A; };
 $("vel").oninput = e => { v = +e.target.value; $("vV").textContent = v; };
 $("per").oninput = e => { T = +e.target.value; $("TV").textContent = T.toFixed(2); };
-$("rate").oninput = e => { rate = +e.target.value; $("rateV").textContent = rate.toFixed(2); };
+setPlaying(true);
+setRate(1);
 requestAnimationFrame(loop);
 </script>
 </body>
