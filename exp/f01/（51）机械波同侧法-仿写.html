@@ -61,7 +61,7 @@
         <span class="spd"><b>速度</b><input type="range" id="rateFloat" min="0.25" max="3" step="0.25" value="1" title="仿真速度"><span id="rateFloatV">1.00×</span></span>
       </div>
     </div>
-    <div class="caption">波源先向上起振，点「↑ 波源向上起振」可切换为向下起振；点「→ 向右传播」可切换为「← 向左传播」（波源随之移到右端，波前方向、同侧法口诀与拖动方向均同步改变）。波以速度 v 传播（黑箭头）。每个质点只上下振动：其速度方向 vy = ∂y/∂t（蓝色箭头）。"同侧法"判断：质点振动方向与波传播方向位于波形的同一侧——右行波"上坡下、下坡上"，左行波"上坡上、下坡下"（口诀相反，同侧法始终成立）。<b>暂停后可直接按住并上下拖动绳上任意一个红点：拖动时锁定该质点，只响应上下移动、左右晃动不会跳到别的质点；拖动波源相当于让它在 0→T 内上下（或下上）振动，后面的波形只沿传播方向往后增加、不会回退变少，其余已起振质点按简谐行波规律跟随上下振动，蓝色速度箭头同步更新</b>（拖动超出当前振幅时振幅自动增大；若在播放中直接拖动画布会先自动暂停）。点「📷 捕获快照」把当前波形冻结成蓝色虚线（"拍照片"），与之后的红色波形对比即可直观看到波形平移与各质点越过的位移；「👁 看一个点」跟踪指定质点（紫色），显示其振动—时间小图，帮助建立"质点不随波迁移"的概念；<b>可直接单击主画面中任意质点，或拖动右侧「跟踪质点」滑块来更换跟踪对象</b>（单击选点不会打断播放，按住拖动仍可手动改变波形）。主画面右下角可一键播放/暂停并调节仿真速度。「波源振动时长」可选持续、0.5T 或 1T：选 0.5T / 1T 时波源只振动半个周期或一个周期便停在平衡位置，已形成的波列（波前与波尾之间）继续向前传播，绳上各质点依次起振、又依次停振回到平衡位置。仿自齐老师动画"机械波同侧法，拍照片"演示视频。</div>
+    <div class="caption">波源先向上起振，点「↑ 波源向上起振」可切换为向下起振；点「→ 向右传播」可切换为「← 向左传播」（波源随之移到右端，波前方向、同侧法口诀与拖动方向均同步改变）。波以速度 v 传播（黑箭头）。每个质点只上下振动：其速度方向 vy = ∂y/∂t（蓝色箭头）。"同侧法"判断：质点振动方向与波传播方向位于波形的同一侧——右行波"上坡下、下坡上"，左行波"上坡上、下坡下"（口诀相反，同侧法始终成立）。<b>暂停后可直接按住并上下拖动绳上任意一个红点：拖动时锁定该质点，只响应上下移动、左右晃动不会跳到别的质点；拖动波源会记录手绘振动轨迹并按波速 v 依次传给后面的质点：波源一次全振动（上下或下上完整往返）恰好产生一个完整波形，半个全振动产生半个波形，波形只往后增加、不会回退变少，其余已起振质点按简谐行波规律跟随上下振动，蓝色速度箭头同步更新</b>（拖动超出当前振幅时振幅自动增大；若在播放中直接拖动画布会先自动暂停）。点「📷 捕获快照」把当前波形冻结成蓝色虚线（"拍照片"），与之后的红色波形对比即可直观看到波形平移与各质点越过的位移；「👁 看一个点」跟踪指定质点（紫色），显示其振动—时间小图，帮助建立"质点不随波迁移"的概念；<b>可直接单击主画面中任意质点，或拖动右侧「跟踪质点」滑块来更换跟踪对象</b>（单击选点不会打断播放，按住拖动仍可手动改变波形）。主画面右下角可一键播放/暂停并调节仿真速度。「波源振动时长」可选持续、0.5T 或 1T：选 0.5T / 1T 时波源只振动半个周期或一个周期便停在平衡位置，已形成的波列（波前与波尾之间）继续向前传播，绳上各质点依次起振、又依次停振回到平衡位置。仿自齐老师动画"机械波同侧法，拍照片"演示视频。</div>
   </div>
   <div class="params">
     <h3>动画控制</h3>
@@ -118,6 +118,7 @@ let showOne = false, drag = null;            // drag = {x, y} 当前拖动质点
 let NQ = 9;                                  // 跟踪质点序号（0 起，默认第 10 个；间距 STEP px）
 const NMAX = Math.floor(LEN / STEP);         // 可选最大序号（第 NMAX+1 个质点）
 const hist = [];                             // 跟踪质点 y-t 历史
+let manualSrc = null;                        // 拖动波源时的手绘轨迹：{ t0, hist: [[t,y],...] }
 
 /* 距波源的距离：右行波源在 x=0，左行波源在 x=LEN；波前未到达处质点静止 */
 const distAt = x => propDir > 0 ? x : LEN - x;
@@ -125,9 +126,41 @@ const srcDur = () => srcCycles === Infinity ? Infinity : srcCycles * T; // 波�
 const localT = (x, t) => t - distAt(x) / v;  // 该质点已振动的时间（<0 表示波前未到）
 const phaseAt = (x, t) => 2 * Math.PI / T * localT(x, t);
 /* 波源只振动 srcDur：各质点同样只振动 srcDur，停振后回到平衡位置，已形成的波列继续向前传播 */
-const isVibrating = (x, t) => { const lt = localT(x, t); return lt > 0 && lt <= srcDur(); };
-const yAt = (x, t) => isVibrating(x, t) ? dir * A * Math.sin(phaseAt(x, t)) : 0;
-const vyAt = (x, t) => isVibrating(x, t) ? dir * A * 2 * Math.PI / T * Math.cos(phaseAt(x, t)) : 0;
+const isVibrating = (x, t) => {
+  const lt = localT(x, t);
+  /* 拖动波源前的旧波形保持原来的停振时长，避免切换后凭空复现 */
+  if (manualSrc && lt < manualSrc.t0) return lt > 0 && lt <= manualSrc.oldDur;
+  return lt > 0 && lt <= srcDur();
+};
+/* 手绘波源历史插值：拖动波源后，各质点按 localT 延迟复现手的轨迹，保证一次全振动恰好产生一个波形 */
+function sampleManual(lt){
+  if (!manualSrc || lt < manualSrc.t0 - 1e-9) return null;
+  const h = manualSrc.hist;
+  if (lt <= h[0][0]) return h[0][1];
+  if (lt >= h[h.length - 1][0]) return h[h.length - 1][1];
+  for (let i = 1; i < h.length; i++){
+    if (h[i][0] >= lt){
+      const a = h[i - 1], b = h[i];
+      const u = (lt - a[0]) / ((b[0] - a[0]) || 1);
+      return a[1] + (b[1] - a[1]) * u;
+    }
+  }
+  return h[h.length - 1][1];
+}
+const yAt = (x, t) => {
+  if (!isVibrating(x, t)) return 0;
+  const lt = localT(x, t), my = sampleManual(lt);
+  return my !== null ? my : dir * A * Math.sin(phaseAt(x, t));
+};
+const vyAt = (x, t) => {
+  if (!isVibrating(x, t)) return 0;
+  const lt = localT(x, t);
+  if (manualSrc && lt >= manualSrc.t0 - 1e-9){
+    const e = 0.012;
+    return (sampleManual(lt + e) - sampleManual(lt - e)) / (2 * e);
+  }
+  return dir * A * 2 * Math.PI / T * Math.cos(phaseAt(x, t));
+};
 
 /* 拖动后按解析式重建最近 12 s 的 y-t 历史，避免时间回退造成折线乱序 */
 function rebuildHist() {
@@ -382,12 +415,53 @@ function dragTo(xd, ydRaw) {
   if (showOne) rebuildHist();
   $("rdrag").textContent = "x=" + xd.toFixed(0) + " px, y=" + yd.toFixed(0) + " px";
 }
+/* 手动拖动波源：相位沿 0→2π 连续推进（一次全振动=T、半振动=T/2），记录手绘波源轨迹，
+   后面各质点按 x/v 延迟复现，因此波源全振动一次恰好出现一个波形、半次出现半个波形 */
+function dragSource(ydRaw, st){
+  if (Math.abs(ydRaw) > A) {
+    A = Math.min(+$("amp").max, Math.ceil(Math.abs(ydRaw) / 5) * 5);
+    $("amp").value = A; $("aV").textContent = A;
+  }
+  const yd = Math.max(-A, Math.min(A, ydRaw));
+  if (st.dirDrag === 0) {
+    if (Math.abs(yd) < 1) return;
+    st.dirDrag = yd > 0 ? 1 : -1;             // 首次拖动方向决定"上下"或"下上"
+    const oldDur = srcDur();
+    srcCycles = Infinity;                     // 手绘时解除停振时长限制
+    $("durV").textContent = "持续振动";
+    $("durInf").classList.remove("sec"); $("durHalf").classList.add("sec"); $("durOne").classList.add("sec");
+    st.t0 = simT;
+    manualSrc = { t0: simT, oldDur: oldDur, hist: [[simT, yAt(0, simT)]] };
+    st.lastS = 0; st.phi = 0;
+  }
+  const s = Math.max(-1, Math.min(1, yd / (st.dirDrag * A)));
+  const ds = s - st.lastS;
+  let phi = st.phi;
+  if (Math.abs(ds) > 1e-6) {
+    const a = Math.asin(s);
+    /* 按移动前的半轴判断当前处于 0→2π 的哪一段，保证经过平衡位置时不跳回起点 */
+    phi = (ds > 0) ? (st.lastS < 0 ? 2 * Math.PI + a : a) : (Math.PI - a);
+    if (phi < st.phi) phi = st.phi;           // 相位只进不退，波形只增不减
+  }
+  const tNow = st.t0 + phi * T / (2 * Math.PI);
+  if (tNow > simT + 1e-6) {
+    simT = tNow;
+    manualSrc.hist.push([simT, yd]);
+  } else {
+    manualSrc.hist[manualSrc.hist.length - 1][1] = yd;
+  }
+  st.lastS = s; st.phi = phi;
+  drag = { x: st.x, y: yd };
+  if (showOne) rebuildHist();
+  $("rdrag").textContent = "振源拖动 y=" + yd.toFixed(0) + " px（相位 " + (phi / (2 * Math.PI) * T).toFixed(2) + " s）";
+}
 cv.addEventListener("pointerdown", e => {
   if (e.button !== undefined && e.button !== 0) return;
   const p = canvasPt(e);
   /* 按下瞬间吸附并锁定到最近的质点，之后只响应上下拖动 */
   const xd = Math.max(0, Math.min(LEN, Math.round((p.x - X0) / STEP) * STEP));
-  ptr = { x: xd, cx: e.clientX, cy: e.clientY, wasPlaying: playing, moved: false };
+  ptr = { x: xd, cx: e.clientX, cy: e.clientY, wasPlaying: playing,
+          moved: false, dirDrag: 0, t0: simT, phi: 0, lastS: 0 };
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   e.preventDefault();
 });
@@ -399,8 +473,9 @@ cv.addEventListener("pointermove", e => {
     if (playing) setPlaying(false);
     cv.classList.add("dragging");
   }
-  const p = canvasPt(e);
-  dragTo(ptr.x, Y0 - p.y);
+  const p = canvasPt(e), yd = Y0 - p.y;
+  if (distAt(ptr.x) === 0) dragSource(yd, ptr);
+  else dragTo(ptr.x, yd);
   e.preventDefault();
 });
 function endDrag(e) {
@@ -429,7 +504,7 @@ function loop(now) {
   }
   draw(); requestAnimationFrame(loop);
 }
-$("reset").onclick = () => { simT = 0; hist.length = 0; drag = null; ptr = null; };
+$("reset").onclick = () => { simT = 0; hist.length = 0; drag = null; ptr = null; manualSrc = null; };
 $("clear").onclick = () => { snap = null; snapT = null; $("rsc").textContent = "未拍摄"; };
 $("snap").onclick = () => {
   snap = []; for (let x = 0; x <= LEN; x += STEP) snap.push(yAt(x, simT));
@@ -437,26 +512,26 @@ $("snap").onclick = () => {
 };
 $("pdir").onclick = () => {
   propDir = -propDir;
-  simT = 0; hist.length = 0; snap = null; snapT = null; drag = null; ptr = null;
+  simT = 0; hist.length = 0; snap = null; snapT = null; drag = null; ptr = null; manualSrc = null;
   $("rsc").textContent = "未拍摄";
   $("rpdir").textContent = propDir > 0 ? "→ 向右" : "← 向左";
   $("pdir").textContent = propDir > 0 ? "→ 向右传播" : "← 向左传播";
 };
 $("dir").onclick = () => {
   dir = -dir;
-  simT = 0; hist.length = 0; snap = null; snapT = null; drag = null; ptr = null;
+  simT = 0; hist.length = 0; snap = null; snapT = null; drag = null; ptr = null; manualSrc = null;
   $("rsc").textContent = "未拍摄";
   $("rdir").textContent = dir > 0 ? "向上" : "向下";
   $("dir").textContent = dir > 0 ? "↑ 波源向上起振" : "↓ 波源向下起振";
 };
 $("amp").oninput = e => { A = +e.target.value; $("aV").textContent = A; };
 $("vel").oninput = e => { v = +e.target.value; $("vV").textContent = v; };
-$("per").oninput = e => { T = +e.target.value; $("TV").textContent = T.toFixed(2); };
+$("per").oninput = e => { T = +e.target.value; $("TV").textContent = T.toFixed(2); manualSrc = null; };
 
 /* 波源振动时长：持续 / 0.5T / 1T；停振后已形成的波列继续向前传播 */
 function setSrcCycles(c) {
   srcCycles = c;
-  simT = 0; hist.length = 0; snap = null; snapT = null; drag = null; ptr = null;
+  simT = 0; hist.length = 0; snap = null; snapT = null; drag = null; ptr = null; manualSrc = null;
   $("rsc").textContent = "未拍摄";
   $("durV").textContent = isFinite(c) ? (c === 0.5 ? "0.5T 后停振" : "1T 后停振") : "持续振动";
   $("durInf").classList.toggle("sec", c !== Infinity);
