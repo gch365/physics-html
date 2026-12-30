@@ -61,7 +61,7 @@
         <span class="spd"><b>速度</b><input type="range" id="rateFloat" min="0.25" max="3" step="0.25" value="1" title="仿真速度"><span id="rateFloatV">1.00×</span></span>
       </div>
     </div>
-    <div class="caption">波源先向上起振，点「↑ 波源向上起振」可切换为向下起振；点「→ 向右传播」可切换为「← 向左传播」（波源随之移到右端，波前方向、同侧法口诀与拖动方向均同步改变）。波以速度 v 传播（黑箭头）。每个质点只上下振动：其速度方向 vy = ∂y/∂t（蓝色箭头）。"同侧法"判断：质点振动方向与波传播方向位于波形的同一侧——右行波"上坡下、下坡上"，左行波"上坡上、下坡下"（口诀相反，同侧法始终成立）。<b>暂停后可直接按住并上下拖动绳上任意一个红点：拖动时锁定该质点，只响应上下移动、左右晃动不会跳到别的质点；波形沿传播方向平移，其余已起振质点按简谐行波规律跟随上下振动，蓝色速度箭头同步更新</b>（拖动超出当前振幅时振幅自动增大；若在播放中直接拖动画布会先自动暂停）。点「📷 捕获快照」把当前波形冻结成蓝色虚线（"拍照片"），与之后的红色波形对比即可直观看到波形平移与各质点越过的位移；「👁 看一个点」跟踪指定质点（紫色），显示其振动—时间小图，帮助建立"质点不随波迁移"的概念；<b>可直接单击主画面中任意质点，或拖动右侧「跟踪质点」滑块来更换跟踪对象</b>（单击选点不会打断播放，按住拖动仍可手动改变波形）。主画面右下角可一键播放/暂停并调节仿真速度。「波源振动时长」可选持续、0.5T 或 1T：选 0.5T / 1T 时波源只振动半个周期或一个周期便停在平衡位置，已形成的波列（波前与波尾之间）继续向前传播，绳上各质点依次起振、又依次停振回到平衡位置。仿自齐老师动画"机械波同侧法，拍照片"演示视频。</div>
+    <div class="caption">波源先向上起振，点「↑ 波源向上起振」可切换为向下起振；点「→ 向右传播」可切换为「← 向左传播」（波源随之移到右端，波前方向、同侧法口诀与拖动方向均同步改变）。波以速度 v 传播（黑箭头）。每个质点只上下振动：其速度方向 vy = ∂y/∂t（蓝色箭头）。"同侧法"判断：质点振动方向与波传播方向位于波形的同一侧——右行波"上坡下、下坡上"，左行波"上坡上、下坡下"（口诀相反，同侧法始终成立）。<b>暂停后可直接按住并上下拖动绳上任意一个红点：拖动时锁定该质点，只响应上下移动、左右晃动不会跳到别的质点；拖动波源相当于让它在 0→T 内上下（或下上）振动，后面的波形只沿传播方向往后增加、不会回退变少，其余已起振质点按简谐行波规律跟随上下振动，蓝色速度箭头同步更新</b>（拖动超出当前振幅时振幅自动增大；若在播放中直接拖动画布会先自动暂停）。点「📷 捕获快照」把当前波形冻结成蓝色虚线（"拍照片"），与之后的红色波形对比即可直观看到波形平移与各质点越过的位移；「👁 看一个点」跟踪指定质点（紫色），显示其振动—时间小图，帮助建立"质点不随波迁移"的概念；<b>可直接单击主画面中任意质点，或拖动右侧「跟踪质点」滑块来更换跟踪对象</b>（单击选点不会打断播放，按住拖动仍可手动改变波形）。主画面右下角可一键播放/暂停并调节仿真速度。「波源振动时长」可选持续、0.5T 或 1T：选 0.5T / 1T 时波源只振动半个周期或一个周期便停在平衡位置，已形成的波列（波前与波尾之间）继续向前传播，绳上各质点依次起振、又依次停振回到平衡位置。仿自齐老师动画"机械波同侧法，拍照片"演示视频。</div>
   </div>
   <div class="params">
     <h3>动画控制</h3>
@@ -337,8 +337,8 @@ function selectPoint(idx) {
 $("one").onclick = () => setShowOne(!showOne);
 $("pick").oninput = e => selectPoint(+e.target.value - 1);
 
-/* 暂停时拖动任意质点：求使 yAt(xd,t)=yd（且波前已越过 xd）且最接近当前时刻的 t，
-   从而整列简谐行波沿传播方向平移，其余已起振质点按行波规律跟随上下振动。
+/* 暂停时拖动任意质点：时间只向前推进（不回退），按 0→T 的相位顺序找满足 yAt(xd,t)=yd 的
+   最近未来时刻，拖动波源即从 0 到 T 上下（dir=1）或下上（dir=-1）振动，后面的波形相应往后增加。
    轻点（无位移）则选为跟踪质点，不打断播放、不改动波形。 */
 function canvasPt(e) {
   const r = cv.getBoundingClientRect();
@@ -346,33 +346,38 @@ function canvasPt(e) {
 }
 let ptr = null;
 function dragTo(xd, ydRaw) {
-  drag = { x: xd, y: 0 };
   if (Math.abs(ydRaw) > A) {
     A = Math.min(+$("amp").max, Math.ceil(Math.abs(ydRaw) / 5) * 5);
     $("amp").value = A; $("aV").textContent = A;
   }
   const yd = Math.max(-A, Math.min(A, ydRaw));
-  drag.y = yd;
-  const w = 2 * Math.PI / T, base = distAt(xd) / v, dt = 2 * Math.PI / w;
+  const w = 2 * Math.PI / T, base = distAt(xd) / v, dur = srcDur();
+  if (simT < base - 1e-9) {
+    drag = null;
+    $("rdrag").textContent = "波尚未传到该质点";
+    return;
+  }
   const s = Math.max(-1, Math.min(1, yd / (dir * A)));
   const a = Math.asin(s);
-  const cands = [a < 0 ? a + 2 * Math.PI : a, Math.PI - a];
-  let best = simT, bestD = Infinity;
-  for (const ph0 of cands) {
-    const tMin = base + ph0 / w;
-    const k = Math.max(0, Math.round((simT - tMin) / dt));
-    for (const kk of [k, k + 1]) {
-      const t = tMin + kk * dt;
-      if (t >= base && t - base <= srcDur() + 1e-9 && Math.abs(t - simT) < bestD) {
-        bestD = Math.abs(t - simT); best = t;
+  /* 一个周期内满足 dir*A*sin(w*(t-base))=yd 的两个相位（0 ~ 2π） */
+  const sols = [a < 0 ? a + 2 * Math.PI : a, Math.PI - a].sort(function(p, q){ return p - q; });
+  const k0 = Math.floor((simT - base) / T + 1e-12);
+  let best = null;
+  for (let kk = k0; kk <= k0 + 1; kk++) {
+    for (const ph of sols) {
+      const t = base + kk * T + ph / w;
+      if (t >= simT - 1e-9 && t - base <= dur + 1e-9) {
+        if (best === null || t < best) best = t;
       }
     }
   }
-  if (bestD === Infinity) {
+  if (best === null) {
     drag = null;
-    $("rdrag").textContent = "波源已停振，此点不再振动";
+    $("rdrag").textContent = (isFinite(dur) && simT - base >= dur - 1e-9)
+      ? "波源已停振，此点不再振动" : "已到当前波列末端";
     return;
   }
+  drag = { x: xd, y: yd };
   simT = best;
   if (showOne) rebuildHist();
   $("rdrag").textContent = "x=" + xd.toFixed(0) + " px, y=" + yd.toFixed(0) + " px";
