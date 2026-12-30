@@ -146,7 +146,7 @@
     <details class="card" id="studyCard">
       <summary>📚 周六自主学习（语数英物化生 6 科链接 / 视频）</summary>
       <div class="hint" style="margin-top:8px;line-height:1.7">
-        周六在教室大屏显示 6 张学科卡片，点击卡片即打开对应链接或视频。支持腾讯文档、网课页面、视频直链等 http(s) 地址；留空的学科显示「暂未发布」。
+        周六在教室端显示 6 张学科卡片：<b>侧边栏右键「📺 周六视频」</b>可随时打开二级页面，周六大屏也会自动显示。点卡片即调用教室电脑本机浏览器打开，支持 <b>B站</b>（bilibili.com / b23.tv）、<b>抖音</b>（v.douyin.com 分享短链）、腾讯文档与网课页面；可直接粘贴抖音 / B站整段分享文字，会自动提取其中的链接。留空的学科显示「暂未发布」。
       </div>
       <div id="studyRows" style="margin-top:8px"></div>
       <div class="row" style="margin-top:8px">
@@ -354,9 +354,9 @@
     // 教室端安装包下载：优先云存储临时链接（云函数签发），绕开 HTTP 网关 6MB 响应体限制；
     // 云存储还没传该版本时，自动回退到 Gitee 分块（每块 2MB，经 contents_get + blob_get 拼装）。
     // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
-    const APP_VER = '1.0.60';
+    const APP_VER = '1.0.61';
     // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2026.12.30c';
+    const WEB_VER = '2026.12.30d';
     (function showVerInfo() {
       const el = document.getElementById('verInfo');
       if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
@@ -600,17 +600,52 @@
       return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
         .replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
+    function studyPlatform(url) {
+      const u = String(url || '').toLowerCase();
+      if (u.includes('bilibili.com') || u.includes('b23.tv')) return 'B站';
+      if (u.includes('douyin.com') || u.includes('iesdouyin.com')) return '抖音';
+      if (u.includes('v.qq.com')) return '腾讯视频';
+      if (u.includes('docs.qq.com') || u.includes('doc.weixin.qq.com')) return '腾讯文档';
+      return '';
+    }
+    // 抖音 / B站分享出来常是一整段文字，从中提取第一个 http(s) 链接
+    function studyExtractUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^https?:\/\/\S+$/i.test(s)) return s;
+      const m = s.match(/https?:\/\/[^\s"'<>，。；）)\]]+/i);
+      return m ? m[0] : s;
+    }
     function studyBuildRows(items) {
       const box = document.getElementById('studyRows');
       if (!box) return;
       box.innerHTML = STUDY_SUBJECTS.map((s, i) => {
         const it = (items && items[i]) || {};
+        const url = it.url || '';
+        const tag = studyPlatform(url);
         return '<div style="margin-bottom:8px;padding:8px 10px;border:1px solid #e6e8eb;border-radius:10px;background:#fafbfc">' +
-          '<div style="font-weight:600;font-size:14px;margin-bottom:4px">' + s + '</div>' +
+          '<div style="font-weight:600;font-size:14px;margin-bottom:4px">' + s +
+          (tag ? ' <span style="font-size:12px;font-weight:400;color:#4b0082;background:#f3e8ff;padding:1px 6px;border-radius:6px">' + tag + '</span>' : '') +
+          '</div>' +
           '<input id="studyTitle' + i + '" placeholder="副标题（如：第3周自学视频）" value="' + escAttr(it.title || '') + '" style="margin-bottom:4px" />' +
-          '<input id="studyUrl' + i + '" placeholder="https://... 链接或视频地址" value="' + escAttr(it.url || '') + '" />' +
+          '<input id="studyUrl' + i + '" placeholder="粘贴 B站 / 抖音分享文字或 https://... 链接" value="' + escAttr(url) + '" oninput="studyTag(' + i + ')" />' +
           '</div>';
       }).join('');
+    }
+    function studyTag(i) {
+      const row = document.getElementById('studyUrl' + i);
+      const head = row && row.parentElement && row.parentElement.firstElementChild;
+      if (!head) return;
+      const old = head.querySelector('[data-study-tag]');
+      const tag = studyPlatform(studyExtractUrl(row ? row.value : ''));
+      if (old) old.remove();
+      if (tag) {
+        const sp = document.createElement('span');
+        sp.setAttribute('data-study-tag', '1');
+        sp.style.cssText = 'font-size:12px;font-weight:400;color:#4b0082;background:#f3e8ff;padding:1px 6px;border-radius:6px;margin-left:6px';
+        sp.textContent = tag;
+        head.appendChild(sp);
+      }
     }
     async function studyLoad(silent) {
       const st = document.getElementById('studyStatus');
@@ -638,12 +673,17 @@
         return {
           subject: s,
           title: (t && t.value || '').trim(),
-          url: (u && u.value || '').trim()
+          url: studyExtractUrl(u && u.value || '')
         };
+      });
+      // 把提取出的规范链接回填到输入框，便于老师核对
+      items.forEach((x, i) => {
+        const u = document.getElementById('studyUrl' + i);
+        if (u && /^https?:\/\//i.test(x.url)) u.value = x.url;
       });
       const bad = items.find(x => x.url && !/^https?:\/\//i.test(x.url));
       if (bad) {
-        if (st) st.textContent = bad.subject + ' 的链接必须以 http:// 或 https:// 开头';
+        if (st) st.textContent = bad.subject + ' 未识别到 http:// 或 https:// 链接，请检查粘贴内容';
         return;
       }
       const obj = {
@@ -651,11 +691,11 @@
         items: items,
         updated_at: new Date().toISOString()
       };
-      if (st) st.textContent = '正在发布到教室大屏…';
+      if (st) st.textContent = '正在发布远程布置…';
       try {
         await giteePut(STUDY_FILE, JSON.stringify(obj, null, 2), '发布周六自主学习 6 科链接');
-        publishNotice('', '', 'study', '⚡ 已发布周六自主学习链接，教室端立即同步');
-        if (st) st.textContent = '✅ 已保存并实时通知教室大屏（已配置 ' + items.filter(x => x.url).length + ' 科）';
+        publishNotice('', '', 'study', '⚡ 已发布周六视频链接，教室端立即同步');
+        if (st) st.textContent = '✅ 已发布远程布置（已配置 ' + items.filter(x => x.url).length + ' 科）；教室端右键「📺 周六视频」或点开二级页面即可看到';
       } catch (e) {
         if (st) st.textContent = '发布失败：' + (e && e.message);
       }
