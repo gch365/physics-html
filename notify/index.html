@@ -142,6 +142,23 @@
       <div id="udiskList" class="hint" style="margin-top:8px"></div>
     </details>
 
+    <!-- 周六自主学习：6 科链接 / 视频统一发布到教室大屏 -->
+    <details class="card" id="studyCard">
+      <summary>📚 周六自主学习（语数英物化生 6 科链接 / 视频）</summary>
+      <div class="hint" style="margin-top:8px;line-height:1.7">
+        周六在教室大屏显示 6 张学科卡片，点击卡片即打开对应链接或视频。支持腾讯文档、网课页面、视频直链等 http(s) 地址；留空的学科显示「暂未发布」。
+      </div>
+      <div id="studyRows" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:8px">
+        <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:14px">
+          <input type="checkbox" id="studyEnabled" checked style="width:auto;margin:0" /> 周六启用
+        </label>
+        <button class="ghost" style="flex:1" onclick="studySave()">💾 发布到教室大屏</button>
+        <button class="ghost" style="flex:0 0 82px" onclick="studyLoad()">读取</button>
+      </div>
+      <div id="studyStatus" class="hint"></div>
+    </details>
+
     <!-- 一键通报入口（进入二级页面） -->
     <div class="card" style="text-align:center">
       <button onclick="showBulletinView()">📢 作业通报</button>
@@ -337,9 +354,9 @@
     // 教室端安装包下载：优先云存储临时链接（云函数签发），绕开 HTTP 网关 6MB 响应体限制；
     // 云存储还没传该版本时，自动回退到 Gitee 分块（每块 2MB，经 contents_get + blob_get 拼装）。
     // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
-    const APP_VER = '1.0.58';
+    const APP_VER = '1.0.60';
     // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2026.12.30b';
+    const WEB_VER = '2026.12.30c';
     (function showVerInfo() {
       const el = document.getElementById('verInfo');
       if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
@@ -571,6 +588,76 @@
           return await proxy('contents_put', body2);
         }
         throw e;
+      }
+    }
+
+    // ====== 周六自主学习：6 科链接 / 视频统一发布到教室大屏 ======
+    // 与教室端 ~/.RollCallData/saturday_study.json 共享同一份 JSON，
+    // 保存后发 GoEasy study 信号，教室端只同步该文件、不触发通知弹屏。
+    const STUDY_SUBJECTS = ['语文', '数学', '英语', '物理', '化学', '生物'];
+    const STUDY_FILE = PREFIX + 'saturday_study.json';
+    function escAttr(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function studyBuildRows(items) {
+      const box = document.getElementById('studyRows');
+      if (!box) return;
+      box.innerHTML = STUDY_SUBJECTS.map((s, i) => {
+        const it = (items && items[i]) || {};
+        return '<div style="margin-bottom:8px;padding:8px 10px;border:1px solid #e6e8eb;border-radius:10px;background:#fafbfc">' +
+          '<div style="font-weight:600;font-size:14px;margin-bottom:4px">' + s + '</div>' +
+          '<input id="studyTitle' + i + '" placeholder="副标题（如：第3周自学视频）" value="' + escAttr(it.title || '') + '" style="margin-bottom:4px" />' +
+          '<input id="studyUrl' + i + '" placeholder="https://... 链接或视频地址" value="' + escAttr(it.url || '') + '" />' +
+          '</div>';
+      }).join('');
+    }
+    async function studyLoad(silent) {
+      const st = document.getElementById('studyStatus');
+      try {
+        const d = await giteeContents(STUDY_FILE);
+        let obj = null;
+        if (d && !Array.isArray(d) && d.content) {
+          obj = JSON.parse(b64decodeUtf8(String(d.content).replace(/\s/g, '')));
+        }
+        studyBuildRows((obj && Array.isArray(obj.items)) ? obj.items : []);
+        const cb = document.getElementById('studyEnabled');
+        if (cb) cb.checked = obj ? obj.enabled !== false : true;
+        if (!silent && st) st.textContent = '已读取云端 6 科配置';
+      } catch (e) {
+        studyBuildRows([]);
+        if (!silent && st) st.textContent = '读取失败（将使用空白表单）：' + (e && e.message);
+      }
+    }
+    async function studySave() {
+      const st = document.getElementById('studyStatus');
+      const cb = document.getElementById('studyEnabled');
+      const items = STUDY_SUBJECTS.map((s, i) => {
+        const t = document.getElementById('studyTitle' + i);
+        const u = document.getElementById('studyUrl' + i);
+        return {
+          subject: s,
+          title: (t && t.value || '').trim(),
+          url: (u && u.value || '').trim()
+        };
+      });
+      const bad = items.find(x => x.url && !/^https?:\/\//i.test(x.url));
+      if (bad) {
+        if (st) st.textContent = bad.subject + ' 的链接必须以 http:// 或 https:// 开头';
+        return;
+      }
+      const obj = {
+        enabled: !!(cb && cb.checked),
+        items: items,
+        updated_at: new Date().toISOString()
+      };
+      if (st) st.textContent = '正在发布到教室大屏…';
+      try {
+        await giteePut(STUDY_FILE, JSON.stringify(obj, null, 2), '发布周六自主学习 6 科链接');
+        publishNotice('', '', 'study', '⚡ 已发布周六自主学习链接，教室端立即同步');
+        if (st) st.textContent = '✅ 已保存并实时通知教室大屏（已配置 ' + items.filter(x => x.url).length + ' 科）';
+      } catch (e) {
+        if (st) st.textContent = '发布失败：' + (e && e.message);
       }
     }
     // ====== 最近通知记录：本机 localStorage，仅留最近 3 条 ======
@@ -1451,6 +1538,7 @@
     setInterval(refreshAll, 20000);
     setInterval(refreshPcPresence, 30000);    // presence 轮询：30 秒一次在线名单（后台标签页自动暂停）
     pollPresence();                           // 打开页面立即拉一次，圆点首屏即为实时状态
+    studyLoad(true);                          // 静默预载周六自主学习 6 科链接
     initPush();
   </script>
 </body>
