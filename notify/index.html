@@ -418,7 +418,7 @@
     // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
     const APP_VER = '1.0.65';
     // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2026.12.31f';
+    const WEB_VER = '2026.12.31g';
     (function showVerInfo() {
       const el = document.getElementById('verInfo');
       if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
@@ -754,6 +754,27 @@
       const m = s.match(/https?:\/\/[^\s"'<>，。；）)\]]+/i);
       return m ? m[0] : s;
     }
+    function studyDateStr() {
+      const d = new Date(), p = n => ('0' + n).slice(-2);
+      return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate());
+    }
+    function studyHasUrl(raw) {
+      return /^https?:\/\//i.test(studyExtractUrl(raw || ''));
+    }
+    // 副标题留空时，自动填入输入网址当天的日期（如 2026.12.31）；手填内容永不覆盖
+    function studyAutoTitle(i) {
+      const u = document.getElementById('studyUrl' + i);
+      const t = document.getElementById('studyTitle' + i);
+      if (!u || !t || !studyHasUrl(u.value)) return;
+      if (t.dataset.auto === '1' || !t.value.trim()) {
+        t.value = studyDateStr();
+        t.dataset.auto = '1';
+      }
+    }
+    function studyTitleEdit(i) {
+      const t = document.getElementById('studyTitle' + i);
+      if (t) t.dataset.auto = '';
+    }
     function studyBuildRows(items, subjects) {
       const box = document.getElementById('studyRows');
       if (!box) return;
@@ -762,12 +783,14 @@
         const it = (items && items[i]) || {};
         const url = it.url || '';
         const tag = studyPlatform(url);
+        const rawTitle = (it.title || '').trim();
+        const autoTitle = !rawTitle && studyHasUrl(url) ? studyDateStr() : '';
         return '<div style="margin-bottom:8px;padding:8px 10px;border:1px solid #e6e8eb;border-radius:10px;background:#fafbfc">' +
           '<div style="font-weight:600;font-size:14px;margin-bottom:4px">' + escapeHtml(s) +
           (tag ? ' <span style="font-size:12px;font-weight:400;color:#4b0082;background:#f3e8ff;padding:1px 6px;border-radius:6px">' + tag + '</span>' : '') +
           '</div>' +
-          '<input id="studyTitle' + i + '" placeholder="副标题（如：第3周自学视频）" value="' + escAttr(it.title || '') + '" style="margin-bottom:4px" />' +
-          '<input id="studyUrl' + i + '" placeholder="粘贴 B站 / 抖音分享文字或 https://... 链接" value="' + escAttr(url) + '" oninput="studyTag(' + i + ')" />' +
+          '<input id="studyTitle' + i + '" placeholder="副标题（留空则自动填网址当天日期）" value="' + escAttr(rawTitle || autoTitle) + '" data-auto="' + (autoTitle ? '1' : '') + '" oninput="studyTitleEdit(' + i + ')" style="margin-bottom:4px" />' +
+          '<input id="studyUrl' + i + '" placeholder="粘贴 B站 / 抖音分享文字或 https://... 链接" value="' + escAttr(url) + '" oninput="studyTag(' + i + ');studyAutoTitle(' + i + ')" />' +
           '</div>';
       }).join('');
     }
@@ -889,10 +912,11 @@
       const items = subs.map((s, i) => {
         const t = document.getElementById('studyTitle' + i);
         const u = document.getElementById('studyUrl' + i);
+        const rawUrl = (u && u.value || '');
         return {
           subject: s,
-          title: (t && t.value || '').trim(),
-          url: studyExtractUrl(u && u.value || '')
+          title: (t && t.value || '').trim() || (studyHasUrl(rawUrl) ? studyDateStr() : ''),
+          url: studyExtractUrl(rawUrl)
         };
       });
       // 把提取出的规范链接回填到输入框，便于老师核对
