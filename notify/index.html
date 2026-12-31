@@ -18,7 +18,7 @@
     /* 顶部快捷入口：一屏直达高频操作 */
     .quick-bar { padding: 12px 10px; }
     .quick-title { font-size: 12px; color: #888; margin: 0 0 8px 4px; }
-    .quick-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .quick-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
     .quick-btn {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 4px; padding: 10px 2px; border-radius: 10px; border: none;
@@ -32,7 +32,13 @@
     .q-udisk { background: #7c3aed; }
     .q-study { background: #ea580c; }
     .q-bulletin { background: #d97706; }
-    @media (max-width: 420px) {
+    .q-camera { background: #0f766e; }
+    /* 远程看班：对码状态 + 照片 + 60 秒倒计时 */
+    .camera-box { display: none; padding: 14px; }
+    .camera-box.show { display: block; }
+    .camera-photo { width: 100%; max-height: 420px; object-fit: contain; border-radius: 10px; background: #111; margin-top: 10px; }
+    .camera-timer { font-size: 15px; font-weight: 700; color: #0f766e; }
+    @media (max-width: 600px) {
       .quick-grid { grid-template-columns: repeat(3, 1fr); }
       .quick-btn { font-size: 12px; }
     }
@@ -160,6 +166,19 @@
         <button class="quick-btn q-udisk" onclick="jumpTo('udiskCard')"><span class="qi">📤</span>传文件</button>
         <button class="quick-btn q-study" onclick="jumpTo('studyCard')"><span class="qi">📺</span>周六视频</button>
         <button class="quick-btn q-bulletin" onclick="showBulletinView()"><span class="qi">👥</span>作业通报</button>
+        <button class="quick-btn q-camera" onclick="cameraSnap()"><span class="qi">📷</span>远程看班</button>
+      </div>
+    </div>
+
+    <!-- 远程看班：仅扫码对码的手机可拍照，照片 60 秒后自动销毁 -->
+    <div class="card camera-box" id="cameraBox">
+      <div class="quick-title">📷 远程看教室摄像头（仅已扫码对码手机可用）</div>
+      <div id="cameraPairState" class="hint"></div>
+      <div id="cameraStatus" class="hint" style="margin-top:6px"></div>
+      <img id="cameraImg" class="camera-photo" alt="教室实时快照" style="display:none" />
+      <div id="cameraFoot" style="display:none;margin-top:8px" class="row">
+        <span id="cameraTimer" class="camera-timer"></span>
+        <button class="ghost" style="flex:0 0 auto" onclick="cameraDestroy()">立即销毁照片</button>
       </div>
     </div>
 
@@ -416,9 +435,9 @@
     // 教室端安装包下载：优先云存储临时链接（云函数签发），绕开 HTTP 网关 6MB 响应体限制；
     // 云存储还没传该版本时，自动回退到 Gitee 分块（每块 2MB，经 contents_get + blob_get 拼装）。
     // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
-    const APP_VER = '1.0.65';
+    const APP_VER = '1.0.66';
     // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2026.12.31g';
+    const WEB_VER = '2026.12.31h';
     (function showVerInfo() {
       const el = document.getElementById('verInfo');
       if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
@@ -542,9 +561,10 @@
     }
 
     // 写 Gitee 成功后调用：经云函数发唤醒信号（顺带带正文，便于教室端秒显）
-    function publishNotice(fileName, text, action, okText) {
+    function publishNotice(fileName, text, action, okText, extra) {
       if (!pushReady) return;   // 静默降级为轮询
-      const payload = JSON.stringify({ f: fileName, a: action || 'update', text: text || '', t: Date.now() });
+      const payload = JSON.stringify(Object.assign(
+        { f: fileName, a: action || 'update', text: text || '', t: Date.now() }, extra || {}));
       proxy('goeasy_publish', { channel: PUSH_CHANNEL, message: payload })
         .then(function () {
           pushMsg(okText || ('⚡ 已实时推送（' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) + '）'));
@@ -1895,6 +1915,188 @@
       studyOnClassChange();
     })();
     initPush();
+
+    // ====== 远程看班：APP 扫码对码授权 + 拍照 + 60 秒自动销毁 ======
+    // 手机首次必须在教室 APP「系统设置 → 远程看班」扫码，网页把本机 deviceId
+    // 与配对码写到 Gitee；教室端只接受 pair_code + device_id + 班级三者全匹配
+    // 的拍照请求。照片只走腾讯云云存储临时文件，不落 Gitee，60 秒后主动删除。
+    const CAMERA_PAIR_KEY = 'notify_camera_pairs_v1';
+    const CAMERA_DEV_KEY = 'notify_camera_device_id';
+    let cameraCloudPath = '';
+    let cameraTimer = null;
+    let cameraLeft = 0;
+    let cameraPollSeq = 0;
+    let pendingCameraBase = '';
+
+    function cameraSeg(s) {
+      const bytes = Array.from(new TextEncoder().encode(String(s || 'class')));
+      let out = '';
+      for (const b of bytes) {
+        if ((b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b === 45 || b === 95) {
+          out += String.fromCharCode(b);
+        } else {
+          out += '%' + b.toString(16).toUpperCase().padStart(2, '0');
+        }
+        if (out.length >= 80) break;
+      }
+      return out || 'class';
+    }
+    function cameraDeviceId() {
+      let id = '';
+      try { id = localStorage.getItem(CAMERA_DEV_KEY) || ''; } catch (e) {}
+      if (!id) {
+        id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, '');
+        try { localStorage.setItem(CAMERA_DEV_KEY, id); } catch (e) {}
+      }
+      return id;
+    }
+    function cameraAllPairs() {
+      try { return JSON.parse(localStorage.getItem(CAMERA_PAIR_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function cameraPairFor(base) {
+      const p = cameraAllPairs()[base];
+      return (p && p.pair && p.deviceId) ? p : null;
+    }
+    function cameraSavePair(base, pair, deviceId) {
+      const all = cameraAllPairs();
+      all[base] = { pair: pair, deviceId: deviceId, boundAt: Date.now() };
+      try { localStorage.setItem(CAMERA_PAIR_KEY, JSON.stringify(all)); } catch (e) {}
+    }
+    function cameraCurrentBase() {
+      const c = loaded.find(x => x.code === currentCode);
+      if (c) return c.fileName.replace(/\.txt$/i, '');
+      const keys = Object.keys(cameraAllPairs());
+      return keys.length ? keys[0] : '';
+    }
+    function cameraShow(msg) {
+      const box = document.getElementById('cameraBox');
+      if (box) box.classList.add('show');
+      const st = document.getElementById('cameraStatus');
+      if (st) st.textContent = msg || '';
+    }
+    function cameraRefreshPairState() {
+      const base = cameraCurrentBase();
+      const el = document.getElementById('cameraPairState');
+      const pair = cameraPairFor(base);
+      if (el) {
+        if (!base) el.textContent = '尚未选择班级，请先在上方添加/选择班级。';
+        else if (pair) el.textContent = '✅ 本手机已与「' + base + '」扫码对码，可点快捷入口「📷 远程看班」拍照。';
+        else el.textContent = '⚠️ 本手机尚未对码：请先在教室 APP「系统设置 → 远程看班」用手机扫码绑定。';
+      }
+      return pair;
+    }
+    // 扫教室 APP 二维码进入本页：?pair=...&class=...
+    async function cameraOnScan() {
+      const q = new URLSearchParams(location.search);
+      const pair = (q.get('pair') || '').trim();
+      const base = (q.get('class') || '').trim().replace(/\.txt$/i, '');
+      if (!pair || !base) return;
+      pendingCameraBase = base;
+      const dev = cameraDeviceId();
+      cameraShow('⏳ 正在写入扫码对码绑定…');
+      try {
+        await giteePut(PREFIX + 'camera_pair_' + encodeURIComponent(base) + '.json',
+          JSON.stringify({ pair_code: pair, device_id: dev, base: base, updated_at: new Date().toISOString() }),
+          'camera pair ' + base);
+        cameraSavePair(base, pair, dev);
+        cameraShow('✅ 扫码对码成功！本手机已绑定教室端，现在可以点「📷 远程看班」拍一张当前教室照片（60 秒后自动销毁）。');
+      } catch (e) {
+        cameraShow('❌ 对码写入失败：' + (e && e.message ? e.message : e));
+      }
+      try {
+        const u = new URL(location.href);
+        u.searchParams.delete('pair');
+        u.searchParams.delete('class');
+        history.replaceState(null, '', u.toString());
+      } catch (e) {}
+    }
+    function cameraSelectClass(base) {
+      if (!base) return;
+      const c = loaded.find(x => x.fileName.replace(/\.txt$/i, '') === base);
+      if (c && c.code !== currentCode) setCurrent(c.code);
+      cameraRefreshPairState();
+    }
+    function cameraClearPhoto() {
+      if (cameraTimer) { clearInterval(cameraTimer); cameraTimer = null; }
+      cameraLeft = 0;
+      const img = document.getElementById('cameraImg');
+      if (img) { img.style.display = 'none'; img.removeAttribute('src'); }
+      const foot = document.getElementById('cameraFoot');
+      if (foot) foot.style.display = 'none';
+    }
+    async function cameraDestroy() {
+      cameraClearPhoto();
+      if (!cameraCloudPath) return;
+      const p = cameraCloudPath;
+      cameraCloudPath = '';
+      try { await proxy('storage_delete', { cloudPath: p }); cameraShow('🗑 照片已立即销毁'); }
+      catch (e) { cameraShow('🗑 照片已从画面清除（云端销毁请求：' + (e && e.message ? e.message : e) + '）'); }
+    }
+    function cameraStartCountdown() {
+      const foot = document.getElementById('cameraFoot');
+      const lab = document.getElementById('cameraTimer');
+      if (foot) foot.style.display = 'flex';
+      cameraLeft = 60;
+      const paint = () => { if (lab) lab.textContent = '⏳ ' + cameraLeft + ' 秒后自动销毁照片'; };
+      paint();
+      if (cameraTimer) clearInterval(cameraTimer);
+      cameraTimer = setInterval(() => {
+        cameraLeft--;
+        if (cameraLeft <= 0) { cameraDestroy(); return; }
+        paint();
+      }, 1000);
+    }
+    async function cameraSnap() {
+      cameraRefreshPairState();
+      const base = cameraCurrentBase();
+      const pair = cameraPairFor(base);
+      if (!base || !pair) {
+        cameraShow('⚠️ 无法拍照：本手机尚未在教室 APP 扫码对码，只有对码手机才能查看教室摄像头。');
+        return;
+      }
+      if (cameraCloudPath) await cameraDestroy();
+      const c = loaded.find(x => x.code === currentCode);
+      const fileName = c ? c.fileName : (base + '.txt');
+      const reqId = 'r' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8).replace(/[^a-z0-9]/g, '');
+      const cloudPath = 'camera/' + cameraSeg(base) + '/' + reqId + '.jpg';
+      cameraCloudPath = cloudPath;
+      cameraShow('📷 已向教室发送拍照指令，等待照片…（仅已对码手机可触发）');
+      publishNotice(fileName, '', 'camera', '📷 拍照指令已发出，正在等待教室端回传照片…',
+        { pair: pair.pair, dev: pair.deviceId, rid: reqId, base: base });
+      const seq = ++cameraPollSeq;
+      for (let i = 0; i < 18; i++) {
+        await new Promise(r => setTimeout(r, 1500));
+        if (seq !== cameraPollSeq || cameraCloudPath !== cloudPath) return;
+        try {
+          const r = await proxy('storage_url', { cloudPath: cloudPath });
+          if (!r || !r.url) continue;
+          const img = document.getElementById('cameraImg');
+          if (img) {
+            img.onload = function () { if (seq === cameraPollSeq && cameraCloudPath === cloudPath) cameraStartCountdown(); };
+            img.src = r.url + '&_t=' + Date.now();
+            img.style.display = 'block';
+          }
+          cameraShow('✅ 已拍到当前教室照片，1 分钟后自动销毁。');
+          // 兜底：即使 onload 未触发也启动倒计时
+          setTimeout(() => {
+            if (seq === cameraPollSeq && cameraCloudPath === cloudPath && !cameraTimer) cameraStartCountdown();
+          }, 1200);
+          return;
+        } catch (e) {
+          // 404 = 教室端还没拍好，继续轮询
+        }
+      }
+      if (seq === cameraPollSeq && cameraCloudPath === cloudPath) {
+        cameraCloudPath = '';
+        cameraShow('⏳ 教室端暂未回传照片：请确认教室 APP 在线、摄像头未被占用，且已完成扫码对码。');
+      }
+    }
+    cameraOnScan();
+    loadClassesCloud().then(() => {
+      if (pendingCameraBase) cameraSelectClass(pendingCameraBase);
+      else cameraRefreshPairState();
+    });
+    cameraRefreshPairState();
   </script>
 </body>
 </html>
