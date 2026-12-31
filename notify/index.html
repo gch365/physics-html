@@ -418,7 +418,7 @@
     // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
     const APP_VER = '1.0.64';
     // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2026.12.31d';
+    const WEB_VER = '2026.12.31e';
     (function showVerInfo() {
       const el = document.getElementById('verInfo');
       if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
@@ -720,16 +720,23 @@
       const same = loaded.filter(x => studyComboOfClass(x) === id).map(x => x.name);
       return `当前组合：${last3.join(' / ')}（${same.length} 个班同组：${same.join('、')}）· 发布一次同组合全部同步`;
     }
-    function studyFillClasses() {
+    function studyFillClasses(force) {
       const sel = document.getElementById('studyClass');
       if (!sel) return;
       const old = sel.value;
       sel.innerHTML = loaded.map(c => `<option value="${escapeHtml(c.fileName)}">${escapeHtml(c.name)}</option>`).join('');
-      if (old && loaded.some(c => c.fileName === old)) sel.value = old;
+      if (!force && old && loaded.some(c => c.fileName === old)) sel.value = old;
       else {
         const c = loaded.find(x => x.code === currentCode);
         if (c) sel.value = c.fileName;
       }
+    }
+    // 读取当前 ③ 六科表单已填的副标题/链接，供切换组合时原样保留
+    function studyReadRows() {
+      return [0, 1, 2, 3, 4, 5].map(i => ({
+        title: ((document.getElementById('studyTitle' + i) || {}).value || '').trim(),
+        url: ((document.getElementById('studyUrl' + i) || {}).value || '').trim()
+      }));
     }
     function studyPlatform(url) {
       const u = String(url || '').toLowerCase();
@@ -791,6 +798,8 @@
       });
       const hint = document.getElementById('studyComboHint');
       if (hint) hint.textContent = studyComboHintText();
+      // 先按新组合同步渲染科目名，避免异步拉云端配置期间下方仍是旧学科
+      studyBuildRows(null, studySubjectsOfCombo(id));
       studyFillRowsForCombo(id, true);
     }
     function studyOnSubChange() {
@@ -800,6 +809,8 @@
       const id = studyComboId(last3);
       const same = loaded.filter(x => studyComboOfClass(x) === id).map(x => x.name);
       hint.textContent = `按当前名称归入组合「${last3.join(' / ')}」：${same.length} 个班同组（${same.join('、') || '新组合'}）· 发布后同组合全部同步`;
+      // 改后三科名称时，下方六科卡片标签立即跟随，且保留已填的链接
+      studyBuildRows(studyReadRows(), STUDY_BASE.concat(last3));
     }
     async function studySaveCombo() {
       const c = studyCurrentClass();
@@ -817,6 +828,7 @@
         await giteePut(STUDY_COMBOS_FILE, JSON.stringify(studyCombos, null, 2), '设置班级选科组合');
         const hint = document.getElementById('studyComboHint');
         if (hint) hint.textContent = studyComboHintText();
+        studyBuildRows(studyReadRows(), STUDY_BASE.concat(last3));
         if (st) st.textContent = `✅ 已保存 ${c.name} 选科：${last3.join(' / ')}；同组合班级自动共享`;
       } catch (e) {
         if (st) st.textContent = '保存选科失败：' + (e && e.message);
@@ -1373,6 +1385,11 @@
     function setCurrent(code) {
       currentCode = code;
       renderClasses();
+      // 顶部切换班级时，周六视频区的班级与后三科/六科表单同步跟随
+      if (studyConfigLoaded) {
+        studyFillClasses(true);
+        studyOnClassChange();
+      }
     }
 
     // ====== 主页面渲染 ======
