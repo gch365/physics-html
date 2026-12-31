@@ -6,14 +6,65 @@
   <title>班级通知助手</title>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
     body {
-      margin: 0; font-family: -apple-system, "Microsoft YaHei", sans-serif;
+      margin: 0 auto; max-width: 760px; font-family: -apple-system, "Microsoft YaHei", sans-serif;
       background: #f2f4f8; color: #222; padding: 12px;
     }
     .card {
       background: #fff; border-radius: 14px; padding: 16px;
       box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-bottom: 14px;
     }
+    /* 顶部快捷入口：一屏直达高频操作 */
+    .quick-bar { padding: 12px 10px; }
+    .quick-title { font-size: 12px; color: #888; margin: 0 0 8px 4px; }
+    .quick-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .quick-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; padding: 10px 2px; border-radius: 10px; border: none;
+      font-size: 12px; font-weight: 600; color: #fff; cursor: pointer; margin: 0;
+      min-height: 62px; line-height: 1.2;
+    }
+    .quick-btn .qi { font-size: 20px; line-height: 1; }
+    .quick-btn:active { opacity: .8; transform: scale(.97); }
+    .q-notice { background: #07c160; }
+    .q-homework { background: #1677ff; }
+    .q-udisk { background: #7c3aed; }
+    .q-study { background: #ea580c; }
+    .q-bulletin { background: #d97706; }
+    @media (max-width: 420px) {
+      .quick-grid { grid-template-columns: repeat(3, 1fr); }
+      .quick-btn { font-size: 12px; }
+    }
+    /* 统一折叠条：全宽色块按钮，样式一致、颜色区分功能 */
+    .accordion { padding: 10px; }
+    .accordion > summary {
+      list-style: none; -webkit-appearance: none;
+      padding: 13px; border-radius: 10px; color: #fff;
+      font-size: 16px; font-weight: 600; text-align: center; line-height: 1.4;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .accordion > summary::-webkit-details-marker { display: none; }
+    .accordion > summary:active { opacity: .85; }
+    .accordion > summary::after { content: '▾'; font-size: 13px; opacity: .85; }
+    .accordion[open] > summary::after { content: '▴'; }
+    .accordion[open] > summary { margin-bottom: 10px; }
+    .acc-purple > summary { background: #7c3aed; }
+    .acc-orange > summary { background: #ea580c; }
+    .acc-blue > summary { background: #1677ff; }
+    .acc-slate > summary { background: #4b0082; }
+    /* 班级卡片内分区 */
+    .sec-box {
+      border-radius: 12px; padding: 12px; margin-top: 12px;
+      border: 1px solid #e8edf3; border-left: 4px solid #07c160; background: #f9fdfb;
+    }
+    .sec-homework { border-left-color: #1677ff; background: #f8fbff; }
+    .sec-title { font-size: 15px; font-weight: 700; color: #1f2937; margin: 0 0 4px; }
+    .sec-box label { margin-top: 8px; }
+    .cur-notice { border: 1px dashed #d8dee6; border-radius: 10px; padding: 8px 12px; margin-top: 10px; background: #fafcff; }
+    .cur-notice > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #555; outline: none; }
+    .cur-notice .notice { margin-top: 8px; }
+    .flash { outline: 3px solid #07c160; outline-offset: 2px; }
     h1 { font-size: 20px; margin: 4px 0 2px; text-align: center; }
     .sub { text-align: center; color: #999; font-size: 12px; margin-bottom: 14px; }
     label { font-size: 13px; color: #555; display: block; margin: 12px 0 4px; }
@@ -58,6 +109,10 @@
     }
     .sw-card.active { border-color: #07c160; background: #eafff1; }
     .sw-name { font-size: 15px; font-weight: 600; color: #222; }
+    .sw-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .sw-state { font-size: 11px; color: #999; }
+    .sw-state.on { color: #389e0d; }
+    .sw-state.off { color: #e74c3c; }
     .sub-bar { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
     .sub-bar strong { font-size: 17px; }
     .sub-bar button { width: auto; flex: 0 0 auto; margin-top: 0; padding: 8px 14px; }
@@ -76,26 +131,7 @@
     .sel-row { display: flex; gap: 8px; margin-top: 8px; }
     .sel-row > * { flex: 1; }
     .file-row { margin-top: 8px; font-size: 13px; color: #555; }
-    /* 网络U盘：收起态整条紫色按钮，与绿色按钮同款样式 */
-    #udiskCard > summary {
-      list-style: none; -webkit-appearance: none;
-      background: #7c3aed; color: #fff;
-      padding: 13px; border-radius: 10px;
-      font-size: 16px; font-weight: 600; text-align: center; line-height: 1.4;
-      cursor: pointer;
-    }
-    #udiskCard > summary::-webkit-details-marker { display: none; }
-    #udiskCard > summary:active { opacity: .85; }
-    /* 最近记录：本机历史，蓝色收起条与紫色网络U盘区分 */
-    #historyCard > summary {
-      list-style: none; -webkit-appearance: none;
-      background: #1677ff; color: #fff;
-      padding: 13px; border-radius: 10px;
-      font-size: 16px; font-weight: 600; text-align: center; line-height: 1.4;
-      cursor: pointer;
-    }
-    #historyCard > summary::-webkit-details-marker { display: none; }
-    #historyCard > summary:active { opacity: .85; }
+    /* 折叠条颜色由 .acc-purple / .acc-orange / .acc-blue / .acc-slate 统一控制 */
     .hist-item {
       border: 1px solid #e8e8e8; border-radius: 10px; padding: 10px 12px;
       margin-top: 8px; cursor: pointer; background: #fafcff;
@@ -115,13 +151,26 @@
     <!-- 班级切换卡片条（点击切换当前班级） -->
     <div class="card" id="classSwitcher"></div>
 
+    <!-- 常用功能快捷入口：一点直达，无需长页面来回找 -->
+    <div class="card quick-bar" id="quickBar">
+      <div class="quick-title">快捷操作</div>
+      <div class="quick-grid">
+        <button class="quick-btn q-notice" onclick="jumpToNotice()"><span class="qi">📢</span>发通知</button>
+        <button class="quick-btn q-homework" onclick="jumpToHomework()"><span class="qi">📝</span>发作业</button>
+        <button class="quick-btn q-udisk" onclick="jumpTo('udiskCard')"><span class="qi">📤</span>传文件</button>
+        <button class="quick-btn q-study" onclick="jumpTo('studyCard')"><span class="qi">📺</span>周六视频</button>
+        <button class="quick-btn q-bulletin" onclick="showBulletinView()"><span class="qi">👥</span>作业通报</button>
+      </div>
+    </div>
+
     <!-- 当前班级详情面板 -->
     <div id="currentPanel"></div>
 
     <!-- 网络U盘：上传课件/文件到教室端（分块直传，无大小上限） -->
-    <details class="card" id="udiskCard">
-      <summary>📤 传文件到教室（教室电脑文件下载在 D:\wulikejian）</summary>
+    <details class="card accordion acc-purple" id="udiskCard">
+      <summary>📤 传文件到教室（自动下载到教室电脑）</summary>
       <div class="hint" style="margin-top:8px;line-height:1.7">
+        教室端默认保存到 <b>D:\wulikejian</b>；没有 D 盘时自动保存到 <b>用户目录\wulikejian</b>。<br>
         建议大文件（几十 MB 以上）用电脑浏览器上传，微信文件先下载到手机再上传。
       </div>
       <div id="udiskWxHint" class="hint" style="display:none;margin-top:8px;padding:10px 12px;background:#f6ffed;border:1px solid #b7eb8f;border-radius:10px;line-height:1.8;color:#389e0d"></div>
@@ -143,8 +192,8 @@
     </details>
 
     <!-- 周六自主学习：6 科链接 / 视频统一发布到教室大屏 -->
-    <details class="card" id="studyCard">
-      <summary>📚 周六自主学习（语数英物化生 6 科链接 / 视频）</summary>
+    <details class="card accordion acc-orange" id="studyCard">
+      <summary>📺 周六视频（语数英物化生 6 科链接 / 视频）</summary>
       <div class="hint" style="margin-top:8px;line-height:1.7">
         周六在教室端显示 6 张学科卡片：<b>侧边栏右键「📺 周六视频」</b>可随时打开二级页面，周六大屏也会自动显示。点卡片即调用教室电脑本机浏览器打开，支持 <b>B站</b>（bilibili.com / b23.tv）、<b>抖音</b>（v.douyin.com 分享短链）、腾讯文档与网课页面；可直接粘贴抖音 / B站整段分享文字，会自动提取其中的链接。留空的学科显示「暂未发布」。
       </div>
@@ -159,13 +208,8 @@
       <div id="studyStatus" class="hint"></div>
     </details>
 
-    <!-- 一键通报入口（进入二级页面） -->
-    <div class="card" style="text-align:center">
-      <button onclick="showBulletinView()">📢 作业通报</button>
-    </div>
-
     <!-- 最近记录：本机最近 3 条通知（含被覆盖的旧通知） -->
-    <details class="card" id="historyCard">
+    <details class="card accordion acc-blue" id="historyCard">
       <summary>🕘 最近通知记录（本机 3 条）</summary>
       <div class="hint" style="margin-top:8px;line-height:1.7">
         只存在这台设备的浏览器里，可回看被新通知覆盖掉的旧内容。点一条展开全文；班级还在时会自动回填到输入框。
@@ -174,9 +218,9 @@
       <button class="ghost" style="flex:0 0 auto;width:auto;margin-top:10px;background:#fff0f0;color:#e74c3c" onclick="clearHistory()">清空记录</button>
     </details>
 
-    <!-- 教室端程序下载：教室电脑没装或打不开时，从这里重新下载安装 -->
-    <div class="card">
-      <div style="font-size:15px;font-weight:600">📥 教室端程序下载</div>
+    <!-- 教室端程序下载：默认折叠，不占首页空间；教室电脑没装或打不开时展开 -->
+    <details class="card accordion acc-slate" id="appDownloadCard">
+      <summary>📥 教室端程序下载与使用说明</summary>
       <div class="hint" style="margin-top:6px">
         教室电脑上没有点名程序、或程序打不开时，请用<b>教室电脑的浏览器</b>打开本页再下载。
         手机或微信里下载的是 Windows 程序，装不上。解压后双击
@@ -206,7 +250,7 @@
           <b>【其它】</b>首次运行若被 Windows SmartScreen 拦截，点「更多信息」→「仍要运行」。<b>desktop_board.exe</b> 是桌面大屏独立进程，主程序会自动拉起，无需手动双击。
         </div>
       </details>
-    </div>
+    </details>
 
     <!-- 实时通道状态：仅一行小字，不显示密钥；连点 5 次或 Ctrl+Shift+K 才展开配置 -->
     <div id="pushMini" class="hint" style="text-align:center;margin:0 0 10px;user-select:none;cursor:default" onclick="pushMiniTap()">○ 实时通道初始化中…</div>
@@ -356,7 +400,7 @@
     // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
     const APP_VER = '1.0.63';
     // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2026.12.31b';
+    const WEB_VER = '2026.12.31c';
     (function showVerInfo() {
       const el = document.getElementById('verInfo');
       if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
@@ -1182,7 +1226,10 @@
       sw.innerHTML = '<div class="sw-grid">' + loaded.map(c => {
         const active = (c.code === currentCode) ? ' active' : '';
         return `<div class="sw-card${active}" onclick="setCurrent('${c.code}')">
-          <div class="sw-name">${escapeHtml(c.name)}</div>
+          <div class="sw-left">
+            <div class="sw-name">${escapeHtml(c.name)}</div>
+            <div class="sw-state" id="sw-state-${c.code}">检测中…</div>
+          </div>
           <span class="dot off" id="sw-dot-${c.code}"></span>
         </div>`;
       }).join('') + '</div>';
@@ -1198,6 +1245,40 @@
       }
       panel.innerHTML = cardHtml(c);
       refreshOne(c);
+    }
+
+    // 顶部快捷入口：展开并滚动到目标分区，短暂描边提示落点
+    function flashOnce(el) {
+      if (!el) return;
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1400);
+    }
+    function jumpTo(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (el.tagName === 'DETAILS') el.open = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      flashOnce(el);
+    }
+    function jumpToNotice() {
+      const c = loaded.find(x => x.code === currentCode);
+      if (!c) { jumpTo('addBox'); return; }
+      jumpTo('secNotice-' + c.code);
+      setTimeout(() => {
+        const ta = document.getElementById('msg-' + c.code);
+        if (ta) ta.focus({ preventScroll: true });
+      }, 300);
+    }
+    function jumpToHomework() {
+      const c = loaded.find(x => x.code === currentCode);
+      if (!c) { jumpTo('addBox'); return; }
+      jumpTo('secHomework-' + c.code);
+      setTimeout(() => {
+        const ta = document.getElementById('hwContent-' + c.code);
+        if (ta) ta.focus({ preventScroll: true });
+      }, 300);
     }
 
     // 作业通报：根据已添加班级刷新“选择班级”下拉
@@ -1330,7 +1411,7 @@
 
     function cardHtml(c) {
       return `
-      <div class="card" data-code="${c.code}">
+      <div class="card" data-code="${c.code}" id="classCard-${c.code}">
         <div class="row">
           <strong style="font-size:17px">${escapeHtml(c.name)}</strong>
           <span class="status" id="status-${c.code}"></span>
@@ -1341,21 +1422,26 @@
         </div>
         <div class="meta" id="diag-${c.code}"></div>
 
-        <label>当前通知</label>
-        <div class="notice" id="notice-${c.code}">（加载中…）</div>
+        <details class="cur-notice">
+          <summary>🔔 查看当前教室通知（点开展开）</summary>
+          <div class="notice" id="notice-${c.code}">（加载中…）</div>
+        </details>
 
-        <label>编辑通知（保存即覆盖原内容）</label>
-        <textarea id="msg-${c.code}" placeholder="输入通知内容；清空后保存即可删除原通知"></textarea>
-        <label>显示时长（到点后教室端自动清除，默认 12 小时）</label>
-        <select id="dur-${c.code}">${DURATION_OPTIONS.map(o => `<option value="${o[0]}" ${o[0] === 12 ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
-        <button onclick="submitNotice('${c.code}')">保存通知</button>
-        <div class="hint" id="submit-${c.code}"></div>
+        <div class="sec-box sec-notice" id="secNotice-${c.code}">
+          <div class="sec-title">📢 发通知到教室</div>
+          <textarea id="msg-${c.code}" placeholder="输入通知内容；清空后保存即可删除原通知"></textarea>
+          <label>显示时长（到点后教室端自动清除，默认 12 小时）</label>
+          <select id="dur-${c.code}">${DURATION_OPTIONS.map(o => `<option value="${o[0]}" ${o[0] === 12 ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
+          <button id="btnSubmit-${c.code}" onclick="submitNotice('${c.code}')">保存通知</button>
+          <div class="hint" id="submit-${c.code}"></div>
+        </div>
 
-        <div style="border-top:1px dashed #ddd;margin-top:14px;padding-top:12px">
-          <label>布置作业到教室 APP 作业栏</label>
+        <div class="sec-box sec-homework" id="secHomework-${c.code}">
+          <div class="sec-title">📝 布置作业到教室作业栏</div>
+          <label>学科</label>
           <select id="hwSub-${c.code}">${HOMEWORK_SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('')}</select>
           <textarea id="hwContent-${c.code}" placeholder="输入作业内容（按学科覆盖该科作业）" style="min-height:64px"></textarea>
-          <button onclick="submitHomework('${c.code}')">发送作业</button>
+          <button id="btnHw-${c.code}" onclick="submitHomework('${c.code}')">发送作业</button>
           <div class="hint" id="hwSubmit-${c.code}"></div>
         </div>
       </div>`;
@@ -1404,19 +1490,30 @@
       }
     }
 
-    // 刷新切换条上的在线小圆点
+    // 刷新切换条上的在线小圆点和文字状态
     async function refreshSwitcherDots() {
       for (const c of loaded) {
         const dot = document.getElementById('sw-dot-' + c.code);
         if (!dot) continue;
+        const state = document.getElementById('sw-state-' + c.code);
         try {
+          let on = false;
           // presence 在名单里 = 在线；不在则回查心跳兜底（覆盖桥接未启动的机器）
-          if (pcPresenceOnline(c.fileName)) { dot.className = 'dot on'; continue; }
-          const hb = await giteeContents(PREFIX + c.fileName.replace('.txt', '') + '_heartbeat.txt').catch(() => null);
-          const hbText = (hb && hb.content) ? b64decodeUtf8(hb.content) : '';
-          const st = onlineState(hbText);
-          dot.className = 'dot ' + (st.online ? 'on' : 'off');
-        } catch (e) {}
+          if (pcPresenceOnline(c.fileName)) {
+            on = true;
+          } else {
+            const hb = await giteeContents(PREFIX + c.fileName.replace('.txt', '') + '_heartbeat.txt').catch(() => null);
+            const hbText = (hb && hb.content) ? b64decodeUtf8(hb.content) : '';
+            on = onlineState(hbText).online;
+          }
+          dot.className = 'dot ' + (on ? 'on' : 'off');
+          if (state) {
+            state.className = 'sw-state ' + (on ? 'on' : 'off');
+            state.textContent = on ? '教室在线' : '教室离线';
+          }
+        } catch (e) {
+          if (state) { state.className = 'sw-state'; state.textContent = '检测失败'; }
+        }
       }
     }
 
