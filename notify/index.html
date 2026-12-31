@@ -191,12 +191,30 @@
       <div id="udiskList" class="hint" style="margin-top:8px"></div>
     </details>
 
-    <!-- 周六自主学习：6 科链接 / 视频统一发布到教室大屏 -->
+    <!-- 周六自主学习：按班级选科组合发布，同组合共用一份链接 / 视频 -->
     <details class="card accordion acc-orange" id="studyCard">
-      <summary>📺 周六视频（语数英物化生 6 科链接 / 视频）</summary>
+      <summary>📺 周六视频（按班级选科 · 同组合统一发送）</summary>
       <div class="hint" style="margin-top:8px;line-height:1.7">
-        周六在教室端显示 6 张学科卡片：<b>侧边栏右键「📺 周六视频」</b>可随时打开二级页面，周六大屏也会自动显示。点卡片即调用教室电脑本机浏览器打开，支持 <b>B站</b>（bilibili.com / b23.tv）、<b>抖音</b>（v.douyin.com 分享短链）、腾讯文档与网课页面；可直接粘贴抖音 / B站整段分享文字，会自动提取其中的链接。留空的学科显示「暂未发布」。
+        语文 / 数学 / 英语固定；<b>后三科按班级选科组合可修改名称</b>。先选班级，再填写各科视频链接；<b>相同选科组合的班级共用一份配置</b>，一处填写、同组合班级全部同步。支持 <b>B站</b>（bilibili.com / b23.tv）、<b>抖音</b>（可整段粘贴分享文字自动提取链接）、腾讯文档与网课页面。
       </div>
+
+      <label>① 选择要发布的班级</label>
+      <select id="studyClass" onchange="studyOnClassChange()"></select>
+      <div class="hint" id="studyComboHint" style="margin-top:6px"></div>
+
+      <label>② 本班六科名称（语数英固定，后三科可修改）</label>
+      <div class="row" style="margin-top:4px">
+        <input id="studySub3" placeholder="第4科" maxlength="12" oninput="studyOnSubChange()" />
+        <input id="studySub4" placeholder="第5科" maxlength="12" oninput="studyOnSubChange()" />
+        <input id="studySub5" placeholder="第6科" maxlength="12" oninput="studyOnSubChange()" />
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="ghost" style="flex:1" onclick="studySaveCombo()">💾 保存该班选科</button>
+        <button class="ghost" style="flex:0 0 100px" onclick="studyLoad()">读取组合</button>
+      </div>
+      <div class="hint" id="studyComboStatus"></div>
+
+      <label>③ 填写各科视频 / 链接（同组合共用）</label>
       <div id="studyRows" style="margin-top:8px"></div>
       <div class="row" style="margin-top:8px">
         <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:14px">
@@ -398,9 +416,9 @@
     // 教室端安装包下载：优先云存储临时链接（云函数签发），绕开 HTTP 网关 6MB 响应体限制；
     // 云存储还没传该版本时，自动回退到 Gitee 分块（每块 2MB，经 contents_get + blob_get 拼装）。
     // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
-    const APP_VER = '1.0.63';
+    const APP_VER = '1.0.64';
     // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2026.12.31c';
+    const WEB_VER = '2026.12.31d';
     (function showVerInfo() {
       const el = document.getElementById('verInfo');
       if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
@@ -433,7 +451,7 @@
       if (!a) return;
       const fileName = `classroom_rollcall_v${APP_VER}.zip`;
       const hint = a.nextElementSibling;
-      if (a.textContent) a.textContent = `📥 下载 v${APP_VER} 安装包（约 7.7 MB）`;
+      if (a.textContent) a.textContent = `📥 下载 v${APP_VER} 安装包（约 8 MB）`;
       try {
         const r = await proxy('download_url', { version: APP_VER });
         if (!r || !r.url) throw new Error('获取下载链接失败');
@@ -635,14 +653,83 @@
       }
     }
 
-    // ====== 周六自主学习：6 科链接 / 视频统一发布到教室大屏 ======
-    // 与教室端 ~/.RollCallData/saturday_study.json 共享同一份 JSON，
-    // 保存后发 GoEasy study 信号，教室端只同步该文件、不触发通知弹屏。
-    const STUDY_SUBJECTS = ['语文', '数学', '英语', '物理', '化学', '生物'];
+    // ====== 周六自主学习：按班级选科组合发布，同组合共用一份配置 ======
+    // Gitee 文件：
+    //   tongzhi/saturday_combos.json      组合索引 + 班级→组合映射
+    //   tongzhi/saturday_study_<id>.json  每个组合的 6 科链接（wls 同时写 saturday_study.json 兼容旧版）
+    // 教室端按本班组合拉取对应文件落盘到 ~/.RollCallData/saturday_study.json，
+    // 大屏与侧边栏「周六视频」二级页面按 items[].subject 显示本班后三科名称。
+    const STUDY_BASE = ['语文', '数学', '英语'];
+    const STUDY_DEFAULT_LAST3 = ['物理', '化学', '生物'];
+    const STUDY_COMBOS_FILE = PREFIX + 'saturday_combos.json';
     const STUDY_FILE = PREFIX + 'saturday_study.json';
+    const STUDY_FILE_PREFIX = PREFIX + 'saturday_study_';
+    const SUBJ_CODE = { '物理': 'W', '化学': 'H', '生物': 'S', '政治': 'Z', '历史': 'L', '地理': 'D', '技术': 'T', '信息技术': 'I', '通用技术': 'G' };
+    let studyCombos = { combos: {}, classes: {}, updated_at: '' };
+    let studyConfigLoaded = false;
     function escAttr(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')
         .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    // 组合 id：后三科代码排序后拼接，与 Rust 端 study::combo_id 完全一致；物化生固定 wls
+    function studyComboId(last3) {
+      const codes = last3.map(s => {
+        const t = String(s || '').trim();
+        if (SUBJ_CODE[t]) return SUBJ_CODE[t];
+        return Array.from(t).map(ch => ch.codePointAt(0).toString(16)).join('');
+      }).filter(Boolean).sort();
+      const key = codes.join('').toLowerCase();
+      return key === 'hsw' ? 'wls' : (key || 'wls');
+    }
+    function studyComboFile(id) {
+      return id === 'wls' ? STUDY_FILE : (STUDY_FILE_PREFIX + id + '.json');
+    }
+    function studyCurrentClass() {
+      const sel = document.getElementById('studyClass');
+      const fn = sel && sel.value;
+      return loaded.find(c => c.fileName === fn) || loaded.find(c => c.code === currentCode) || null;
+    }
+    function studyComboOfClass(c) {
+      return (c && studyCombos.classes[c.fileName]) || 'wls';
+    }
+    function studyEnsureCombo(id, last3) {
+      if (!studyCombos.combos[id]) {
+        studyCombos.combos[id] = {
+          id: id, name: last3.join(''), last3: last3.slice(),
+          updated_at: new Date().toISOString()
+        };
+      }
+    }
+    function studySubjectsOfCombo(id) {
+      const combo = studyCombos.combos[id];
+      const last3 = (combo && Array.isArray(combo.last3) && combo.last3.length === 3)
+        ? combo.last3 : STUDY_DEFAULT_LAST3;
+      return STUDY_BASE.concat(last3);
+    }
+    function studyLast3Inputs() {
+      return [3, 4, 5].map(i => {
+        const el = document.getElementById('studySub' + i);
+        return ((el && el.value) || '').trim();
+      });
+    }
+    function studyComboHintText() {
+      const c = studyCurrentClass();
+      if (!c) return '请先在底部添加班级码';
+      const id = studyComboOfClass(c);
+      const last3 = studySubjectsOfCombo(id).slice(3);
+      const same = loaded.filter(x => studyComboOfClass(x) === id).map(x => x.name);
+      return `当前组合：${last3.join(' / ')}（${same.length} 个班同组：${same.join('、')}）· 发布一次同组合全部同步`;
+    }
+    function studyFillClasses() {
+      const sel = document.getElementById('studyClass');
+      if (!sel) return;
+      const old = sel.value;
+      sel.innerHTML = loaded.map(c => `<option value="${escapeHtml(c.fileName)}">${escapeHtml(c.name)}</option>`).join('');
+      if (old && loaded.some(c => c.fileName === old)) sel.value = old;
+      else {
+        const c = loaded.find(x => x.code === currentCode);
+        if (c) sel.value = c.fileName;
+      }
     }
     function studyPlatform(url) {
       const u = String(url || '').toLowerCase();
@@ -660,15 +747,16 @@
       const m = s.match(/https?:\/\/[^\s"'<>，。；）)\]]+/i);
       return m ? m[0] : s;
     }
-    function studyBuildRows(items) {
+    function studyBuildRows(items, subjects) {
       const box = document.getElementById('studyRows');
       if (!box) return;
-      box.innerHTML = STUDY_SUBJECTS.map((s, i) => {
+      const subs = subjects || studySubjectsOfCombo(studyComboOfClass(studyCurrentClass()));
+      box.innerHTML = subs.map((s, i) => {
         const it = (items && items[i]) || {};
         const url = it.url || '';
         const tag = studyPlatform(url);
         return '<div style="margin-bottom:8px;padding:8px 10px;border:1px solid #e6e8eb;border-radius:10px;background:#fafbfc">' +
-          '<div style="font-weight:600;font-size:14px;margin-bottom:4px">' + s +
+          '<div style="font-weight:600;font-size:14px;margin-bottom:4px">' + escapeHtml(s) +
           (tag ? ' <span style="font-size:12px;font-weight:400;color:#4b0082;background:#f3e8ff;padding:1px 6px;border-radius:6px">' + tag + '</span>' : '') +
           '</div>' +
           '<input id="studyTitle' + i + '" placeholder="副标题（如：第3周自学视频）" value="' + escAttr(it.title || '') + '" style="margin-bottom:4px" />' +
@@ -691,27 +779,102 @@
         head.appendChild(sp);
       }
     }
-    async function studyLoad(silent) {
+    function studyOnClassChange() {
+      const c = studyCurrentClass();
+      if (!c) return;
+      const id = studyComboOfClass(c);
+      studyEnsureCombo(id, STUDY_DEFAULT_LAST3);
+      const last3 = studyCombos.combos[id].last3;
+      [3, 4, 5].forEach((idx, k) => {
+        const el = document.getElementById('studySub' + idx);
+        if (el) el.value = last3[k] || STUDY_DEFAULT_LAST3[k];
+      });
+      const hint = document.getElementById('studyComboHint');
+      if (hint) hint.textContent = studyComboHintText();
+      studyFillRowsForCombo(id, true);
+    }
+    function studyOnSubChange() {
+      const last3 = studyLast3Inputs();
+      const hint = document.getElementById('studyComboHint');
+      if (!hint || last3.some(x => !x)) return;
+      const id = studyComboId(last3);
+      const same = loaded.filter(x => studyComboOfClass(x) === id).map(x => x.name);
+      hint.textContent = `按当前名称归入组合「${last3.join(' / ')}」：${same.length} 个班同组（${same.join('、') || '新组合'}）· 发布后同组合全部同步`;
+    }
+    async function studySaveCombo() {
+      const c = studyCurrentClass();
+      const st = document.getElementById('studyComboStatus');
+      if (!c) { if (st) st.textContent = '请先添加班级码'; return; }
+      const last3 = studyLast3Inputs();
+      if (last3.some(x => !x)) { if (st) st.textContent = '请填写完整的后三科名称'; return; }
+      const id = studyComboId(last3);
+      const now = new Date().toISOString();
+      studyCombos.classes[c.fileName] = id;
+      studyCombos.combos[id] = { id: id, name: last3.join(''), last3: last3, updated_at: now };
+      studyCombos.updated_at = now;
+      if (st) st.textContent = '正在保存选科…';
+      try {
+        await giteePut(STUDY_COMBOS_FILE, JSON.stringify(studyCombos, null, 2), '设置班级选科组合');
+        const hint = document.getElementById('studyComboHint');
+        if (hint) hint.textContent = studyComboHintText();
+        if (st) st.textContent = `✅ 已保存 ${c.name} 选科：${last3.join(' / ')}；同组合班级自动共享`;
+      } catch (e) {
+        if (st) st.textContent = '保存选科失败：' + (e && e.message);
+      }
+    }
+    async function studyFillRowsForCombo(id, silent) {
       const st = document.getElementById('studyStatus');
       try {
-        const d = await giteeContents(STUDY_FILE);
+        const d = await giteeContents(studyComboFile(id));
         let obj = null;
         if (d && !Array.isArray(d) && d.content) {
           obj = JSON.parse(b64decodeUtf8(String(d.content).replace(/\s/g, '')));
         }
-        studyBuildRows((obj && Array.isArray(obj.items)) ? obj.items : []);
+        studyBuildRows((obj && Array.isArray(obj.items)) ? obj.items : [], studySubjectsOfCombo(id));
         const cb = document.getElementById('studyEnabled');
         if (cb) cb.checked = obj ? obj.enabled !== false : true;
-        if (!silent && st) st.textContent = '已读取云端 6 科配置';
+        if (!silent && st) st.textContent = '已读取该组合云端配置';
       } catch (e) {
-        studyBuildRows([]);
+        studyBuildRows([], studySubjectsOfCombo(id));
         if (!silent && st) st.textContent = '读取失败（将使用空白表单）：' + (e && e.message);
       }
     }
+    async function studyLoad(silent) {
+      const c = studyCurrentClass();
+      await studyFillRowsForCombo(studyComboOfClass(c), silent);
+    }
+    async function studyLoadCombos() {
+      try {
+        const d = await giteeContents(STUDY_COMBOS_FILE);
+        if (d && !Array.isArray(d) && d.content) {
+          const obj = JSON.parse(b64decodeUtf8(String(d.content).replace(/\s/g, '')));
+          if (obj && typeof obj === 'object') {
+            studyCombos = {
+              combos: (obj.combos && typeof obj.combos === 'object') ? obj.combos : {},
+              classes: (obj.classes && typeof obj.classes === 'object') ? obj.classes : {},
+              updated_at: obj.updated_at || ''
+            };
+          }
+        }
+        studyEnsureCombo('wls', STUDY_DEFAULT_LAST3);
+      } catch (e) {
+        studyCombos = {
+          combos: { wls: { id: 'wls', name: '物化生', last3: STUDY_DEFAULT_LAST3.slice(), updated_at: '' } },
+          classes: {}, updated_at: ''
+        };
+      }
+      studyConfigLoaded = true;
+    }
     async function studySave() {
+      const c = studyCurrentClass();
       const st = document.getElementById('studyStatus');
       const cb = document.getElementById('studyEnabled');
-      const items = STUDY_SUBJECTS.map((s, i) => {
+      if (!c) { if (st) st.textContent = '请先添加班级码'; return; }
+      const last3 = studyLast3Inputs();
+      if (last3.some(x => !x)) { if (st) st.textContent = '请填写完整的后三科名称'; return; }
+      const id = studyComboId(last3);
+      const subs = STUDY_BASE.concat(last3);
+      const items = subs.map((s, i) => {
         const t = document.getElementById('studyTitle' + i);
         const u = document.getElementById('studyUrl' + i);
         return {
@@ -730,16 +893,25 @@
         if (st) st.textContent = bad.subject + ' 未识别到 http:// 或 https:// 链接，请检查粘贴内容';
         return;
       }
-      const obj = {
-        enabled: !!(cb && cb.checked),
-        items: items,
-        updated_at: new Date().toISOString()
-      };
+      const now = new Date().toISOString();
+      const obj = { enabled: !!(cb && cb.checked), items: items, updated_at: now };
+      const needCombo = studyCombos.classes[c.fileName] !== id || !studyCombos.combos[id];
+      if (needCombo) {
+        studyCombos.classes[c.fileName] = id;
+        studyCombos.combos[id] = { id: id, name: last3.join(''), last3: last3, updated_at: now };
+        studyCombos.updated_at = now;
+      }
       if (st) st.textContent = '正在发布远程布置…';
       try {
-        await giteePut(STUDY_FILE, JSON.stringify(obj, null, 2), '发布周六自主学习 6 科链接');
+        const json = JSON.stringify(obj, null, 2);
+        await giteePut(studyComboFile(id), json, '发布周六自主学习 ' + last3.join('') + ' 组合');
+        if (id === 'wls') await giteePut(STUDY_FILE, json, '同步默认物化生周六学习配置');
+        if (needCombo) await giteePut(STUDY_COMBOS_FILE, JSON.stringify(studyCombos, null, 2), '更新班级选科组合');
         publishNotice('', '', 'study', '⚡ 已发布周六视频链接，教室端立即同步');
-        if (st) st.textContent = '✅ 已发布远程布置（已配置 ' + items.filter(x => x.url).length + ' 科）；教室端右键「📺 周六视频」或点开二级页面即可看到';
+        const same = loaded.filter(x => studyComboOfClass(x) === id).map(x => x.name);
+        const hint = document.getElementById('studyComboHint');
+        if (hint) hint.textContent = studyComboHintText();
+        if (st) st.textContent = `✅ 已发布「${last3.join(' / ')}」组合（${items.filter(x => x.url).length} 科链接）；同组合 ${same.length} 个班：${same.join('、')} 全部同步`;
       } catch (e) {
         if (st) st.textContent = '发布失败：' + (e && e.message);
       }
@@ -1214,6 +1386,7 @@
       rebuildBulletinClassSelect();
       // 切换/重建卡片后，圆点一律按心跳重新判定，避免被重置成红点
       refreshSwitcherDots();
+      if (studyConfigLoaded) studyFillClasses();
     }
 
     // 顶部班级切换卡片条
@@ -1675,7 +1848,11 @@
     setInterval(refreshAll, 20000);
     setInterval(refreshPcPresence, 30000);    // presence 轮询：30 秒一次在线名单（后台标签页自动暂停）
     pollPresence();                           // 打开页面立即拉一次，圆点首屏即为实时状态
-    studyLoad(true);                          // 静默预载周六自主学习 6 科链接
+    (async function initStudy() {             // 预载班级选科组合与当前组合的周六视频配置
+      await studyLoadCombos();
+      studyFillClasses();
+      studyOnClassChange();
+    })();
     initPush();
   </script>
 </body>
