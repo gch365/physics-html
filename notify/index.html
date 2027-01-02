@@ -401,6 +401,7 @@
       <div class="hint" style="margin-bottom:8px">仅已扫码对码的手机可拍照；30 秒内限拍一次；照片 60 秒后自动销毁。</div>
       <div class="hint" id="cameraPairState"></div>
       <div class="hint" id="cameraStatus" style="margin-top:6px"></div>
+      <button class="camera-scan-btn" id="cameraRetryBtn" onclick="cameraOnScan()" style="display:none; margin-top:8px">🔄 重试对码绑定</button>
       <img alt="教室实时快照" class="camera-photo" id="cameraImg" style="display:none">
       <div class="row" id="cameraFoot" style="display:none; margin-top:8px">
         <span class="camera-timer" id="cameraTimer"></span>
@@ -525,7 +526,7 @@
     // 升级版本时只改这一处 APP_VER，按钮文案/文件名/提示自动同步。
     const APP_VER = '1.0.71';
     // notify 网页自身版本：每次网页内容有改动就更新这里（显示在班级码下方）
-    const WEB_VER = '2027.01.01a';
+    const WEB_VER = '2027.01.02a';
     (function showVerInfo() {
       const el = document.getElementById('verInfo');
       if (el) el.textContent = `notify 网页 ${WEB_VER} · 教室端 v${APP_VER}`;
@@ -2081,6 +2082,13 @@
       if (box) box.classList.add('show');
       const st = document.getElementById('cameraStatus');
       if (st) st.textContent = msg || '';
+      const rb = document.getElementById('cameraRetryBtn');
+      if (rb && !/^❌ 对码写入失败/.test(msg || '')) rb.style.display = 'none';
+    }
+    const cameraSleep = (ms) => new Promise(r => setTimeout(r, ms));
+    function cameraTransientErr(e) {
+      const m = String(e && e.message ? e.message : e);
+      return /502|503|504|500|429|超时|timeout|网络|fetch|HTTP/i.test(m);
     }
     function cameraRefreshPairState() {
       const base = cameraCurrentBase();
@@ -2213,21 +2221,41 @@
       openPage('camera', false);
       const dev = cameraDeviceId();
       cameraShow('⏳ 正在写入扫码对码绑定…');
-      try {
-        await giteePut(PREFIX + 'camera_pair_' + encodeURIComponent(base) + '.json',
-          JSON.stringify({ pair_code: pair, device_id: dev, base: base, updated_at: new Date().toISOString() }),
-          'camera pair ' + base);
-        cameraSavePair(base, pair, dev);
-        cameraShow('✅ 扫码对码成功！本手机已绑定教室端，现在可以点「📷 远程看班」拍一张当前教室照片（60 秒后自动销毁）。');
-      } catch (e) {
-        cameraShow('❌ 对码写入失败：' + (e && e.message ? e.message : e));
+      const pairPath = PREFIX + 'camera_pair_' + encodeURIComponent(base) + '.json';
+      const pairContent = JSON.stringify({ pair_code: pair, device_id: dev, base: base, updated_at: new Date().toISOString() });
+      let bound = false, lastErr = null;
+      // Gitee 偶发 502/429 时自动重试，成功后才清掉地址栏的 pair/class，失败可直接点「重试对码绑定」
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          if (attempt > 1) cameraShow('⏳ 对码写入重试中（第 ' + attempt + '/3 次）…');
+          await giteePut(pairPath, pairContent, 'camera pair ' + base);
+          bound = true;
+          break;
+        } catch (e) {
+          lastErr = e;
+          if (attempt < 3 && cameraTransientErr(e)) {
+            await cameraSleep(attempt === 1 ? 1200 : 2500);
+            continue;
+          }
+          break;
+        }
       }
-      try {
-        const u = new URL(location.href);
-        u.searchParams.delete('pair');
-        u.searchParams.delete('class');
-        history.replaceState(null, '', u.toString());
-      } catch (e) {}
+      if (bound) {
+        cameraSavePair(base, pair, dev);
+        cameraRefreshPairState();
+        cameraShow('✅ 扫码对码成功！本手机已绑定教室端，现在可以点「📷 远程看班」拍一张当前教室照片（60 秒后自动销毁）。');
+        try {
+          const u = new URL(location.href);
+          u.searchParams.delete('pair');
+          u.searchParams.delete('class');
+          history.replaceState(null, '', u.toString());
+        } catch (e) {}
+      } else {
+        const rb = document.getElementById('cameraRetryBtn');
+        if (rb) rb.style.display = 'inline-block';
+        cameraShow('❌ 对码写入失败：' + (lastErr && lastErr.message ? lastErr.message : lastErr)
+          + '（Gitee 临时故障时点下方「重试对码绑定」，无需重新扫码）');
+      }
     }
     function cameraSelectClass(base) {
       if (!base) return;
